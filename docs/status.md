@@ -6,11 +6,11 @@
 ## 当前版本
 
 - 源码版本：`1.2.0+4`（`app/pubspec.yaml`）
-- 已构建发布包：`app/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk`（24.5 MB）
-- 已构建发布包：`app/build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk`（22.5 MB）
+- 已构建发布包：`app/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk`（24.6 MB，versionCode 2004）
+- 已构建发布包：`app/build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk`（22.6 MB，versionCode 1004）
 - 签名：发布密钥 `CN=Wengu, OU=Personal, O=Wengu, L=Beijing, ST=Beijing, C=CN`
 - GitHub 仓库：<https://github.com/JayCurly/woogood>（已推送，`main` 跟踪 `origin/main`）
-- Release：<https://github.com/JayCurly/woogood/releases/tag/v1.0.1>（Latest，含两个 APK）
+- Release：<https://github.com/JayCurly/woogood/releases/tag/v1.2.0>（Latest，含两个 APK，未标 prerelease）
 
 ## 已完成
 
@@ -34,7 +34,7 @@
 
 1. [ ] 手机装一次 `1.2.0+4`，确认进度条乱码已修复、三档按钮文字正常、图标选择正常、引导流程顺畅。
 2. [ ] 用同学的邮箱真机走一遍引导：注册账号 → 同步 → 出题。
-3. [ ] 试用确认后再发布 `v1.2.0` Release（上传两个 APK，标记 Latest）。
+3. [x] 发布 `v1.2.0` Release（两个 APK 已上传，标记 Latest）。
 4. [ ] 导航顺序改成长按拖拽（现在是上下箭头）。
 5. [ ] 排查阅读/写作双端同步条数对不上的问题。
 6. [ ] 可选：Windows 系统通知（目前只有 App 内提示）。
@@ -85,4 +85,4 @@
 - 今日页新增「上手清单」4 项，可勾选完成，右上角可永久关闭。
 - 设置 → 数据与关于 → 「重新查看新手引导」。
 - 桌面图标不再跟随主题：设置 → 外观与导航 → 应用图标，四套预设手动选（Android 生效，Windows 固定）。
-- 版本升到 `1.2.0+4`，本地打包完成，**等试用确认后再发 v1.2.0**。
+- 版本 `1.2.0+4` 已打包并发布 `v1.2.0`（Latest，两个 APK）。
