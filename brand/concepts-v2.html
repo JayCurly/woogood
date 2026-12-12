@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>温故 · WooGood — 图标方向（第二轮）</title>
+<style>
+  :root{
+    --paper:#EFE9DD; --card:#FFFDF8; --ink:#1F1D1A; --amber:#E6A23C; --muted:#7A7368; --line:#E3DACA;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;padding:44px 36px 90px;background:var(--paper);color:var(--ink);
+    font:14px/1.65 -apple-system,"Segoe UI","Microsoft YaHei",system-ui,sans-serif;
+  }
+  header{max-width:1180px;margin:0 0 30px}
+  h1{font-size:23px;font-weight:650;margin:0 0 8px}
+  .sub{color:var(--muted);margin:0;max-width:70ch}
+  .sub b{color:var(--ink);font-weight:600}
+  .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px;max-width:1180px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px 24px 20px}
+  .tag{display:inline-block;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-bottom:8px}
+  h2{font-size:18px;margin:0 0 6px;font-weight:650}
+  .why{color:var(--muted);font-size:13px;margin:0 0 16px;min-height:64px}
+  .pair{display:flex;gap:16px;align-items:center}
+  .pair .tile{border-radius:23px;overflow:hidden;line-height:0;
+    box-shadow:0 1px 2px rgba(31,29,26,.10),0 10px 24px -12px rgba(31,29,26,.35)}
+  .sizes{display:flex;align-items:flex-end;gap:16px;margin-top:18px;padding-top:16px;border-top:1px dashed var(--line)}
+  .sizes figure{margin:0;text-align:center;line-height:0}
+  .sizes figcaption{font-size:10px;color:var(--muted);line-height:1.4;margin-top:6px}
+  .sil{display:flex;gap:10px;margin-top:16px;align-items:center}
+  .sil span{font-size:11px;color:var(--muted);margin-left:4px}
+  .sil div{border-radius:10px;overflow:hidden;line-height:0}
+  .spec{margin:16px 0 0;font-size:12.5px;color:var(--muted)}
+  .spec b{color:var(--ink);font-weight:600}
+  .row-title{max-width:1180px;margin:48px 0 14px;font-size:13px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+  .masks{display:block;max-width:1180px}
+  .masks .m{text-align:center;line-height:0}
+  .masks .m>div{width:100px;height:100px;overflow:hidden;line-height:0;box-shadow:0 1px 2px rgba(31,29,26,.12)}
+  .masks .m span{display:block;font-size:11px;color:var(--muted);line-height:1.5;margin-top:8px}
+  .clusters{max-width:1180px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+  .cluster{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+  .cluster .cap{font-size:12px;color:var(--muted);margin-bottom:10px}
+  .cluster .row{display:flex;gap:12px;align-items:center}
+  .cluster .a{text-align:center;line-height:0}
+  .cluster .a>div{border-radius:13px;overflow:hidden;width:52px;height:52px}
+  .cluster .a span{display:block;font-size:11px;color:var(--muted);margin-top:8px;line-height:1.4}
+  .cluster .ours>div{outline:2px solid var(--amber);outline-offset:2px}
+  .verdict{max-width:1180px;background:var(--card);border:1px solid var(--line);border-left:3px solid var(--amber);border-radius:14px;padding:20px 24px}
+  .verdict p{margin:0 0 10px;max-width:78ch;font-size:13.5px}
+  .verdict p:last-child{margin:0}
+  .verdict ol{margin:0;padding-left:20px;max-width:78ch}
+  .verdict li{margin-bottom:8px;font-size:13.5px}
+  footer{max-width:1180px;margin-top:52px;font-size:12.5px;color:var(--muted);border-top:1px solid var(--line);padding-top:18px}
+  code{font-family:ui-monospace,"Cascadia Mono",Consolas,monospace;font-size:12px;color:var(--ink)}
+</style>
+</head>
+<body>
+<header>
+  <h1>温故 · WooGood — 图标方向（第二轮）</h1>
+  <p class="sub">第一轮的三个方案都是“一个物件摆在底板上”，能看懂，但没有一个是“这只能是温故”。
+  这一轮换思路：<b>方案一用名字里的字</b>，<b>方案二把字母变成物</b>，<b>方案三走情绪</b>，<b>方案四直接画产品机制</b>。
+  配色不变：墨 <code>#1F1D1A</code> + 米 <code>#F7F1E5</code> + 琥珀 <code>#E6A23C</code>。</p>
+</header>
+
+<div class="grid" id="grid"></div>
+
+<h2 class="row-title">蒙版测试 · Android adaptive icon</h2>
+<div class="masks" id="masks"></div>
+
+<h2 class="row-title">邻居测试 · 52px 放在应用列表里能不能一眼找到</h2>
+<div class="clusters" id="clusters"></div>
+
+<h2 class="row-title">这四个不是四选一</h2>
+<div class="verdict">
+  <p><b>抗糊：回 &gt; 节拍 ≈ 两页环 &gt; 灯下。</b>「回」到 16px 仍然是一个完整的图形；「灯下」在 24px 以下就只剩一团暖色。</p>
+  <p><b>好认：回 &gt; 灯下 &gt; 两页环 &gt; 节拍。</b>「回」是中文母语者零解释的；「两页环」和「节拍」都带一点“加载中/同步中”的味道，单独做图标会被人误会成状态。</p>
+  <ol>
+    <li><b>桌面图标用「回」。</b>它是四个里唯一在 16px 还完整、且别人抄不走的。</li>
+    <li><b>「两页环」和「节拍」都拿去做动效，别做图标。</b>复习页的环形进度用「节拍」——环上哪颗点亮就是今天该复习的那次；「两页环」做“正在复习”的转圈动画，它一转起来就是个循环。</li>
+    <li><b>「灯下」做启动页和空状态插画。</b>“灯下温故”这四个字的情绪，只有它给得出。</li>
+    <li><b>字标单独做。</b>WooGood 里两组 <code>oo</code> 连成一个无穷环，和「回」的外框是同一套笔画粗细。</li>
+  </ol>
+</div>
+
+<footer>全部为矢量（SVG），小尺寸是同一份图形直接缩放，没有单独描一遍 —— 能活到 16px 才算过。</footer>
+
+<script>
+const C = { cream:'#F7F1E5', ink:'#1F1D1A', amber:'#E6A23C' };
+
+/* ---------- 折角书页：贯穿两轮的母题 ---------- */
+function pagePath(w, h, r, fold){
+  return `M${-w+r},${-h} H${w-fold} L${w},${-h+fold} V${h-r} Q${w},${h} ${w-r},${h} `
+       + `H${-w+r} Q${-w},${h} ${-w},${h-r} V${-h+r} Q${-w},${-h} ${-w+r},${-h} Z`;
+}
+function flapPath(w, h, fold){ return `M${w-fold},${-h} L${w},${-h+fold} L${w-fold},${-h+fold} Z`; }
+
+function frame(bg, inner, square){
+  return `<svg viewBox="0 0 100 100" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">`
+    + `<rect width="100" height="100" ${square?'':'rx="23"'} fill="${bg}"/>${inner}</svg>`;
+}
+
+/* ---------- 方案一：「回」 ---------- */
+function markHui(bg, fg, ac, square){
+  const inner =
+    `<rect x="22" y="22" width="56" height="56" rx="12" fill="none" stroke="${fg}" stroke-width="10"/>`
+  + `<g transform="translate(50,50)">`
+  +   `<path d="${pagePath(16,16,4,8)}" fill="${ac}"/>`
+  +   `<path d="${flapPath(16,16,8)}" fill="${fg}"/>`
+  + `</g>`;
+  return frame(bg, inner, square);
+}
+
+/* ---------- 方案二：两页环（循环 + 书页） ---------- */
+function markRing(bg, fg, ac, square){
+  const R = 26, W = 12;
+  const pt = (a, r) => [50 + r*Math.cos(a*Math.PI/180), 50 + r*Math.sin(a*Math.PI/180)];
+  const f = n => n.toFixed(2);
+  // 一段弧 + 末端压在上面的折角
+  const unit = (a0, a1) => {
+    const [x0,y0] = pt(a0,R), [x1,y1] = pt(a1,R);
+    const sweep = ((a1 - a0) % 360 + 360) % 360;
+    const arc = `<path d="M${f(x0)},${f(y0)} A${R},${R} 0 ${sweep>180?1:0} 1 ${f(x1)},${f(y1)}"`
+              + ` fill="none" stroke="${fg}" stroke-width="${W}"/>`;
+    const [xa,ya] = pt(a1-20, R+W/2), [xb,yb] = pt(a1, R+W/2), [xc,yc] = pt(a1, R-W/2);
+    const flap = `<path d="M${f(xa)},${f(ya)} L${f(xb)},${f(yb)} L${f(xc)},${f(yc)} Z" fill="${ac}"/>`;
+    return arc + flap;
+  };
+  return frame(bg, unit(105,255) + unit(285,75), square);
+}
+
+/* ---------- 方案三：灯下 ---------- */
+function markLamp(bg, fg, ac, square){
+  const inner =
+    `<path d="M35,45 L18,84 H82 L65,45 Z" fill="${ac}" opacity=".24"/>`
+  + `<path d="M35,45 L42,26 H58 L65,45 Z" fill="${ac}" stroke="${ac}" stroke-width="3" stroke-linejoin="round"/>`
+  + `<g transform="translate(50,69) rotate(-9)">`
+  +   `<path d="${pagePath(12,14,3,6)}" fill="${fg}"/>`
+  +   `<path d="${flapPath(12,14,6)}" fill="${ac}"/>`
+  + `</g>`;
+  return frame(bg, inner, square);
+}
+
+/* ---------- 方案四：节拍（间隔重复的环） ---------- */
+function markBeat(bg, fg, ac, square){
+  // 环上的点：间隔越来越大 = 复习越拉越长
+  const deg = [0, 38, 98, 178, 290];
+  const dots = deg.map(a => {
+    const r = 27, x = 50 + r*Math.cos(a*Math.PI/180), y = 50 + r*Math.sin(a*Math.PI/180);
+    return `<circle cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="7" fill="${ac}"/>`;
+  }).join('');
+  const inner =
+    `<circle cx="50" cy="50" r="27" fill="none" stroke="${fg}" stroke-width="7"/>`
+  + dots;
+  return frame(bg, inner, square);
+}
+
+const CONCEPTS = [
+  {
+    tag:'方案一', name:'「回」',
+    why:'图标就是名字里的那个字：温故 = 回到旧处，也是 FSRS 的循环。外框是“故”，框里那一页是“新”——温故而知新，一个图形说完。外框墨、书页琥珀，中文母语者零解释。',
+    spec:'外框 10 的粗细、书页带折角，16px 仍然完整。',
+    draw: markHui
+  },
+  {
+    tag:'方案二', name:'两页环',
+    why:'两段弧首尾相追，围成一个环 —— 温故与知新互为因果。每一段的末端都是一个折角：环是循环，折角是书页。第一轮的母题和“回”在这里合成了一个图形，而且它能转起来。',
+    spec:'折角在 24px 以下会消失，退化成“同步/刷新”图标。',
+    draw: markRing
+  },
+  {
+    tag:'方案三', name:'灯下',
+    why:'“温”的情绪：灯下夜读、围炉重温。一盏暖灯、一页纸，是四个方案里唯一有温度的，也是唯一在一排冷色图标里一眼抓人的。',
+    spec:'情绪最对，但 24px 以下只剩一团暖色 —— 更适合做插画。',
+    draw: markLamp
+  },
+  {
+    tag:'方案四', name:'节拍',
+    why:'直接把产品机制画出来：一个环，环上的点间隔越来越大 —— 今天、明天、三天后、一周后。复习该在什么时候，图标自己说了。',
+    spec:'最像“产品”的一个，但单独看偏抽象，适合做动效。',
+    draw: markBeat
+  }
+];
+
+const SIZES = [96, 72, 48, 32, 24, 16];
+
+document.getElementById('grid').innerHTML = CONCEPTS.map(k => {
+  const big = s => `<div class="tile" style="width:${s}px;height:${s}px">${k.draw(C.cream, C.ink, C.amber)}</div>`
+                 + `<div class="tile" style="width:${s}px;height:${s}px">${k.draw(C.ink, C.cream, C.amber)}</div>`;
+  const sizes = SIZES.map(s => `<figure style="width:${s}px"><div style="width:${s}px;height:${s}px;border-radius:${Math.round(s*0.23)}px;overflow:hidden">${k.draw(C.cream, C.ink, C.amber)}</div><figcaption>${s}</figcaption></figure>`).join('');
+  const sil = `<div style="width:56px;height:56px">${k.draw('#FFFFFF','#000000','#000000')}</div>`
+            + `<div style="width:56px;height:56px">${k.draw('#000000','#FFFFFF','#FFFFFF')}</div>`
+            + `<span>剪影测试</span>`;
+  return `<section class="card">
+    <span class="tag">${k.tag}</span>
+    <h2>${k.name}</h2>
+    <p class="why">${k.why}</p>
+    <div class="pair">${big(150)}</div>
+    <div class="sizes">${sizes}</div>
+    <div class="sil">${sil}</div>
+    <p class="spec"><b>取舍：</b>${k.spec}</p>
+  </section>`;
+}).join('');
+
+const MASK_SHAPES = [['圆形','50%'],['方圆','29%'],['圆角方','16%'],['水滴','50% 50% 50% 8%']];
+document.getElementById('masks').innerHTML = CONCEPTS.map(k => {
+  const shapes = MASK_SHAPES.map(([label, r]) =>
+    `<div class="m"><div style="border-radius:${r}">${k.draw(C.cream, C.ink, C.amber, true)}</div><span>${label}</span></div>`
+  ).join('');
+  return `<div style="display:flex;align-items:center;gap:22px;margin-bottom:20px">
+      <div style="width:150px;font-size:12px;color:var(--muted);line-height:1.5">${k.tag}<br>${k.name}</div>
+      <div style="display:flex;gap:14px">${shapes}</div>
+    </div>`;
+}).join('');
+
+const NEIGHBOURS = [['微','#3EB575'],['贝','#2F6BFF'],null,['词','#E8543F'],['听','#8B5CF6'],['记','#6B7280']];
+document.getElementById('clusters').innerHTML = CONCEPTS.map(k => {
+  const row = NEIGHBOURS.map(n => {
+    if(!n) return `<div class="a ours"><div>${k.draw(C.cream, C.ink, C.amber)}</div><span>温故</span></div>`;
+    return `<div class="a"><div style="background:${n[1]};color:#fff;display:flex;align-items:center;justify-content:center;font:600 22px/1 -apple-system,'Segoe UI','Microsoft YaHei',sans-serif">${n[0]}</div><span>&nbsp;</span></div>`;
+  }).join('');
+  return `<div class="cluster"><div class="cap">${k.tag} · ${k.name}</div><div class="row">${row}</div></div>`;
+}).join('');
+</script>
+</body>
+</html>

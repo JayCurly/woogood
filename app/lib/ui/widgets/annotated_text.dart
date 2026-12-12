@@ -1,0 +1,247 @@
+import 'dart:math' as math;
+
+import 'package:material_ui/material_ui.dart';
+
+import '../../data/annotations_repository.dart';
+
+/// 可批注的正文：选中文字后自动浮出图标工具栏，不需要右键。
+class AnnotatedText extends StatefulWidget {
+  const AnnotatedText({
+    super.key,
+    required this.text,
+    required this.annotations,
+    required this.fontSize,
+    required this.height,
+    required this.onAnnotate,
+    required this.onCollect,
+    required this.onClear,
+  });
+
+  final String text;
+  final List<AnnotationItem> annotations;
+  final double fontSize;
+  final double height;
+  final Future<void> Function(
+    int start,
+    int end,
+    String text,
+    AnnotationStyle style,
+  )
+  onAnnotate;
+
+  /// 单个词由上层判断进入生词本，带空格的短语/句子进入收藏。
+  final Future<void> Function(String text, int start, int end) onCollect;
+  final Future<void> Function(int start, int end) onClear;
+
+  @override
+  State<AnnotatedText> createState() => _AnnotatedTextState();
+}
+
+class _AnnotatedTextState extends State<AnnotatedText> {
+  TextSelection? _selection;
+
+  @override
+  Widget build(BuildContext context) {
+    final baseStyle = TextStyle(
+      fontSize: widget.fontSize,
+      height: widget.height,
+    );
+    final selection = _validSelection();
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        return Stack(
+          clipBehavior: Clip.none,
+          children: [
+            SelectableText.rich(
+              TextSpan(
+                style: baseStyle,
+                children: _buildSpans(context, baseStyle),
+              ),
+              onSelectionChanged: (value, cause) {
+                setState(() => _selection = value);
+              },
+            ),
+            if (selection != null)
+              _buildToolbar(
+                context,
+                constraints.maxWidth,
+                baseStyle,
+                selection,
+              ),
+          ],
+        );
+      },
+    );
+  }
+
+  TextSelection? _validSelection() {
+    final selection = _selection;
+    if (selection == null || !selection.isValid || selection.isCollapsed) {
+      return null;
+    }
+    final start = math.min(selection.start, selection.end);
+    final end = math.max(selection.start, selection.end);
+    if (start < 0 || end > widget.text.length || end <= start) return null;
+    return TextSelection(baseOffset: start, extentOffset: end);
+  }
+
+  List<InlineSpan> _buildSpans(BuildContext context, TextStyle baseStyle) {
+    final scheme = Theme.of(context).colorScheme;
+    final spans = <InlineSpan>[];
+    final ordered = [...widget.annotations]
+      ..sort((left, right) => left.start.compareTo(right.start));
+    var cursor = 0;
+
+    void addPlain(int start, int end) {
+      if (end > start) {
+        spans.add(TextSpan(text: widget.text.substring(start, end)));
+      }
+    }
+
+    for (final item in ordered) {
+      final start = item.start.clamp(0, widget.text.length);
+      final end = item.end.clamp(0, widget.text.length);
+      if (end <= start) continue;
+      final visibleStart = math.max(start, cursor);
+      if (visibleStart >= end) continue;
+      addPlain(cursor, visibleStart);
+      final style = item.style == AnnotationStyle.highlight
+          ? TextStyle(
+              backgroundColor: scheme.primary.withValues(alpha: 0.18),
+              color: scheme.onSurface,
+            )
+          : TextStyle(
+              decoration: TextDecoration.underline,
+              decorationColor: scheme.secondary,
+              decorationThickness: 2,
+            );
+      spans.add(
+        TextSpan(text: widget.text.substring(visibleStart, end), style: style),
+      );
+      cursor = end;
+    }
+    addPlain(cursor, widget.text.length);
+    return spans;
+  }
+
+  Widget _buildToolbar(
+    BuildContext context,
+    double maxWidth,
+    TextStyle baseStyle,
+    TextSelection selection,
+  ) {
+    final start = selection.start;
+    final end = selection.end;
+    final selected = widget.text.substring(start, end).trim();
+    if (selected.isEmpty) return const SizedBox.shrink();
+    final hasAnnotation = widget.annotations.any(
+      (item) => item.start < end && item.end > start,
+    );
+
+    final painter = TextPainter(
+      text: TextSpan(text: widget.text, style: baseStyle),
+      textDirection: TextDirection.ltr,
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout(maxWidth: maxWidth);
+    final caret = painter.getOffsetForCaret(
+      TextPosition(offset: end),
+      Rect.zero,
+    );
+    final lineHeight = painter.preferredLineHeight;
+    painter.dispose();
+
+    final buttonCount = hasAnnotation ? 4 : 3;
+    final barWidth = buttonCount * 40.0 + 8;
+    final left = (caret.dx - barWidth / 2)
+        .clamp(0.0, math.max(0.0, maxWidth - barWidth))
+        .toDouble();
+    var top = caret.dy - 54;
+    if (top < 0) top = caret.dy + lineHeight + 6;
+
+    final scheme = Theme.of(context).colorScheme;
+    return Positioned(
+      left: left,
+      top: top,
+      child: Material(
+        elevation: 4,
+        color: scheme.surface,
+        borderRadius: BorderRadius.circular(22),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _barButton(
+                context,
+                icon: Icons.format_color_fill,
+                tooltip: '高亮',
+                onTap: () {
+                  _hideToolbar();
+                  widget.onAnnotate(
+                    start,
+                    end,
+                    selected,
+                    AnnotationStyle.highlight,
+                  );
+                },
+              ),
+              _barButton(
+                context,
+                icon: Icons.format_underline,
+                tooltip: '下划线',
+                onTap: () {
+                  _hideToolbar();
+                  widget.onAnnotate(
+                    start,
+                    end,
+                    selected,
+                    AnnotationStyle.underline,
+                  );
+                },
+              ),
+              _barButton(
+                context,
+                icon: Icons.bookmark_add_outlined,
+                tooltip: '收藏（单词自动进生词本）',
+                onTap: () {
+                  _hideToolbar();
+                  widget.onCollect(selected, start, end);
+                },
+              ),
+              if (hasAnnotation)
+                _barButton(
+                  context,
+                  icon: Icons.format_clear,
+                  tooltip: '清除批注',
+                  onTap: () {
+                    _hideToolbar();
+                    widget.onClear(start, end);
+                  },
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _barButton(
+    BuildContext context, {
+    required IconData icon,
+    required String tooltip,
+    required VoidCallback onTap,
+  }) {
+    return IconButton(
+      tooltip: tooltip,
+      onPressed: onTap,
+      visualDensity: VisualDensity.compact,
+      iconSize: 20,
+      icon: Icon(icon),
+    );
+  }
+
+  void _hideToolbar() {
+    if (mounted) setState(() => _selection = null);
+  }
+}

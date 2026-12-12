@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>加一个头 · 从猫头鹰变回人</title>
+<style>
+  :root{--sheet:#F2F0EA;--card:#FFF;--ink:#20261F;--muted:#6B7268;--line:#DCD8CC}
+  *{box-sizing:border-box}
+  body{margin:0;padding:38px 32px 60px;background:var(--sheet);color:var(--ink);
+    font:13.5px/1.6 -apple-system,"Segoe UI","Microsoft YaHei",system-ui,sans-serif}
+  header{max-width:1180px;margin:0 0 18px}
+  h1{font-size:21px;font-weight:650;margin:0 0 7px}
+  .sub{color:#4E554F;margin:0;max-width:82ch}
+  .sub b{color:var(--ink)}
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;max-width:1180px;margin-top:20px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
+  .tag{font:10px ui-monospace,Consolas,monospace;color:var(--muted);letter-spacing:.08em}
+  h3{margin:3px 0 3px;font-size:14.5px;font-weight:650}
+  .wy{color:#5B6259;font-size:11.5px;margin:0 0 12px;min-height:62px}
+  .tile{border-radius:22px;overflow:hidden;line-height:0;box-shadow:0 1px 2px rgba(0,0,0,.12),0 10px 26px -16px rgba(0,0,0,.5)}
+  .strip{display:flex;gap:10px;align-items:flex-end;margin-top:14px;padding-top:12px;border-top:1px dashed var(--line)}
+  .strip figure{margin:0;text-align:center;line-height:0}
+  .strip figcaption{font-size:9px;color:var(--muted);margin-top:4px}
+  .vr{max-width:1180px;background:var(--card);border:1px solid var(--line);border-left:3px solid #B4453A;
+    border-radius:12px;padding:15px 18px;font-size:12.8px;margin-top:18px}
+  .vr p{margin:0 0 7px}.vr p:last-child{margin:0}
+  footer{max-width:1180px;margin-top:24px;font-size:11.5px;color:#5B6259}
+</style>
+</head>
+<body>
+<header>
+  <h1>加一个头 · 从猫头鹰变回人</h1>
+  <p class="sub">左边的三个都没头，所以零件会被自由拼成动物。右边两个给了一个边界——W 落在头顶当刘海、两圈眼在脸里、勾落在嘴的位置。
+  <b>关键不是画得好不好看，是“这些零件属于同一个东西”这件事，必须有东西说出来。</b></p>
+</header>
+
+<div class="grid" id="grid"></div>
+
+<div class="vr">
+  <p><b>圆头那版立刻不像猫头鹰了。</b>因为耳羽变回了刘海、喙变回了嘴——同样的形状，一旦被包进一个头的边界里，大脑就按“人”来解释。</p>
+  <p><b>代价是：</b>多一层边界，24px 时会多一圈噪点。所以如果选带头版，头部描边要比五官粗一档，否则缩小时它会先消失，脸又散回零件。</p>
+</div>
+
+<footer>黑底 #14161C；头与眼 #ECEAF5（描边 7）；头发 #7554F2（描边 8）；对号 #E8B34B（描边 5.5）。</footer>
+
+<script>
+const BG = '#14161C', PURPLE = '#7554F2', GOLD = '#E8B34B', IVORY = '#ECEAF5';
+
+const EYES = `
+  <circle cx="62" cy="55" r="13.5" fill="none" stroke="${IVORY}" stroke-width="6.5"/>
+  <circle cx="33" cy="57" r="10" fill="none" stroke="${IVORY}" stroke-width="6.5"/>`;
+
+const MOUTH = `<path d="M39,71 L45,78 L56,66" fill="none" stroke="${GOLD}" stroke-width="5.5"
+  stroke-linecap="round" stroke-linejoin="round"/>`;
+
+/* W 用底色先切一刀，再压上去 —— 这样它不会被头的轮廓线穿过 */
+const HAIR = `<path d="M20,15 L35,36 L50,15 L65,36 L80,15" fill="none" stroke="${BG}"
+    stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M20,15 L35,36 L50,15 L65,36 L80,15" fill="none" stroke="${PURPLE}"
+    stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>`;
+
+function noHead(){
+  return `<rect width="100" height="100" rx="23" fill="${BG}"/>${HAIR}${EYES}${MOUTH}`;
+}
+function roundHead(){
+  return `<rect width="100" height="100" rx="23" fill="${BG}"/>
+    <circle cx="50" cy="54" r="32" fill="none" stroke="${IVORY}" stroke-width="7"/>
+    ${HAIR}${EYES}${MOUTH}`;
+}
+function squareHead(){
+  return `<rect width="100" height="100" rx="23" fill="${BG}"/>
+    <rect x="18" y="22" width="64" height="64" rx="18" fill="none" stroke="${IVORY}" stroke-width="7"/>
+    ${HAIR}${EYES}${MOUTH}`;
+}
+
+const svg = inner => `<svg viewBox="0 0 100 100" width="100%" height="100%"
+  xmlns="http://www.w3.org/2000/svg">${inner}</svg>`;
+
+const ITEMS = [
+  { id:'1', name:'没有头（现状）', draw: noHead,
+    why:'零件全在，但没有边界。W 是耳羽、对号是喙——猫头鹰。' },
+  { id:'2', name:'圆头', draw: roundHead,
+    why:'一圈头把它包起来，耳羽变刘海、喙变嘴。最像人，但小尺寸会多一道噪点。' },
+  { id:'3', name:'方头', draw: squareHead,
+    why:'方头更“学生证”、更稳，缩小后比方头圆头都耐看；代价是没那么可爱。' }
+];
+
+document.getElementById('grid').innerHTML = ITEMS.map(k => {
+  const strip = [48,32,24,16].map(s => `<figure style="width:${s}px">
+      <div style="width:${s}px;height:${s}px;border-radius:${Math.round(s*0.23)}px;overflow:hidden">${svg(k.draw())}</div>
+      <figcaption>${s}</figcaption></figure>`).join('');
+  return `<section class="card">
+    <div class="tag">${k.id}</div>
+    <h3>${k.name}</h3>
+    <p class="wy">${k.why}</p>
+    <div class="tile" style="width:100%;aspect-ratio:1">${svg(k.draw())}</div>
+    <div class="strip">${strip}</div>
+  </section>`;
+}).join('');
+</script>
+</body>
+</html>

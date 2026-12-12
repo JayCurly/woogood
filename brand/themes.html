@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>温故 · WooGood — 四套主题</title>
+<style>
+  :root{
+    --sheet:#E7E4DC; --card:#FFFFFF; --ink:#232A26; --muted:#6B7268; --line:#DAD5C9;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;padding:44px 36px 90px;background:var(--sheet);color:var(--ink);
+    font:14px/1.65 -apple-system,"Segoe UI","Microsoft YaHei",system-ui,sans-serif;
+  }
+  header{max-width:1200px;margin:0 0 26px}
+  h1{font-size:23px;font-weight:650;margin:0 0 8px}
+  .sub{color:#4E554F;margin:0 0 14px;max-width:76ch}
+  .sub b{color:var(--ink)}
+  .axiom{display:flex;gap:10px;flex-wrap:wrap;max-width:1200px;margin-top:14px}
+  .axiom div{flex:1 1 240px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 16px;font-size:12.5px;color:#4E554F}
+  .axiom b{color:var(--ink);display:block;font-size:13px;margin-bottom:2px}
+
+  h2.row-title{max-width:1200px;margin:44px 0 14px;font-size:13px;letter-spacing:.1em;text-transform:uppercase;color:#5B6259;font-weight:600}
+
+  .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px;max-width:1200px}
+  .tc{border-radius:18px;padding:22px 24px 20px;border:1px solid var(--line);box-shadow:0 1px 2px rgba(0,0,0,.05),0 12px 30px -22px rgba(0,0,0,.5)}
+  .tc .head{display:flex;align-items:baseline;gap:10px;margin-bottom:2px}
+  .tc .glyph{font-size:26px;font-weight:700;line-height:1.1}
+  .tc .lat{font-size:12px;letter-spacing:.16em;text-transform:uppercase;opacity:.55}
+  .tc .meta{font-size:11.5px;opacity:.6;margin:0 0 16px}
+
+  .body2{display:flex;gap:20px;align-items:flex-start;flex-wrap:wrap}
+  .mock{width:252px;border-radius:16px;padding:14px;flex:0 0 auto}
+  .mock .mh{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px}
+  .mock .mh b{font-size:14px;font-weight:650}
+  .mock .mh span{font-size:10.5px}
+  .mock .row2{padding:10px 12px;border-radius:10px;margin-bottom:8px}
+  .mock .w{font-size:13px;font-weight:600;letter-spacing:.01em}
+  .mock .d{font-size:11px;margin-top:2px}
+  .mock .btn{margin-top:10px;border-radius:9px;text-align:center;font-size:12px;font-weight:600;padding:9px 0}
+  .mock .chips{display:flex;gap:6px;margin-top:10px}
+  .mock .chip{font-size:10px;padding:4px 8px;border-radius:6px}
+
+  .side{flex:1 1 200px;min-width:190px}
+  .icons{display:flex;gap:14px;align-items:flex-end;margin-bottom:14px}
+  .icons .tile{border-radius:20px;overflow:hidden;line-height:0;box-shadow:0 1px 2px rgba(0,0,0,.12)}
+  .icons .cap{font-size:10px;opacity:.55;text-align:center;margin-top:5px}
+
+  .checks{display:grid;gap:5px;font-size:11px}
+  .checks .ck{display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .checks .nm{opacity:.62}
+  .checks .val{font-family:ui-monospace,"Cascadia Mono",Consolas,monospace;font-size:10.5px;padding:1px 6px;border-radius:5px;font-weight:600;white-space:nowrap}
+  .ok{background:#E3F1E6;color:#20603C}
+  .ok b{color:#20603C}
+  .warn{background:#F7EBD3;color:#8A5A15}
+  .bad{background:#F8E0DE;color:#8E2723}
+  .dark-tc .ok{background:rgba(52,199,123,.18);color:#63E0A5}
+  .dark-tc .warn{background:rgba(224,162,74,.18);color:#F0BE72}
+  .dark-tc .bad{background:rgba(255,107,107,.18);color:#FF9C9C}
+
+  .hexes{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px;padding-top:14px;border-top:1px solid currentColor;border-color:rgba(0,0,0,.10)}
+  .dark-tc .hexes{border-color:rgba(255,255,255,.14)}
+  .hex{font:10px/1.3 ui-monospace,"Cascadia Mono",Consolas,monospace;text-align:center;opacity:.85}
+  .hex i{display:block;width:52px;height:30px;border-radius:7px;margin-bottom:4px;border:1px solid rgba(0,0,0,.12)}
+  .dark-tc .hex i{border-color:rgba(255,255,255,.16)}
+
+  .rules{max-width:1200px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+  .rule{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px 20px}
+  .rule h3{margin:0 0 6px;font-size:14px;font-weight:650}
+  .rule p{margin:0;font-size:12.5px;color:#4E554F}
+  .rule code{font:11.5px ui-monospace,"Cascadia Mono",Consolas,monospace;background:#F1EEE6;padding:1px 5px;border-radius:4px}
+
+  .todo{max-width:1200px;background:var(--card);border:1px solid var(--line);border-left:3px solid #B4453A;border-radius:14px;padding:18px 22px}
+  .todo ol{margin:0;padding-left:20px;font-size:13px}
+  .todo li{margin-bottom:8px}
+  .todo code{font:11.5px ui-monospace,"Cascadia Mono",Consolas,monospace;background:#F1EEE6;padding:1px 5px;border-radius:4px}
+  footer{max-width:1200px;margin-top:46px;font-size:12.5px;color:#5B6259;border-top:1px solid var(--line);padding-top:18px}
+</style>
+</head>
+<body>
+<header>
+  <h1>温故 · WooGood — 四套主题</h1>
+  <p class="sub">四套不是四个随机配色，是一条轴上的四个点：<b>温故 = 纸</b>（浅色两套），<b>WooGood = 屏</b>（深色两套）。
+  「温」是暖纸，「故」是旧纸；「Woo」是电，「Good」是玉。纸的两面在白天，屏的两面在夜里。</p>
+  <div class="axiom">
+    <div><b>纸 · 浅色</b>温（暖光）／故（宣纸墨绿）—— 主色落在暖色与墨色，背景是米和宣纸。</div>
+    <div><b>屏 · 深色</b>Woo（石墨电紫）／Good（墨玉金）—— 背景压到近黑，主色是发光色。</div>
+  </div>
+</header>
+
+<div class="grid" id="grid"></div>
+
+<h2 class="row-title">四条规矩</h2>
+<div class="rules">
+  <div class="rule">
+    <h3>语义色不跟着主题走</h3>
+    <p>成功、警告、危险只分<b>浅/深两组</b>，四套主题共用。否则「危险」在温那套里会变成砖红、在 Good 那套里变成金色——用户就学不会“红=出错”了。</p>
+  </div>
+  <div class="rule">
+    <h3>只有品牌色换，槽位不变</h3>
+    <p>每套都是同一组槽位：<code>background surface primary onPrimary accent text muted divider</code>。新主题只是换值，<code>buildTheme()</code> 一行都不用改。</p>
+  </div>
+  <div class="rule">
+    <h3>图标只认三个槽位</h3>
+    <p>框 = <code>primary</code>，折角 = <code>accent</code>，底 = <code>background</code>。四套主题自动长出四个图标，图形一个像素都不用动。</p>
+  </div>
+  <div class="rule">
+    <h3>accent 只做填充，不做正文</h3>
+    <p>四套的 accent 对底色的对比度在 3.3–10 之间，天生不适合当文字色。徽章上的数字是自动算的，不是手填的。</p>
+  </div>
+</div>
+
+<h2 class="row-title">落地前要改的三处代码</h2>
+<div class="todo">
+  <ol>
+    <li><code>home_shell.dart:276-288</code> 的 <code>_toggleTheme</code> 写死了两套来回切（wengu ↔ wooGood）。四套之后这行会变成“只能在前两套之间跳”，要改成轮转或直接打开取色器。</li>
+    <li><code>theme_picker_card.dart:141</code> 写死了 <code>palette.id == 'wengu' ? '温' : 'W'</code>。四套之后建议给 <code>AppPalette</code> 加一个 <code>mark</code> 字段（温／故／W／G），卡片和图标共用。</li>
+    <li>id 别改。<code>wengu</code> 和 <code>woogood</code> 已经存在 SharedPreferences 里，改 id 会让已存的选择失效、掉回默认。新的两套用 <code>wen</code> / <code>good</code> 就好。</li>
+  </ol>
+</div>
+
+<footer>对比度按 WCAG 相对亮度实时计算：正文 ≥4.5 为 AA，图形/大字 ≥3。</footer>
+
+<script>
+/* ---------------- 四套主题 ---------------- */
+const THEMES = [
+  { id:'wen', glyph:'温', lat:'Wen', label:'温 · 暖光', note:'纸 · 浅色　暖米 + 铜橙',
+    dark:false,
+    bg:'#FBF5E8', surface:'#FFFFFF', primary:'#9E5228', onPrimary:'#FFFFFF',
+    accent:'#BF7420', text:'#2B2116', muted:'#7C6A54', divider:'#EADFC6' },
+
+  { id:'wengu', glyph:'故', lat:'Gu', label:'故 · 宣纸墨绿', note:'纸 · 浅色　现有默认主题，值不变',
+    dark:false,
+    bg:'#FAF7F1', surface:'#FFFFFF', primary:'#2F5D50', onPrimary:'#FFFFFF',
+    accent:'#B4453A', text:'#232A26', muted:'#6B7268', divider:'#E6E1D6' },
+
+  { id:'woogood', glyph:'W', lat:'Woo', label:'Woo · 石墨电紫', note:'屏 · 深色　现有主题，值不变',
+    dark:true,
+    bg:'#14161C', surface:'#1D2027', primary:'#7554F2', onPrimary:'#FFFFFF',
+    accent:'#22D3EE', text:'#ECEAF5', muted:'#9AA0AE', divider:'#2C313C' },
+
+  { id:'good', glyph:'G', lat:'Good', label:'Good · 金耀', note:'屏 · 深色　深咖 + 金 + 珊瑚',
+    dark:true,
+    bg:'#16120C', surface:'#201A12', primary:'#E8B34B', onPrimary:'#241A05',
+    accent:'#F0724E', text:'#F5EEE2', muted:'#A69680', divider:'#2E2619' }
+];
+
+/* ---------------- 对比度 ---------------- */
+function lum(hex){
+  const c = hex.replace('#','').match(/../g).map(h => parseInt(h,16)/255)
+    .map(v => v <= 0.03928 ? v/12.92 : Math.pow((v+0.055)/1.055, 2.4));
+  return 0.2126*c[0] + 0.7152*c[1] + 0.0722*c[2];
+}
+function ratio(a,b){
+  const l1 = lum(a), l2 = lum(b);
+  return (Math.max(l1,l2)+0.05) / (Math.min(l1,l2)+0.05);
+}
+function rate(v, min){
+  const col = v >= min+1.5 ? 'ok' : (v >= min ? 'warn' : 'bad');
+  return `<span class="val ${col}">${v.toFixed(2)}:1</span>`;
+}
+
+/* ---------------- 图标（框=primary，折角=accent，底=background） ---------------- */
+function pagePath(w,h,r,fold){
+  return `M${-w+r},${-h} H${w-fold} L${w},${-h+fold} V${h-r} Q${w},${h} ${w-r},${h} `
+       + `H${-w+r} Q${-w},${h} ${-w},${h-r} V${-h+r} Q${-w},${-h} ${-w+r},${-h} Z`;
+}
+function flapPath(w,h,fold){ return `M${w-fold},${-h} L${w},${-h+fold} L${w-fold},${-h+fold} Z`; }
+function icon(t){
+  const inner =
+    `<rect x="22" y="22" width="56" height="56" rx="12" fill="none" stroke="${t.primary}" stroke-width="10"/>`
+  + `<g transform="translate(50,50)">`
+  +   `<path d="${pagePath(16,16,4,8)}" fill="${t.accent}"/>`
+  +   `<path d="${flapPath(16,16,8)}" fill="${t.primary}"/>`
+  + `</g>`;
+  return `<svg viewBox="0 0 100 100" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+    <rect width="100" height="100" rx="23" fill="${t.bg}"/>${inner}</svg>`;
+}
+
+/* ---------------- 迷你界面 ---------------- */
+function mock(t){
+  return `<div class="mock" style="background:${t.bg}">
+    <div class="mh">
+      <b style="color:${t.text}">今日复习</b>
+      <span style="color:${t.muted}">12 个词</span>
+    </div>
+    <div class="row2" style="background:${t.surface};border:1px solid ${t.divider}">
+      <div class="w" style="color:${t.text}">abandon</div>
+      <div class="d" style="color:${t.muted}">v. 放弃；抛弃</div>
+    </div>
+    <div class="row2" style="background:${t.surface};border:1px solid ${t.divider}">
+      <div class="w" style="color:${t.text}">vague</div>
+      <div class="d" style="color:${t.muted}">adj. 模糊的</div>
+    </div>
+    <div class="btn" style="background:${t.primary};color:${t.onPrimary}">开始复习</div>
+    <div class="chips">
+      <div class="chip" style="background:${t.accent}22;color:${t.text}">忘记</div>
+      <div class="chip" style="background:${t.accent}22;color:${t.text}">困难</div>
+      <div class="chip" style="background:${t.accent}22;color:${t.text}">良好</div>
+    </div>
+  </div>`;
+}
+
+/* ---------------- 渲染 ---------------- */
+document.getElementById('grid').innerHTML = THEMES.map(t => {
+  const r = {
+    body: ratio(t.text, t.bg),
+    onSurf: ratio(t.text, t.surface),
+    btn: ratio(t.onPrimary, t.primary),
+    mute: ratio(t.muted, t.bg),
+    accBg: ratio(t.accent, t.bg),
+    priBg: ratio(t.primary, t.bg)
+  };
+  return `<section class="tc ${t.dark?'dark-tc':''}" style="background:${t.bg};color:${t.text};border-color:${t.divider}">
+    <div class="head">
+      <span class="glyph" style="color:${t.primary}">${t.glyph}</span>
+      <span class="lat" style="color:${t.muted}">${t.lat}</span>
+    </div>
+    <p class="meta" style="color:${t.muted}">${t.label}　·　${t.note}</p>
+
+    <div class="body2">
+      ${mock(t)}
+      <div class="side">
+        <div class="icons">
+          <div>
+            <div class="tile" style="width:78px;height:78px">${icon(t)}</div>
+            <div class="cap" style="color:${t.muted}">78px</div>
+          </div>
+          <div>
+            <div class="tile" style="width:44px;height:44px">${icon(t)}</div>
+            <div class="cap" style="color:${t.muted}">44px</div>
+          </div>
+          <div>
+            <div class="tile" style="width:26px;height:26px">${icon(t)}</div>
+            <div class="cap" style="color:${t.muted}">26px</div>
+          </div>
+        </div>
+        <div class="checks">
+          <div class="ck"><span class="nm">正文 / 背景</span>${rate(r.body,4.5)}</div>
+          <div class="ck"><span class="nm">正文 / 卡片</span>${rate(r.onSurf,4.5)}</div>
+          <div class="ck"><span class="nm">按钮字 / 主色</span>${rate(r.btn,4.5)}</div>
+          <div class="ck"><span class="nm">次要 / 背景</span>${rate(r.mute,4.5)}</div>
+          <div class="ck"><span class="nm">主色 / 背景（图形）</span>${rate(r.priBg,3)}</div>
+          <div class="ck"><span class="nm">强调 / 背景（图形）</span>${rate(r.accBg,3)}</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="hexes">
+      ${[['bg',t.bg],['surface',t.surface],['primary',t.primary],['accent',t.accent],['text',t.text],['muted',t.muted],['divider',t.divider]]
+        .map(([n,v]) => `<div class="hex"><i style="background:${v}"></i>${n}<br>${v.slice(1)}</div>`).join('')}
+    </div>
+  </section>`;
+}).join('');
+</script>
+</body>
+</html>

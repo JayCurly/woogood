@@ -1,0 +1,137 @@
+# 数据库
+
+本地用 SQLite（Drift），云端用 Supabase PostgreSQL。两边列名一一对应，
+只有大小写、时间和布尔的表示方式不同，同步逻辑靠这一点做得很薄。
+
+## 本地数据库
+
+- 文件：`kaoyan_english.sqlite`（Drift 的 `driftDatabase(name: 'kaoyan_english')`）
+- 位置：
+  - Android：应用私有目录 `/data/data/com.wy.kaoyan.kaoyan_english_app/files/`
+  - Windows：`%APPDATA%\com.wy.kaoyan\kaoyan_english_app\`
+- 外键：连接时执行 `PRAGMA foreign_keys = ON`
+- `schemaVersion`：**10**（`app/lib/data/app_database.dart`）
+
+### 表
+
+| 表 | 用途 | 主键 / 唯一键 | 关键列 |
+|---|---|---|---|
+| `words` | 单词主表 | `id`；`normalized_word` 唯一；`card_id` 唯一 | 音标、音频、释义、标签、笔记、错误/复习计数 |
+| `word_senses` | 按词性拆分的释义 | `id`；(`word_id`,`language`,`part_of_speech`,`definition`) 唯一 | `sort_order` |
+| `word_review_states` | 每个词的 FSRS 状态 | `word_id` | `state`、`step`、`stability`、`difficulty`、`due_at` |
+| `review_events` | 每次复习的追加记录 | `id` | 评分、耗时、前后状态、前后到期时间 |
+| `shanbay_daily_records` | 扇贝每日快照 | `id`；(`source_date`,`word_id`) 唯一 | `unknown_count`、`reported_cumulative`、`book_name` |
+| `import_batches` | 每次 CSV 导入摘要 | `id` | 行数、新增词数、变更记录数、跳过行数 |
+| `study_settings` | 学习设置（单行 `id = 1`） | `id` | 计划模式、时长、上限、保持率、发音偏好 |
+| `articles` | 阅读文章 | `id` | `exercise_type`（reading/cloze/newtype）、`body`、`validated` |
+| `article_questions` | 文章题目 | `id` | 选项、答案、解析、`options_json`（七选五 A–G） |
+| `reading_attempts` | 答题记录 | `id` | `answers_json`、正确数、总题数、耗时 |
+| `writing_sessions` | 写作素材 | `id` | 话题、范文、`phrases_json`、`tips_json` |
+| `favorites` | 收藏 | `id`；(`kind`,`ref_id`) 唯一 | 五类：word/phrase/sentence/article/question；`content` 是快照 |
+| `annotations` | 批注 | `id` | `ref_type`、`ref_id`、起止偏移、`style`（highlight/underline）、`is_deleted` |
+| `sync_state` | 同步游标 | `key` | `account`、`cursor:<表名>` |
+
+时间列统一存 UTC。Drift 默认把 `DateTime` 存成 Unix 秒；云端存 `timestamptz`。
+
+### 迁移历史
+
+| 版本 | 变更 |
+|---|---|
+| 2 | `words` 增加英/美音标与音频 URL；新增 `word_senses` |
+| 3 | `study_settings` 增加 `audio_accent` |
+| 4 | 新增 `sync_state` |
+| 5 | 新增 `articles`、`article_questions`、`reading_attempts` |
+| 6 | `article_questions` 增加 `created_at` |
+| 7 | 新增 `writing_sessions` |
+| 8 | `articles` 增加 `exercise_type`、`instructions`；题目增加 `options_json` |
+| 9 | 新增 `favorites` |
+| 10 | 新增 `annotations` |
+
+迁移在 `onUpgrade` 里按 `from < N` 逐级执行。升级安装时数据保留，前提是
+`applicationId` 和签名不变。
+
+## 云端数据库
+
+建库顺序：
+
+1. `docs/supabase-schema.sql`（基础表 + RLS + 动态策略）
+2. `docs/supabase-migration-2-user-scoped-keys.sql`（主键改为 `(user_id, ...)`）
+3. `docs/supabase-migration-3-reading.sql`
+4. `docs/supabase-migration-4-writing.sql`
+5. `docs/supabase-migration-5-exercise-types.sql`
+6. `docs/supabase-migration-6-favorites.sql`
+7. `docs/supabase-migration-7-annotations.sql`
+
+> 全新项目也要按顺序跑完 2–7，不能只跑 `supabase-schema.sql`。
+
+### 共同约定
+
+- 每张业务表都有 `user_id uuid not null default auth.uid()`。
+- 主键：
+  - 一般表：`(user_id, id)`
+  - `word_review_states`：`(user_id, word_id)`
+  - `study_settings`：`(user_id, id)`，每个账号一行设置
+- 行级安全（RLS）：`select` 和写操作都限制 `user_id = auth.uid()`。
+- 索引：`(user_id, updated_at)` 或 `(user_id, created_at)`，配合增量游标。
+- 唯一索引：`words(user_id, normalized_word)`、`shanbay_daily_records(user_id, source_date, word_id)`。
+
+### 表清单
+
+`words`、`word_senses`、`word_review_states`、`review_events`、
+`shanbay_daily_records`、`import_batches`、`study_settings`、
+`articles`、`article_questions`、`reading_attempts`、`writing_sessions`、
+`favorites`、`annotations`。
+
+`sync_state` 只在本地，不同步。
+
+## 同步规则
+
+定义在 `app/lib/data/sync_tables.dart`，每张表描述：列名、日期列、游标列、是否只追加。
+
+| 规则 | 说明 |
+|---|---|
+| 列名映射 | 本地 `camelCase` ↔ 远端 `snake_case` |
+| 时间 | 本地 Unix 秒 ↔ 远端 ISO8601 字符串（UTC） |
+| 布尔 | 本地 0/1 ↔ 远端 `boolean` |
+| 游标 | 普通表用 `updated_at`；只追加表用 `created_at` / `imported_at` |
+| 回看窗口 | 游标前推 10 分钟，抵消设备时钟偏差 |
+| 推送 | `upsert`；只追加表用 `ignoreDuplicates: true` |
+| 拉取 | 按主键覆盖本地（后写者优先） |
+| 换账号 | 清空 `sync_state`，全量推送并重拉 |
+| 显式 `user_id` | 客户端推送时必须带上，否则会被填成 null 并触发 RLS 拒绝 |
+
+只追加表：`review_events`、`import_batches`、`articles`、`article_questions`、
+`reading_attempts`、`writing_sessions`。
+其余表按 `updated_at` 覆盖更新。
+
+## 改表清单
+
+新增列：
+
+1. `app_database.dart` 加列
+2. `schemaVersion` +1，在 `onUpgrade` 里加 `addColumn`
+3. 跑 `dart run build_runner build --delete-conflicting-outputs`
+4. 如果要同步：更新 `sync_tables.dart`
+5. 云端加 SQL 迁移文件，并在 `docs/supabase-schema.sql` 同步（方便新库一次建好）
+6. 更新本文件
+7. `flutter analyze && flutter test`
+
+新增表还要注意：`@DriftDatabase` 的 `tables` 列表、外键、唯一键、同步顺序。
+
+## 备份与恢复
+
+- 本地 SQLite 在应用私有目录，连接时可能产生 `-wal` / `-shm` 文件。
+- 备份：**关闭 App 后**把三个文件一起复制出来。
+- 恢复：关闭 App，覆盖回原目录，再启动。
+- 云端数据由 Supabase 负责；只要 `user_id` 对得上，换设备登录后会自动拉回。
+- 最稳妥的备份是「本地数据库 + 云端账号」双份。
+
+## 常见问题
+
+| 现象 | 原因 |
+|---|---|
+| 升级后数据没了 | 改过 `applicationId` / `ProductName`，或卸载重装 |
+| 同步报 RLS 错误 | 推送时没带 `user_id`，或登录账号与数据不匹配 |
+| 换账号后旧数据出现在新账号 | 换账号时应清空游标并全量推送；检查 `sync_state` |
+| 两端的修改互相覆盖 | 后写者优先策略的正常结果，见「关键决策」 |
+| `database is locked` | 同时开了两个 App 实例，或备份时没关闭 App |

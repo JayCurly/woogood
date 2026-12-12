@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>小人 · W 是头发</title>
+<style>
+  :root{--sheet:#F2F0EA;--card:#FFF;--ink:#20261F;--muted:#6B7268;--line:#DCD8CC}
+  *{box-sizing:border-box}
+  body{margin:0;padding:38px 32px 60px;background:var(--sheet);color:var(--ink);
+    font:13.5px/1.6 -apple-system,"Segoe UI","Microsoft YaHei",system-ui,sans-serif}
+  header{max-width:1180px;margin:0 0 18px}
+  h1{font-size:21px;font-weight:650;margin:0 0 7px}
+  .sub{color:#4E554F;margin:0;max-width:82ch}
+  .sub b{color:var(--ink)}
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;max-width:1180px;margin-top:20px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
+  .tag{font:10px ui-monospace,Consolas,monospace;color:var(--muted);letter-spacing:.08em}
+  h3{margin:3px 0 3px;font-size:14.5px;font-weight:650}
+  .wy{color:#5B6259;font-size:11.5px;margin:0 0 12px;min-height:62px}
+  .tile{border-radius:22px;overflow:hidden;line-height:0;box-shadow:0 1px 2px rgba(0,0,0,.12),0 10px 26px -16px rgba(0,0,0,.5)}
+  .strip{display:flex;gap:10px;align-items:flex-end;margin-top:14px;padding-top:12px;border-top:1px dashed var(--line)}
+  .strip figure{margin:0;text-align:center;line-height:0}
+  .strip figcaption{font-size:9px;color:var(--muted);margin-top:4px}
+  .rowtitle{max-width:1180px;margin:32px 0 10px;font-size:12px;letter-spacing:.12em;text-transform:uppercase;
+    color:#5B6259;font-weight:600}
+  .vr{max-width:1180px;background:var(--card);border:1px solid var(--line);border-left:3px solid #B4453A;
+    border-radius:12px;padding:15px 18px;font-size:12.8px;margin-top:18px}
+  .vr p{margin:0 0 7px}.vr p:last-child{margin:0}
+  footer{max-width:1180px;margin-top:24px;font-size:11.5px;color:#5B6259}
+</style>
+</head>
+<body>
+<header>
+  <h1>小人 · W 是头发</h1>
+  <p class="sub">一大一小两个圈 = 眼睛，上面的 W = 刘海，对号放在大眼里。按这张脸再补两个微调：
+  把对号挪下去当嘴、以及把眼睛做实心加瞳孔。<b>角色比物件好的一点是：它在 24px 仍然有表情。</b></p>
+</header>
+
+<div class="grid" id="grid"></div>
+
+<div class="rowtitle">配色 · 同一张脸，三种分色</div>
+<div class="grid" id="ways" style="grid-template-columns:repeat(3,1fr)"></div>
+
+<div class="vr">
+  <p><b>按你说的那版（A）能读成小人，但有个副作用：</b>对号在眼眶里，会被当成“瞳孔长成了勾”。人眼对眼睛里的东西特别敏感，任何非圆形的瞳孔都会显得怪。所以 A 更像“眼镜里放着个勾”，不像人脸。</p>
+  <p><b>B 才真的像脸：</b>对号落下去当嘴，两圈是眼睛、W 是刘海——三个部件各就各位，没有任何一个在抢别人的位置。而且它有个额外好处：对号在嘴的位置，正好是“笑”的形状。</p>
+</div>
+
+<footer>黑底 #14161C；眼与对号 #ECEAF5；头发 #7554F2。金色留给“对”的那一下，见下面第二排。</footer>
+
+<script>
+const BG = '#14161C', PURPLE = '#7554F2', GOLD = '#E8B34B', IVORY = '#ECEAF5';
+
+/* 两个不同大小的圈当眼睛；W 当头发；对号要么在眼里，要么当嘴 */
+function face({ eye = IVORY, hair = PURPLE, mark = GOLD, markAt = 'eye' } = {}){
+  const ringW = 6.5, hairW = 8;
+  const big = { x: 64, y: 58, r: 15.5 };
+  const small = { x: 31, y: 60, r: 10 };
+
+  const hairPath = `M22,14 L36,38 L50,14 L64,38 L78,14`;
+
+  const eyes = `<circle cx="${big.x}" cy="${big.y}" r="${big.r}" fill="none" stroke="${eye}" stroke-width="${ringW}"/>`
+             + `<circle cx="${small.x}" cy="${small.y}" r="${small.r}" fill="none" stroke="${eye}" stroke-width="${ringW}"/>`;
+
+  const markPath = markAt === 'eye'
+    ? `M${big.x-6},${big.y} L${big.x-1.5},${big.y+5} L${big.x+6.5},${big.y-5}`
+    : `M44,79 L49,85 L59,74`;
+
+  const check = `<path d="${markPath}" fill="none" stroke="${mark}" stroke-width="${markAt==='eye'?5:5.5}"
+    stroke-linecap="round" stroke-linejoin="round"/>`;
+
+  return `<rect width="100" height="100" rx="23" fill="${BG}"/>
+    <path d="${hairPath}" fill="none" stroke="${hair}" stroke-width="${hairW}"
+      stroke-linecap="round" stroke-linejoin="round"/>
+    ${eyes}${check}`;
+}
+
+/* 实心眼睛 + 瞳孔 */
+function faceSolid({ eye = IVORY, pupil = BG, hair = PURPLE } = {}){
+  const big = { x: 64, y: 58, r: 15.5 };
+  const small = { x: 31, y: 60, r: 10 };
+  const hairPath = `M22,14 L36,38 L50,14 L64,38 L78,14`;
+  return `<rect width="100" height="100" rx="23" fill="${BG}"/>
+    <path d="${hairPath}" fill="none" stroke="${hair}" stroke-width="8"
+      stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="${big.x}" cy="${big.y}" r="${big.r}" fill="${eye}"/>
+    <circle cx="${small.x}" cy="${small.y}" r="${small.r}" fill="${eye}"/>
+    <circle cx="${big.x+2}" cy="${big.y+1}" r="5.5" fill="${pupil}"/>
+    <circle cx="${small.x}" cy="${small.y+1}" r="4" fill="${pupil}"/>`;
+}
+
+const svg = inner => `<svg viewBox="0 0 100 100" width="100%" height="100%"
+  xmlns="http://www.w3.org/2000/svg">${inner}</svg>`;
+
+const ITEMS = [
+  { id:'A', name:'按你说的', draw: () => face({ markAt:'eye' }),
+    why:'对号在大眼里。能读成小人，但眼睛里放一个非圆的形状，会被当成“瞳孔长歪了”。' },
+  { id:'B', name:'对号当嘴', draw: () => face({ markAt:'mouth' }),
+    why:'两圈是眼、W 是刘海、对号是嘴——三个部件各就各位。而且那一道勾正好是个笑。' },
+  { id:'C', name:'实心眼 + 瞳孔', draw: () => faceSolid({}),
+    why:'去掉对号，眼睛做实心。最像卡通角色、最耐缩小，但也最不像“温故”这个 App。' }
+];
+
+document.getElementById('grid').innerHTML = ITEMS.map(k => {
+  const strip = [48,32,24,16].map(s => `<figure style="width:${s}px">
+      <div style="width:${s}px;height:${s}px;border-radius:${Math.round(s*0.23)}px;overflow:hidden">${svg(k.draw())}</div>
+      <figcaption>${s}</figcaption></figure>`).join('');
+  return `<section class="card">
+    <div class="tag">${k.id}</div>
+    <h3>${k.name}</h3>
+    <p class="wy">${k.why}</p>
+    <div class="tile" style="width:100%;aspect-ratio:1">${svg(k.draw())}</div>
+    <div class="strip">${strip}</div>
+  </section>`;
+}).join('');
+
+const WAYS = [
+  { id:'1', name:'象牙白眼 · 紫发 · 金勾', o: { eye:IVORY, hair:PURPLE, mark:GOLD },
+    why:'和上一版放大镜同一套逻辑：紫 = Woo，金 = 对，象牙白 = 眼睛。' },
+  { id:'2', name:'纯白眼 · 深紫发 · 金勾', o: { eye:'#FFFFFF', hair:'#5B3FD6', mark:GOLD },
+    why:'眼睛提到纯白、头发压深半个色阶——脸更亮，头发退成剪影。' },
+  { id:'3', name:'同族紫 · 金勾', o: { eye:'#A78BFF', hair:'#7554F2', mark:GOLD },
+    why:'眼睛和头发同一族紫，只把勾留成金。最统一，也最没层次。' }
+];
+
+document.getElementById('ways').innerHTML = WAYS.map(w => {
+  const draw = () => face({ ...w.o, markAt:'mouth' });
+  const strip = [48,32,24,16].map(s => `<figure style="width:${s}px">
+      <div style="width:${s}px;height:${s}px;border-radius:${Math.round(s*0.23)}px;overflow:hidden">${svg(draw())}</div>
+      <figcaption>${s}</figcaption></figure>`).join('');
+  return `<section class="card">
+    <div class="tag">${w.id}</div>
+    <h3 style="font-size:13.5px">${w.name}</h3>
+    <p class="wy">${w.why}</p>
+    <div class="tile" style="width:100%;aspect-ratio:1">${svg(draw())}</div>
+    <div class="strip">${strip}</div>
+  </section>`;
+}).join('');
+</script>
+</body>
+</html>

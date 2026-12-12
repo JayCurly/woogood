@@ -1,0 +1,411 @@
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
+
+import '../../app_controller.dart';
+import '../../services/ai_config.dart';
+import '../theme/app_spacing.dart';
+import '../theme/app_theme.dart';
+
+class _ToggleTile extends StatelessWidget {
+  const _ToggleTile({
+    required this.title,
+    required this.subtitle,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final String title;
+  final String subtitle;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final primary = Theme.of(context).colorScheme.primary;
+    return InkWell(
+      borderRadius: BorderRadius.circular(10),
+      onTap: () => onChanged(!value),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(10),
+          color: value ? primary.withValues(alpha: 0.06) : null,
+          border: Border.all(
+            color: value
+                ? primary.withValues(alpha: 0.45)
+                : Theme.of(context).dividerColor,
+          ),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
+                ],
+              ),
+            ),
+            IgnorePointer(
+              child: Switch(value: value, onChanged: onChanged),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 设置页里的「AI 出题」区块。
+///
+/// 默认关闭；关闭时不发任何请求，也不产生费用。
+class AiSettingsCard extends StatefulWidget {
+  const AiSettingsCard({super.key, required this.controller});
+
+  final AppController controller;
+
+  @override
+  State<AiSettingsCard> createState() => _AiSettingsCardState();
+}
+
+class _AiSettingsCardState extends State<AiSettingsCard> {
+  final _baseUrlController = TextEditingController();
+  final _keyController = TextEditingController();
+  final _modelController = TextEditingController();
+  var _enabled = false;
+  var _writingEnabled = false;
+  var _enrichEnabled = false;
+  var _dailyLimit = 1;
+  var _obscure = true;
+  var _loaded = false;
+  var _testing = false;
+  String? _testResult;
+  Timer? _saveTimer;
+  var _savedOnce = false;
+
+  @override
+  void dispose() {
+    _saveTimer?.cancel();
+    _baseUrlController.dispose();
+    _keyController.dispose();
+    _modelController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: widget.controller,
+      builder: (context, _) {
+        final config = widget.controller.aiConfig;
+        if (!_loaded && config != null) {
+          _loaded = true;
+          _baseUrlController.text = config.baseUrl;
+          _keyController.text = config.apiKey;
+          _modelController.text = config.model;
+          _enabled = config.enabled;
+          _writingEnabled = config.writingEnabled;
+          _enrichEnabled = config.enrichEnabled;
+          _dailyLimit = config.dailyLimit;
+        }
+
+        return Card(
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.card),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(
+                      Icons.auto_awesome_outlined,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      'AI 出题',
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                // 两个开关互相独立：可以只开阅读、只开写作，或都开。
+                Row(
+                  children: [
+                    Expanded(
+                      child: _ToggleTile(
+                        title: '阅读题',
+                        subtitle: '文章 + 5 道题',
+                        value: _enabled,
+                        onChanged: (value) => _toggle(reading: value),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _ToggleTile(
+                        title: '写作素材',
+                        subtitle: '范文 + 好词好句',
+                        value: _writingEnabled,
+                        onChanged: (value) => _toggle(writing: value),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                _ToggleTile(
+                  title: '生词补全',
+                  subtitle: '词典没有音标或释义时，用 AI 补齐',
+                  value: _enrichEnabled,
+                  onChanged: (value) => _toggle(enrich: value),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  _enabled || _writingEnabled || _enrichEnabled
+                      ? '已启用。每次生成会调用一次接口；额度用完当天不再请求。'
+                      : '默认全部关闭。关闭时不会调用任何 AI 接口，也不产生费用。',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                if (_enabled || _writingEnabled || _enrichEnabled) ...[
+                  if (_missingFields.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: context.appColors.warning.withValues(
+                          alpha: 0.10,
+                        ),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.info_outline,
+                            size: 16,
+                            color: context.appColors.warning,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              '还差 ${_missingFields.join('、')}。填完后即可生成，开关已经保存。',
+                              style: const TextStyle(fontSize: 12, height: 1.5),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 16),
+                  TextField(
+                    controller: _baseUrlController,
+                    onChanged: (_) => _scheduleSave(),
+                    onEditingComplete: _persist,
+                    onTapOutside: (_) => _persist(),
+                    decoration: const InputDecoration(
+                      labelText: 'Base URL',
+                      hintText: 'https://api.deepseek.com',
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: _keyController,
+                    onChanged: (_) => _scheduleSave(),
+                    onEditingComplete: _persist,
+                    onTapOutside: (_) => _persist(),
+                    obscureText: _obscure,
+                    decoration: InputDecoration(
+                      labelText: 'API Key',
+                      hintText: 'sk-...',
+                      border: const OutlineInputBorder(),
+                      isDense: true,
+                      suffixIcon: IconButton(
+                        icon: Icon(
+                          _obscure ? Icons.visibility_off : Icons.visibility,
+                        ),
+                        onPressed: () => setState(() => _obscure = !_obscure),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: _modelController,
+                    onChanged: (_) => _scheduleSave(),
+                    onEditingComplete: _persist,
+                    onTapOutside: (_) => _persist(),
+                    decoration: const InputDecoration(
+                      labelText: '模型名',
+                      hintText: 'deepseek-chat',
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      const Text('每日最多生成'),
+                      const SizedBox(width: 12),
+                      DropdownButton<int>(
+                        value: _dailyLimit,
+                        items: const [
+                          DropdownMenuItem(value: 1, child: Text('1 篇')),
+                          DropdownMenuItem(value: 2, child: Text('2 篇')),
+                          DropdownMenuItem(value: 3, child: Text('3 篇')),
+                          DropdownMenuItem(value: 5, child: Text('5 篇')),
+                        ],
+                        onChanged: (value) {
+                          if (value != null) {
+                            setState(() => _dailyLimit = value);
+                            _persist();
+                          }
+                        },
+                      ),
+                      const Spacer(),
+                      Text(
+                        '今日 阅读 ${widget.controller.aiUsageToday} · '
+                        '写作 ${widget.controller.aiWritingUsageToday}',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    '只用 OpenAI 兼容接口（/v1/chat/completions）。'
+                    'Key 只保存在本机，不会随云同步上传，也不会进入手机端。',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.cloud_done_outlined,
+                        size: 16,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          _savedOnce ? '已自动保存，开关改动立即生效' : '开关和连接信息会自动保存，无需手动确认',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: _testing ? null : _test,
+                        icon: _testing
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Icons.wifi_tethering),
+                        label: Text(_testing ? '测试中…' : '测试连接'),
+                      ),
+                    ],
+                  ),
+                  if (_testResult != null) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      _testResult!,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                ],
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  AiConfig _currentConfig() {
+    return AiConfig(
+      baseUrl: _baseUrlController.text.trim(),
+      apiKey: _keyController.text.trim(),
+      model: _modelController.text.trim(),
+      enabled: _enabled,
+      writingEnabled: _writingEnabled,
+      enrichEnabled: _enrichEnabled,
+      dailyLimit: _dailyLimit,
+    );
+  }
+
+  Future<void> _toggle({bool? reading, bool? writing, bool? enrich}) async {
+    setState(() {
+      if (reading != null) _enabled = reading;
+      if (writing != null) _writingEnabled = writing;
+      if (enrich != null) _enrichEnabled = enrich;
+    });
+    await _persist();
+    if (!mounted) return;
+
+    final turnedOn = reading ?? writing ?? enrich ?? false;
+    final label = reading != null ? '阅读题' : (writing != null ? '写作素材' : '生词补全');
+    if (!turnedOn) {
+      _show('$label已关闭');
+    } else if (_missingFields.isNotEmpty) {
+      _show('$label已开启；填完连接信息后即可生成');
+    } else {
+      _show('$label已开启');
+    }
+  }
+
+  List<String> get _missingFields {
+    final config = _currentConfig();
+    return [
+      if (config.baseUrl.isEmpty) 'Base URL',
+      if (config.apiKey.isEmpty) 'API Key',
+      if (config.model.isEmpty) '模型名',
+    ];
+  }
+
+  /// 输入框改动后稍等一下再写盘，避免每敲一个字都触发一次保存。
+  void _scheduleSave() {
+    _saveTimer?.cancel();
+    _saveTimer = Timer(const Duration(milliseconds: 700), () {
+      _persist();
+    });
+  }
+
+  Future<void> _persist() async {
+    _saveTimer?.cancel();
+    await widget.controller.saveAiConfig(_currentConfig());
+    if (!mounted) return;
+    if (!_savedOnce) setState(() => _savedOnce = true);
+  }
+
+  Future<void> _test() async {
+    await _persist();
+    if (!mounted) return;
+    final config = _currentConfig();
+    setState(() {
+      _testing = true;
+      _testResult = null;
+    });
+    try {
+      final reply = await config.testConnection();
+      if (!mounted) return;
+      setState(() => _testResult = '连接成功：${reply.trim()}');
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _testResult = '连接失败：$error');
+    } finally {
+      if (mounted) setState(() => _testing = false);
+    }
+  }
+
+  void _show(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+  }
+}

@@ -1,0 +1,357 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:material_ui/material_ui.dart';
+
+import '../app_controller.dart';
+import 'navigation/nav_section.dart';
+import 'pages/favorites_page.dart';
+import 'pages/reading_page.dart';
+import 'pages/settings_page.dart';
+import 'pages/stats_page.dart';
+import 'pages/today_page.dart';
+import 'pages/word_hub_page.dart';
+import 'pages/writing_page.dart';
+import 'theme/app_theme.dart';
+import 'widgets/theme_mark.dart';
+
+class HomeShell extends StatefulWidget {
+  const HomeShell({super.key, required this.controller});
+
+  final AppController controller;
+
+  @override
+  State<HomeShell> createState() => _HomeShellState();
+}
+
+class _HomeShellState extends State<HomeShell> {
+  NavSection _selected = NavSection.today;
+  bool _showSettings = false;
+  Timer? _pushTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    if (Platform.environment['FLUTTER_TEST'] == 'true') return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      widget.controller.checkDailyPush();
+    });
+    _pushTimer = Timer.periodic(const Duration(minutes: 1), (_) {
+      widget.controller.checkDailyPush();
+    });
+  }
+
+  @override
+  void dispose() {
+    _pushTimer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: widget.controller,
+      builder: (context, _) {
+        if (widget.controller.initializing) {
+          return const Scaffold(
+            body: Center(child: CircularProgressIndicator()),
+          );
+        }
+
+        final controller = widget.controller;
+        final order = controller.navOrder;
+        final settingsIndex = order.length;
+        final currentIndex = _showSettings
+            ? settingsIndex
+            : order.indexOf(_selected);
+        final title = _showSettings ? '学习设置' : _selected.title;
+
+        final pages = <Widget>[];
+
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            final wide = constraints.maxWidth >= 840;
+            pages
+              ..clear()
+              ..addAll([
+                for (final section in order) _buildPage(section, wide),
+                SettingsPage(
+                  key: const ValueKey('settings'),
+                  controller: controller,
+                ),
+              ]);
+            final body = Column(
+              children: [
+                if (controller.busy)
+                  const LinearProgressIndicator(minHeight: 2),
+                if (controller.reminderMessage case final message?)
+                  MaterialBanner(
+                    content: Text(message),
+                    actions: [
+                      TextButton(
+                        onPressed: controller.dismissReminder,
+                        child: const Text('知道了'),
+                      ),
+                    ],
+                  ),
+                if (controller.errorMessage case final message?)
+                  MaterialBanner(
+                    content: Text(message),
+                    actions: [
+                      TextButton(
+                        onPressed: controller.refresh,
+                        child: const Text('重试'),
+                      ),
+                    ],
+                  ),
+                Expanded(
+                  // 手机上左右滑动切换板块；平板/电脑保持原样。
+                  child: wide
+                      ? IndexedStack(index: currentIndex, children: pages)
+                      : GestureDetector(
+                          onHorizontalDragEnd: (details) {
+                            final velocity = details.primaryVelocity ?? 0;
+                            if (velocity.abs() < 260) return;
+                            _swipePages(velocity < 0 ? 1 : -1);
+                          },
+                          child: IndexedStack(
+                            index: currentIndex,
+                            children: pages,
+                          ),
+                        ),
+                ),
+              ],
+            );
+
+            if (wide) {
+              final primary = Theme.of(context).colorScheme.primary;
+              return Scaffold(
+                appBar: AppBar(
+                  title: Text(title),
+                  actions: [
+                    IconButton(
+                      tooltip: '刷新',
+                      onPressed: controller.refresh,
+                      icon: const Icon(Icons.refresh),
+                    ),
+                  ],
+                ),
+                body: Row(
+                  children: [
+                    SizedBox(
+                      width: 76,
+                      child: Material(
+                        color: Theme.of(context).colorScheme.surface,
+                        child: Column(
+                          children: [
+                            Expanded(
+                              child: NavigationRail(
+                                backgroundColor: Colors.transparent,
+                                selectedIndex: _showSettings
+                                    ? null
+                                    : order.indexOf(_selected),
+                                onDestinationSelected: (index) =>
+                                    _select(order[index]),
+                                labelType: NavigationRailLabelType.all,
+                                minWidth: 76,
+                                groupAlignment: -1,
+                                destinations: [
+                                  for (final section in order)
+                                    NavigationRailDestination(
+                                      icon: Icon(section.icon),
+                                      selectedIcon: Icon(section.selectedIcon),
+                                      label: Text(section.label),
+                                    ),
+                                ],
+                              ),
+                            ),
+                            // 导航栏底部固定：主题切换在上，设置在左下角。
+                            Divider(
+                              height: 1,
+                              indent: 12,
+                              endIndent: 12,
+                              color: Theme.of(context).dividerColor,
+                            ),
+                            const SizedBox(height: 4),
+                            IconButton(
+                              tooltip: _themeTooltip,
+                              onPressed: _toggleTheme,
+                              icon: ThemeMark(
+                                palette: _currentPalette,
+                                size: 26,
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: '设置',
+                              onPressed: () =>
+                                  setState(() => _showSettings = true),
+                              style: _showSettings
+                                  ? IconButton.styleFrom(
+                                      backgroundColor: primary.withValues(
+                                        alpha: 0.12,
+                                      ),
+                                    )
+                                  : null,
+                              icon: Icon(
+                                Icons.settings,
+                                color: _showSettings ? primary : null,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const VerticalDivider(width: 1),
+                    Expanded(child: body),
+                  ],
+                ),
+              );
+            }
+
+            final mobileOrder = order
+                .where((section) => section != NavSection.stats)
+                .toList();
+            final mobileIndex = mobileOrder.indexOf(_selected);
+            return Scaffold(
+              appBar: AppBar(
+                title: Text(title),
+                actions: [
+                  IconButton(
+                    tooltip: '刷新',
+                    onPressed: controller.refresh,
+                    icon: const Icon(Icons.refresh),
+                  ),
+                  IconButton(
+                    tooltip: '学习统计',
+                    onPressed: () => _openStats(context),
+                    icon: const Icon(Icons.bar_chart_outlined),
+                  ),
+                  IconButton(
+                    tooltip: _themeTooltip,
+                    onPressed: _toggleTheme,
+                    icon: ThemeMark(palette: _currentPalette, size: 24),
+                  ),
+                  IconButton(
+                    tooltip: '设置',
+                    onPressed: () => _openSettings(context),
+                    icon: const Icon(Icons.settings_outlined),
+                  ),
+                ],
+              ),
+              body: body,
+              bottomNavigationBar: NavigationBar(
+                selectedIndex: mobileIndex < 0 ? 0 : mobileIndex,
+                onDestinationSelected: (index) => _select(mobileOrder[index]),
+                destinations: [
+                  for (final section in mobileOrder)
+                    NavigationDestination(
+                      icon: Icon(section.icon),
+                      selectedIcon: Icon(section.selectedIcon),
+                      label: section.label,
+                    ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildPage(NavSection section, bool wide) {
+    final controller = widget.controller;
+    switch (section) {
+      case NavSection.today:
+        return TodayPage(
+          key: const ValueKey('today'),
+          controller: controller,
+          onStartReview: () => _select(NavSection.words),
+          onOpenReading: () => _select(NavSection.reading),
+          onOpenWriting: () => _select(NavSection.writing),
+          onOpenStats: () =>
+              wide ? _select(NavSection.stats) : _openStats(context),
+        );
+      case NavSection.words:
+        return WordHubPage(
+          key: const ValueKey('words'),
+          controller: controller,
+          active: !_showSettings && _selected == NavSection.words,
+        );
+      case NavSection.favorites:
+        return FavoritesPage(
+          key: const ValueKey('favorites'),
+          controller: controller,
+        );
+      case NavSection.reading:
+        return ReadingPage(
+          key: const ValueKey('reading'),
+          controller: controller,
+        );
+      case NavSection.writing:
+        return WritingPage(
+          key: const ValueKey('writing'),
+          controller: controller,
+        );
+      case NavSection.stats:
+        return StatsPage(key: const ValueKey('stats'), controller: controller);
+    }
+  }
+
+  void _select(NavSection section) {
+    setState(() {
+      _selected = section;
+      _showSettings = false;
+    });
+  }
+
+  void _swipePages(int direction) {
+    final order = widget.controller.navOrder
+        .where((section) => section != NavSection.stats)
+        .toList();
+    final index = order.indexOf(_selected);
+    if (index < 0) return;
+    final next = (index + direction).clamp(0, order.length - 1);
+    if (next != index) _select(order[next]);
+  }
+
+  void _openStats(BuildContext context) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (context) => Scaffold(
+          appBar: AppBar(title: const Text('学习统计')),
+          body: StatsPage(controller: widget.controller),
+        ),
+      ),
+    );
+  }
+
+  AppPalette get _currentPalette => AppPalette.byId(widget.controller.themeId);
+
+  AppPalette get _nextPalette {
+    final index = AppPalette.all.indexOf(_currentPalette);
+    return AppPalette.all[(index + 1) % AppPalette.all.length];
+  }
+
+  String get _themeTooltip {
+    final current = _currentPalette;
+    final target = _nextPalette;
+    return '当前：${current.label}（${current.subtitle}）\n'
+        '点击切换到 ${target.label}（${target.subtitle}）';
+  }
+
+  void _toggleTheme() {
+    widget.controller.setTheme(_nextPalette.id);
+  }
+
+  void _openSettings(BuildContext context) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (context) => Scaffold(
+          appBar: AppBar(title: const Text('学习设置')),
+          body: SettingsPage(controller: widget.controller),
+        ),
+      ),
+    );
+  }
+}

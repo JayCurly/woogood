@@ -1,0 +1,1034 @@
+// 构造函数需要公开参数名，同时把依赖保存到私有字段。
+// ignore_for_file: prefer_initializing_formals
+
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:csv/csv.dart';
+import 'package:drift/drift.dart';
+import 'package:fsrs/fsrs.dart' as fsrs;
+import 'package:uuid/uuid.dart';
+
+import '../core/word_text.dart';
+import '../services/review_scheduler.dart';
+import 'app_database.dart';
+import 'dictionary_repository.dart';
+import 'shanbay_definitions.dart';
+import 'study_models.dart';
+
+typedef Clock = DateTime Function();
+
+/// 错词、复习和学习计划的本地数据仓库。
+///
+/// 所有时间在数据库中统一保存为 UTC；每日任务的边界按本机时区计算。
+class StudyRepository {
+  StudyRepository({
+    required AppDatabase database,
+    required DictionaryLookup dictionary,
+    Uuid? uuid,
+    Clock? clock,
+  }) : _database = database,
+       _dictionary = dictionary,
+       _uuid = uuid ?? const Uuid(),
+       _clock = clock ?? DateTime.now;
+
+  static const int _defaultSecondsPerWord = 15;
+  static const int _recentReviewLimit = 10;
+
+  final AppDatabase _database;
+  final DictionaryLookup _dictionary;
+  final Uuid _uuid;
+  final Clock _clock;
+
+  DateTime get _nowUtc => _clock().toUtc();
+
+  Future<StudySetting> getSettings() async {
+    await _database
+        .into(_database.studySettings)
+        .insert(
+          StudySettingsCompanion.insert(id: const Value(1)),
+          mode: InsertMode.insertOrIgnore,
+        );
+    return (_database.select(
+      _database.studySettings,
+    )..where((table) => table.id.equals(1))).getSingle();
+  }
+
+  Future<void> saveSettings(StudySettingsCompanion values) async {
+    await getSettings();
+    await (_database.update(_database.studySettings)
+          ..where((table) => table.id.equals(1)))
+        .write(values.copyWith(updatedAt: Value(_nowUtc)));
+  }
+
+  /// 解析扇贝快照或通用错词 CSV，不写入数据库。
+  ImportPreview previewShanbayCsv(Uint8List bytes, String fileName) {
+    final String text;
+    try {
+      text = utf8.decode(bytes);
+    } on FormatException {
+      throw const FormatException('文件不是 UTF-8 编码，请另存为 CSV UTF-8 后重试。');
+    }
+
+    final decoded = csv.decodeWithHeaders(text);
+    final rows = <ShanbayImportRow>[];
+    final errors = <String>[];
+    final today = _formatDate(_clock());
+
+    for (var index = 0; index < decoded.length; index++) {
+      final row = decoded[index];
+      final lineNumber = index + 2;
+      final word = _readField(row, const ['单词', 'word'])?.trim() ?? '';
+      final normalized = normalizeWord(word);
+      if (normalized.isEmpty) {
+        errors.add('第 $lineNumber 行：缺少有效单词。');
+        continue;
+      }
+
+      final rawDate = _readField(row, const ['日期', 'date'])?.trim();
+      final parsedDate = rawDate == null || rawDate.isEmpty
+          ? _clock()
+          : DateTime.tryParse(rawDate);
+      if (parsedDate == null) {
+        errors.add('第 $lineNumber 行：日期“$rawDate”格式无效。');
+        continue;
+      }
+
+      final rawCount = _readField(row, const [
+        '今日不认识次数',
+        'wrong_count',
+        'today_unknown_count',
+      ]);
+      final count = rawCount == null || rawCount.trim().isEmpty
+          ? 1
+          : int.tryParse(rawCount.trim());
+      if (count == null || count < 0) {
+        errors.add('第 $lineNumber 行：错误次数“$rawCount”不是非负整数。');
+        continue;
+      }
+
+      final rawCumulative = _readField(row, const [
+        '扇贝累计次数(≥3)',
+        'unknown_count',
+      ]);
+      final cumulative = rawCumulative == null || rawCumulative.trim().isEmpty
+          ? null
+          : int.tryParse(rawCumulative.trim());
+      if (rawCumulative != null &&
+          rawCumulative.trim().isNotEmpty &&
+          cumulative == null) {
+        errors.add('第 $lineNumber 行：累计次数“$rawCumulative”不是整数。');
+        continue;
+      }
+
+      rows.add(
+        ShanbayImportRow(
+          lineNumber: lineNumber,
+          word: word,
+          normalizedWord: normalized,
+          sourceDate: rawDate == null || rawDate.isEmpty
+              ? today
+              : _formatDate(parsedDate),
+          unknownCount: count,
+          reportedCumulative: cumulative,
+          externalWordId: _emptyToNull(
+            _readField(row, const ['扇贝词条ID', 'word_id']),
+          ),
+          bookName: _readField(row, const ['词书', 'book'])?.trim() ?? '',
+        ),
+      );
+    }
+
+    if (rows.isEmpty && errors.isEmpty) {
+      errors.add('文件中没有可导入的数据。');
+    }
+    return ImportPreview(fileName: fileName, rows: rows, errors: errors);
+  }
+
+  /// 把预览过的数据写入数据库。
+  ///
+  /// 同一“日期 + 单词”重复导入时只保留更大的当日次数，差值才会进入累计值。
+  Future<ImportResult> importPreview(ImportPreview preview) async {
+    if (!preview.isValid) {
+      throw const FormatException('没有可导入的有效数据。');
+    }
+
+    final dictionaryLookups = <String, Future<DictionaryEntry?>>{};
+    for (final row in preview.rows) {
+      dictionaryLookups.putIfAbsent(
+        row.normalizedWord,
+        () => _dictionary.lookup(row.word),
+      );
+    }
+    final resolvedEntries = <String, DictionaryEntry?>{};
+    for (final entry in dictionaryLookups.entries) {
+      resolvedEntries[entry.key] = await entry.value;
+    }
+
+    var wordsCreated = 0;
+    var recordsChanged = 0;
+    final now = _nowUtc;
+
+    await _database.transaction(() async {
+      for (final row in preview.rows) {
+        var word = await _findWord(row.normalizedWord);
+        if (word == null) {
+          word = await _insertWord(
+            word: row.word,
+            normalizedWord: row.normalizedWord,
+            source: 'shanbay',
+            externalWordId: row.externalWordId,
+            dictionaryEntry: resolvedEntries[row.normalizedWord],
+          );
+          wordsCreated++;
+        }
+
+        final existingRecord =
+            await (_database.select(_database.shanbayDailyRecords)..where(
+                  (table) =>
+                      table.sourceDate.equals(row.sourceDate) &
+                      table.wordId.equals(word!.id),
+                ))
+                .getSingleOrNull();
+
+        var delta = 0;
+        if (existingRecord == null) {
+          delta = row.unknownCount;
+          await _database
+              .into(_database.shanbayDailyRecords)
+              .insert(
+                ShanbayDailyRecordsCompanion.insert(
+                  id: _uuid.v4(),
+                  sourceDate: row.sourceDate,
+                  wordId: word.id,
+                  externalWordId: Value(row.externalWordId),
+                  unknownCount: row.unknownCount,
+                  reportedCumulative: Value(row.reportedCumulative),
+                  bookName: Value(row.bookName),
+                  capturedAt: Value(now),
+                  updatedAt: Value(now),
+                ),
+              );
+        } else if (row.unknownCount > existingRecord.unknownCount) {
+          delta = row.unknownCount - existingRecord.unknownCount;
+          await (_database.update(
+            _database.shanbayDailyRecords,
+          )..where((table) => table.id.equals(existingRecord.id))).write(
+            ShanbayDailyRecordsCompanion(
+              unknownCount: Value(row.unknownCount),
+              reportedCumulative: Value(
+                _maxNullable(
+                  existingRecord.reportedCumulative,
+                  row.reportedCumulative,
+                ),
+              ),
+              externalWordId: Value(
+                row.externalWordId ?? existingRecord.externalWordId,
+              ),
+              bookName: Value(
+                row.bookName.isEmpty ? existingRecord.bookName : row.bookName,
+              ),
+              updatedAt: Value(now),
+            ),
+          );
+        }
+
+        if (delta > 0) recordsChanged++;
+
+        final dictionaryEntry = resolvedEntries[row.normalizedWord];
+        final sourceWrongAt = DateTime.parse('${row.sourceDate}T12:00:00')
+            .toUtc();
+        final latestWrongAt = word.lastWrongAt == null
+            ? sourceWrongAt
+            : word.lastWrongAt!.isAfter(sourceWrongAt)
+            ? word.lastWrongAt
+            : sourceWrongAt;
+
+        await (_database.update(
+          _database.words,
+        )..where((table) => table.id.equals(word!.id))).write(
+          WordsCompanion(
+            source: Value(word.source == 'manual' ? 'manual' : 'shanbay'),
+            externalWordId: Value(word.externalWordId ?? row.externalWordId),
+            phonetic: Value(
+              word.phonetic.isEmpty
+                  ? dictionaryEntry?.phonetic ?? ''
+                  : word.phonetic,
+            ),
+            translation: Value(
+              word.translation.isEmpty
+                  ? dictionaryEntry?.translation ?? ''
+                  : word.translation,
+            ),
+            definition: Value(
+              word.definition.isEmpty
+                  ? dictionaryEntry?.definition ?? ''
+                  : word.definition,
+            ),
+            tags: Value(
+              word.tags.isEmpty ? dictionaryEntry?.tags ?? '' : word.tags,
+            ),
+            shanbayUnknownTotal: Value(word.shanbayUnknownTotal + delta),
+            shanbayReportedCumulative: Value(
+              _maxNullable(
+                word.shanbayReportedCumulative,
+                row.reportedCumulative,
+              ),
+            ),
+            lastWrongAt: Value(delta > 0 ? latestWrongAt : word.lastWrongAt),
+            updatedAt: Value(now),
+          ),
+        );
+      }
+
+      await _database
+          .into(_database.importBatches)
+          .insert(
+            ImportBatchesCompanion.insert(
+              id: _uuid.v4(),
+              fileName: preview.fileName,
+              importedAt: Value(now),
+              rowsRead: preview.rows.length + preview.errors.length,
+              wordsCreated: wordsCreated,
+              recordsChanged: recordsChanged,
+              rowsSkipped: preview.errors.length,
+            ),
+          );
+    });
+
+    return ImportResult(
+      rowsRead: preview.rows.length + preview.errors.length,
+      wordsCreated: wordsCreated,
+      recordsChanged: recordsChanged,
+      rowsSkipped: preview.errors.length,
+    );
+  }
+
+  Future<Word?> addManualWord(String value, {String note = ''}) async {
+    final displayWord = value.trim();
+    final normalized = normalizeWord(displayWord);
+    if (normalized.isEmpty) return null;
+
+    final existing = await _findWord(normalized);
+    if (existing != null) {
+      if (note.trim().isNotEmpty) {
+        await updateWordNote(existing.id, note.trim());
+      }
+      return _findWord(normalized);
+    }
+
+    final entry = await _dictionary.lookup(displayWord);
+    return _database.transaction(
+      () => _insertWord(
+        word: displayWord,
+        normalizedWord: normalized,
+        source: 'manual',
+        externalWordId: null,
+        dictionaryEntry: entry,
+        note: note.trim(),
+      ),
+    );
+  }
+
+  /// 从阅读/范文里收藏生词或短语，直接进入 FSRS 复习队列。
+  Future<Word?> addCollectedWord(
+    String value, {
+    String meaning = '',
+    String note = '',
+  }) async {
+    final displayWord = value.trim();
+    final normalized = normalizeWord(displayWord);
+    if (normalized.isEmpty) return null;
+
+    final existing = await _findWord(normalized);
+    if (existing != null) {
+      await (_database.update(
+        _database.words,
+      )..where((table) => table.id.equals(existing.id))).write(
+        WordsCompanion(
+          translation: meaning.trim().isEmpty
+              ? const Value.absent()
+              : Value(meaning.trim()),
+          note: note.trim().isEmpty ? const Value.absent() : Value(note.trim()),
+          updatedAt: Value(_nowUtc),
+        ),
+      );
+      return _findWord(normalized);
+    }
+
+    final entry = await _dictionary.lookup(displayWord);
+    final word = await _database.transaction(
+      () => _insertWord(
+        word: displayWord,
+        normalizedWord: normalized,
+        source: 'annotation',
+        externalWordId: null,
+        dictionaryEntry: entry,
+        note: note.trim(),
+      ),
+    );
+    if (meaning.trim().isNotEmpty) {
+      await (_database.update(
+        _database.words,
+      )..where((table) => table.id.equals(word.id))).write(
+        WordsCompanion(
+          translation: Value(meaning.trim()),
+          updatedAt: Value(_nowUtc),
+        ),
+      );
+    }
+    return _findWord(normalized);
+  }
+
+  /// AI 补全后写回音标/释义，不覆盖已有内容。
+  Future<void> updateWordDetails(
+    String wordId, {
+    String phonetic = '',
+    String translation = '',
+  }) async {
+    await (_database.update(
+      _database.words,
+    )..where((table) => table.id.equals(wordId))).write(
+      WordsCompanion(
+        phonetic: phonetic.isEmpty ? const Value.absent() : Value(phonetic),
+        translation: translation.isEmpty
+            ? const Value.absent()
+            : Value(translation),
+        updatedAt: Value(_nowUtc),
+      ),
+    );
+  }
+
+  Future<void> updateWordNote(String wordId, String note) async {
+    await (_database.update(
+      _database.words,
+    )..where((table) => table.id.equals(wordId))).write(
+      WordsCompanion(note: Value(note.trim()), updatedAt: Value(_nowUtc)),
+    );
+  }
+
+  /// 写入扇贝释义：同义词条全量替换，重复导入结果一致。
+  Future<DefinitionImportResult> importDefinitions(
+    DefinitionImport payload,
+  ) async {
+    if (!payload.isValid) {
+      throw const FormatException('没有可导入的释义数据。');
+    }
+
+    var matched = 0;
+    var missing = 0;
+    var sensesWritten = 0;
+    final now = _nowUtc;
+
+    await _database.transaction(() async {
+      for (final entry in payload.entries) {
+        final word = await _findWord(entry.normalized);
+        if (word == null) {
+          missing++;
+          continue;
+        }
+        matched++;
+
+        await (_database.delete(
+          _database.wordSenses,
+        )..where((table) => table.wordId.equals(word.id))).go();
+
+        var order = 0;
+        for (final sense in entry.senses) {
+          await _database
+              .into(_database.wordSenses)
+              .insert(
+                WordSensesCompanion.insert(
+                  id: _uuid.v4(),
+                  wordId: word.id,
+                  language: Value(sense.language),
+                  partOfSpeech: Value(sense.partOfSpeech),
+                  definition: sense.definition,
+                  sortOrder: Value(order++),
+                  updatedAt: Value(now),
+                ),
+              );
+          sensesWritten++;
+        }
+
+        await (_database.update(
+          _database.words,
+        )..where((table) => table.id.equals(word.id))).write(
+          WordsCompanion(
+            phoneticUk: Value(
+              entry.phoneticUk.isEmpty ? word.phoneticUk : entry.phoneticUk,
+            ),
+            phoneticUs: Value(
+              entry.phoneticUs.isEmpty ? word.phoneticUs : entry.phoneticUs,
+            ),
+            audioUkUrl: Value(
+              entry.audioUkUrl.isEmpty ? word.audioUkUrl : entry.audioUkUrl,
+            ),
+            audioUsUrl: Value(
+              entry.audioUsUrl.isEmpty ? word.audioUsUrl : entry.audioUsUrl,
+            ),
+            updatedAt: Value(now),
+          ),
+        );
+      }
+    });
+
+    return DefinitionImportResult(
+      wordsMatched: matched,
+      wordsMissing: missing,
+      sensesWritten: sensesWritten,
+    );
+  }
+
+  Future<Map<String, List<SenseLine>>> _sensesByWord() async {
+    final rows = await (_database.select(
+      _database.wordSenses,
+    )..orderBy([(table) => OrderingTerm.asc(table.sortOrder)])).get();
+
+    final grouped = <String, List<SenseLine>>{};
+    for (final row in rows) {
+      grouped
+          .putIfAbsent(row.wordId, () => [])
+          .add(
+            SenseLine(
+              language: row.language,
+              partOfSpeech: row.partOfSpeech,
+              definition: row.definition,
+            ),
+          );
+    }
+    return grouped;
+  }
+
+  Future<List<WordListItem>> listWords({String query = ''}) async {
+    final joined = _database.select(_database.words).join([
+      innerJoin(
+        _database.wordReviewStates,
+        _database.wordReviewStates.wordId.equalsExp(_database.words.id),
+      ),
+    ]);
+
+    final normalizedQuery = normalizeWord(query);
+    if (normalizedQuery.isNotEmpty) {
+      joined.where(_database.words.normalizedWord.like('%$normalizedQuery%'));
+    }
+    joined.orderBy([
+      OrderingTerm.desc(_database.words.shanbayUnknownTotal),
+      OrderingTerm.desc(_database.words.appWrongCount),
+      OrderingTerm.asc(_database.words.word),
+    ]);
+
+    final rows = await joined.get();
+    final senses = await _sensesByWord();
+    return rows
+        .map(
+          (row) => WordListItem(
+            word: row.readTable(_database.words),
+            state: row.readTable(_database.wordReviewStates),
+            senses: senses[row.readTable(_database.words).id] ?? const [],
+          ),
+        )
+        .toList();
+  }
+
+  Future<TodaySummary> getTodaySummary() async {
+    final settings = await getSettings();
+    final now = _nowUtc;
+    final words = await _database.select(_database.words).get();
+    final states = await _database.select(_database.wordReviewStates).get();
+    final statesByWord = {for (final state in states) state.wordId: state};
+
+    var dueWords = 0;
+    var newWords = 0;
+    for (final word in words) {
+      final state = statesByWord[word.id];
+      if (state == null) continue;
+      if (state.reviewCount == 0) {
+        newWords++;
+      } else if (!state.dueAt.isAfter(now)) {
+        dueWords++;
+      }
+    }
+
+    final reviewedToday = await _reviewedTodayCount();
+    final queue = settings.reviewEnabled
+        ? await _buildReviewQueue(settings, now)
+        : const <ReviewCardData>[];
+    final averageSeconds = await _averageSecondsPerWord();
+
+    return TodaySummary(
+      totalWords: words.length,
+      dueWords: dueWords,
+      newWords: newWords,
+      reviewedToday: reviewedToday,
+      plannedWords: queue.length,
+      estimatedMinutes: queue.isEmpty
+          ? 0
+          : max(1, (queue.length * averageSeconds / 60).ceil()),
+      reviewEnabled: settings.reviewEnabled,
+      readingEnabled: settings.readingEnabled,
+      wordMinutes: settings.wordMinutes,
+      dailyMinutes: settings.dailyMinutes,
+    );
+  }
+
+  /// 统计近 [days] 天的复习量、正确率和高频错词。
+  Future<StatisticsData> getStatistics({int days = 14}) async {
+    final events = await _database.select(_database.reviewEvents).get();
+    final words = await _database.select(_database.words).get();
+    final states = await _database.select(_database.wordReviewStates).get();
+
+    final today = _clock();
+    final todayStart = DateTime(today.year, today.month, today.day);
+    final firstDay = todayStart.subtract(Duration(days: days - 1));
+
+    final reviewed = <DateTime, int>{};
+    final againByDay = <DateTime, int>{};
+    final hardByDay = <DateTime, int>{};
+    final goodByDay = <DateTime, int>{};
+    var againCount = 0;
+    var hardCount = 0;
+    var goodCount = 0;
+    for (final event in events) {
+      final local = event.reviewedAt.toLocal();
+      final day = DateTime(local.year, local.month, local.day);
+      reviewed.update(day, (value) => value + 1, ifAbsent: () => 1);
+      if (event.rating == fsrs.Rating.again.value) {
+        againByDay.update(day, (value) => value + 1, ifAbsent: () => 1);
+        againCount++;
+      } else if (event.rating == fsrs.Rating.hard.value) {
+        hardByDay.update(day, (value) => value + 1, ifAbsent: () => 1);
+        hardCount++;
+      } else {
+        // good 与历史遗留的 easy 都算「认识」。
+        goodByDay.update(day, (value) => value + 1, ifAbsent: () => 1);
+        goodCount++;
+      }
+    }
+
+    final dailyStats = <DailyReviewStat>[];
+    for (var offset = 0; offset < days; offset++) {
+      final day = firstDay.add(Duration(days: offset));
+      dailyStats.add(
+        DailyReviewStat(
+          day: day,
+          reviewed: reviewed[day] ?? 0,
+          again: againByDay[day] ?? 0,
+          hard: hardByDay[day] ?? 0,
+          good: goodByDay[day] ?? 0,
+        ),
+      );
+    }
+
+    final topWords = [...words]
+      ..sort((left, right) {
+        final byApp = right.appWrongCount.compareTo(left.appWrongCount);
+        if (byApp != 0) return byApp;
+        return right.shanbayUnknownTotal.compareTo(left.shanbayUnknownTotal);
+      });
+
+    final learnedWords = states.where((state) => state.reviewCount > 0).length;
+
+    // 连续学习天数：今天还没复习时，从昨天往前数，避免白天显示中断。
+    var streak = 0;
+    var cursor = todayStart;
+    if ((reviewed[cursor] ?? 0) == 0) {
+      cursor = cursor.subtract(const Duration(days: 1));
+    }
+    while ((reviewed[cursor] ?? 0) > 0) {
+      streak++;
+      cursor = cursor.subtract(const Duration(days: 1));
+    }
+
+    final totalWrong = events
+        .where((event) => event.rating == fsrs.Rating.again.value)
+        .length;
+
+    return StatisticsData(
+      days: dailyStats,
+      topWords: topWords
+          .take(8)
+          .map(
+            (word) => TopWordStat(
+              word: word.word,
+              appWrong: word.appWrongCount,
+              shanbayUnknown: word.shanbayUnknownTotal,
+            ),
+          )
+          .toList(),
+      totalWords: words.length,
+      learnedWords: learnedWords,
+      totalReviews: events.length,
+      totalWrong: totalWrong,
+      streakDays: streak,
+      activeDays: reviewed.keys.length,
+      againCount: againCount,
+      hardCount: hardCount,
+      goodCount: goodCount,
+    );
+  }
+
+  Future<ReviewCardData?> getNextReviewCard({
+    bool ignoreDailyLimit = false,
+  }) async {
+    final settings = await getSettings();
+    if (!settings.reviewEnabled) return null;
+    final queue = await _buildReviewQueue(
+      settings,
+      _nowUtc,
+      ignoreDailyLimit: ignoreDailyLimit,
+    );
+    return queue.isEmpty ? null : queue.first;
+  }
+
+  Future<ReviewResult> submitReview({
+    required String wordId,
+    required fsrs.Rating rating,
+    int? durationMs,
+  }) async {
+    final word = await (_database.select(
+      _database.words,
+    )..where((table) => table.id.equals(wordId))).getSingle();
+    final state = await (_database.select(
+      _database.wordReviewStates,
+    )..where((table) => table.wordId.equals(wordId))).getSingle();
+    final settings = await getSettings();
+    final scheduler = ReviewScheduler(
+      desiredRetention: settings.desiredRetention,
+      maximumIntervalDays: settings.maximumIntervalDays,
+    );
+
+    final reviewedAt = _nowUtc;
+    final previousCard = scheduler.restoreCard(
+      cardId: state.cardId,
+      state: state.state,
+      step: state.step,
+      stability: state.stability,
+      difficulty: state.difficulty,
+      due: state.dueAt,
+      lastReview: state.lastReviewAt,
+    );
+    final result = scheduler.review(
+      previousCard,
+      rating,
+      reviewedAt: reviewedAt,
+      durationMs: durationMs,
+    );
+    final nextCard = result.card;
+    final isWrong = rating == fsrs.Rating.again;
+    final isLapse =
+        state.state == fsrs.State.review.value && rating == fsrs.Rating.again;
+
+    await _database.transaction(() async {
+      await _database
+          .into(_database.reviewEvents)
+          .insert(
+            ReviewEventsCompanion.insert(
+              id: _uuid.v4(),
+              wordId: wordId,
+              rating: rating.value,
+              reviewedAt: reviewedAt,
+              durationMs: Value(durationMs),
+              previousState: state.state,
+              newState: nextCard.state.value,
+              previousDueAt: state.dueAt,
+              scheduledDueAt: nextCard.due,
+              createdAt: Value(reviewedAt),
+            ),
+          );
+
+      await (_database.update(
+        _database.wordReviewStates,
+      )..where((table) => table.wordId.equals(wordId))).write(
+        WordReviewStatesCompanion(
+          state: Value(nextCard.state.value),
+          step: Value(nextCard.step),
+          stability: Value(nextCard.stability),
+          difficulty: Value(nextCard.difficulty),
+          dueAt: Value(nextCard.due),
+          lastReviewAt: Value(nextCard.lastReview),
+          reviewCount: Value(state.reviewCount + 1),
+          lapseCount: Value(state.lapseCount + (isLapse ? 1 : 0)),
+          updatedAt: Value(reviewedAt),
+        ),
+      );
+
+      await (_database.update(
+        _database.words,
+      )..where((table) => table.id.equals(wordId))).write(
+        WordsCompanion(
+          appWrongCount: Value(word.appWrongCount + (isWrong ? 1 : 0)),
+          appReviewCount: Value(word.appReviewCount + 1),
+          lastWrongAt: Value(isWrong ? reviewedAt : word.lastWrongAt),
+          updatedAt: Value(reviewedAt),
+        ),
+      );
+    });
+
+    return ReviewResult(nextDueAt: nextCard.due, newState: nextCard.state);
+  }
+
+  Future<Word?> _findWord(String normalizedWord) {
+    return (_database.select(_database.words)
+          ..where((table) => table.normalizedWord.equals(normalizedWord)))
+        .getSingleOrNull();
+  }
+
+  Future<Word> _insertWord({
+    required String word,
+    required String normalizedWord,
+    required String source,
+    required String? externalWordId,
+    required DictionaryEntry? dictionaryEntry,
+    String note = '',
+  }) async {
+    final id = _uuid.v4();
+    final cardId = await _nextCardId();
+    final now = _nowUtc;
+
+    await _database
+        .into(_database.words)
+        .insert(
+          WordsCompanion.insert(
+            id: id,
+            normalizedWord: normalizedWord,
+            word: word,
+            cardId: cardId,
+            source: Value(source),
+            externalWordId: Value(externalWordId),
+            phonetic: Value(dictionaryEntry?.phonetic ?? ''),
+            translation: Value(dictionaryEntry?.translation ?? ''),
+            definition: Value(dictionaryEntry?.definition ?? ''),
+            tags: Value(dictionaryEntry?.tags ?? ''),
+            note: Value(note),
+            createdAt: Value(now),
+            updatedAt: Value(now),
+          ),
+        );
+    await _database
+        .into(_database.wordReviewStates)
+        .insert(
+          WordReviewStatesCompanion.insert(
+            wordId: id,
+            cardId: cardId,
+            state: const Value(1),
+            step: const Value(0),
+            dueAt: now,
+            updatedAt: Value(now),
+          ),
+        );
+    return (_database.select(
+      _database.words,
+    )..where((table) => table.id.equals(id))).getSingle();
+  }
+
+  Future<int> _nextCardId() async {
+    var candidate = _clock().microsecondsSinceEpoch;
+    while (true) {
+      final existing = await (_database.select(
+        _database.words,
+      )..where((table) => table.cardId.equals(candidate))).getSingleOrNull();
+      if (existing == null) return candidate;
+      candidate++;
+    }
+  }
+
+  Future<List<ReviewCardData>> _buildReviewQueue(
+    StudySetting settings,
+    DateTime nowUtc, {
+    bool ignoreDailyLimit = false,
+  }) async {
+    final reviewedToday = await _reviewedTodayCount();
+    final remainingByCount = settings.maxReviews - reviewedToday;
+    if (!ignoreDailyLimit && remainingByCount <= 0) return const [];
+
+    // 正常模式按今日剩余额度；「再背一组」按完整一组重新取词。
+    var limit = ignoreDailyLimit
+        ? max(10, settings.maxReviews)
+        : remainingByCount;
+    if (!ignoreDailyLimit && settings.planMode == 'time') {
+      final averageSeconds = await _averageSecondsPerWord();
+      final limitByTime = max(1, settings.wordMinutes * 60 ~/ averageSeconds);
+      limit = min(limit, limitByTime);
+    }
+
+    final errorRates = await _recentErrorRates();
+    final senses = await _sensesByWord();
+    final joined = _database.select(_database.words).join([
+      innerJoin(
+        _database.wordReviewStates,
+        _database.wordReviewStates.wordId.equalsExp(_database.words.id),
+      ),
+    ]);
+    final dueRows =
+        await (joined..where(
+              _database.wordReviewStates.reviewCount.isBiggerThanValue(0) &
+                  _database.wordReviewStates.dueAt.isSmallerOrEqualValue(
+                    nowUtc,
+                  ),
+            ))
+            .get();
+    final dueCards = dueRows
+        .map(
+          (row) => ReviewCardData(
+            word: row.readTable(_database.words),
+            state: row.readTable(_database.wordReviewStates),
+            recentErrorRate: errorRates[row.readTable(_database.words).id] ?? 0,
+            isNew: false,
+            senses: senses[row.readTable(_database.words).id] ?? const [],
+          ),
+        )
+        .toList();
+    dueCards.sort((left, right) => _compareDueCards(left, right, nowUtc));
+
+    final selected = dueCards.take(limit).toList();
+    final remainingSlots = limit - selected.length;
+    if (remainingSlots <= 0 || settings.maxNewWords <= 0) return selected;
+
+    final newJoined = _database.select(_database.words).join([
+      innerJoin(
+        _database.wordReviewStates,
+        _database.wordReviewStates.wordId.equalsExp(_database.words.id),
+      ),
+    ]);
+    final newRows =
+        await (newJoined
+              ..where(_database.wordReviewStates.reviewCount.equals(0)))
+            .get();
+    final newCards = newRows
+        .map(
+          (row) => ReviewCardData(
+            word: row.readTable(_database.words),
+            state: row.readTable(_database.wordReviewStates),
+            recentErrorRate: errorRates[row.readTable(_database.words).id] ?? 0,
+            isNew: true,
+            senses: senses[row.readTable(_database.words).id] ?? const [],
+          ),
+        )
+        .toList();
+    newCards.sort((left, right) {
+      final byShanbay = right.word.shanbayUnknownTotal.compareTo(
+        left.word.shanbayUnknownTotal,
+      );
+      if (byShanbay != 0) return byShanbay;
+      final leftWrong = left.word.lastWrongAt;
+      final rightWrong = right.word.lastWrongAt;
+      if (leftWrong != null && rightWrong != null) {
+        final byDate = rightWrong.compareTo(leftWrong);
+        if (byDate != 0) return byDate;
+      } else if (leftWrong != null || rightWrong != null) {
+        return leftWrong == null ? 1 : -1;
+      }
+      return left.word.word.compareTo(right.word.word);
+    });
+
+    selected.addAll(newCards.take(min(remainingSlots, settings.maxNewWords)));
+    return selected;
+  }
+
+  int _compareDueCards(
+    ReviewCardData left,
+    ReviewCardData right,
+    DateTime nowUtc,
+  ) {
+    final leftRank = _statePriority(left.state.state);
+    final rightRank = _statePriority(right.state.state);
+    if (leftRank != rightRank) return leftRank.compareTo(rightRank);
+
+    final leftOverdue = nowUtc.difference(left.state.dueAt).inMinutes;
+    final rightOverdue = nowUtc.difference(right.state.dueAt).inMinutes;
+    if (leftOverdue != rightOverdue) return rightOverdue.compareTo(leftOverdue);
+
+    final byRecentError = right.recentErrorRate.compareTo(left.recentErrorRate);
+    if (byRecentError != 0) return byRecentError;
+
+    final byShanbay = right.word.shanbayUnknownTotal.compareTo(
+      left.word.shanbayUnknownTotal,
+    );
+    if (byShanbay != 0) return byShanbay;
+
+    return left.state.dueAt.compareTo(right.state.dueAt);
+  }
+
+  int _statePriority(int state) {
+    return state == fsrs.State.review.value ? 1 : 0;
+  }
+
+  Future<int> _reviewedTodayCount() async {
+    final localNow = _clock();
+    final startUtc = DateTime(
+      localNow.year,
+      localNow.month,
+      localNow.day,
+    ).toUtc();
+    final events = await (_database.select(
+      _database.reviewEvents,
+    )..where((table) => table.reviewedAt.isBiggerOrEqualValue(startUtc))).get();
+    return events.map((event) => event.wordId).toSet().length;
+  }
+
+  Future<int> _averageSecondsPerWord() async {
+    final events =
+        await (_database.select(_database.reviewEvents)
+              ..where((table) => table.durationMs.isNotNull())
+              ..orderBy([(table) => OrderingTerm.desc(table.reviewedAt)])
+              ..limit(100))
+            .get();
+    if (events.isEmpty) return _defaultSecondsPerWord;
+
+    final totalMilliseconds = events.fold<int>(
+      0,
+      (sum, event) => sum + (event.durationMs ?? 0),
+    );
+    final average = totalMilliseconds / events.length / 1000;
+    return average.round().clamp(5, 120).toInt();
+  }
+
+  Future<Map<String, double>> _recentErrorRates() async {
+    final events = await (_database.select(
+      _database.reviewEvents,
+    )..orderBy([(table) => OrderingTerm.desc(table.reviewedAt)])).get();
+
+    final counts = <String, int>{};
+    final wrongs = <String, int>{};
+    for (final event in events) {
+      final count = counts[event.wordId] ?? 0;
+      if (count >= _recentReviewLimit) continue;
+      counts[event.wordId] = count + 1;
+      if (event.rating == fsrs.Rating.again.value) {
+        wrongs[event.wordId] = (wrongs[event.wordId] ?? 0) + 1;
+      }
+    }
+
+    return {
+      for (final entry in counts.entries)
+        entry.key: (wrongs[entry.key] ?? 0) / entry.value,
+    };
+  }
+
+  static String? _readField(CsvRow row, List<String> aliases) {
+    for (final alias in aliases) {
+      final value = row[alias];
+      if (value != null) return value.toString();
+    }
+    return null;
+  }
+
+  static String? _emptyToNull(String? value) {
+    final trimmed = value?.trim();
+    return trimmed == null || trimmed.isEmpty ? null : trimmed;
+  }
+
+  static int? _maxNullable(int? first, int? second) {
+    if (first == null) return second;
+    if (second == null) return first;
+    return first > second ? first : second;
+  }
+
+  static String _formatDate(DateTime value) {
+    final year = value.year.toString().padLeft(4, '0');
+    final month = value.month.toString().padLeft(2, '0');
+    final day = value.day.toString().padLeft(2, '0');
+    return '$year-$month-$day';
+  }
+}

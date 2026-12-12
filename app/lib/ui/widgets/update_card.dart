@@ -1,0 +1,276 @@
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../services/update_config.dart';
+import '../../services/update_service.dart';
+import '../theme/app_spacing.dart';
+
+/// 设置页里的“软件更新”区块：检查新版本、下载并调起系统安装器。
+class UpdateCard extends StatefulWidget {
+  const UpdateCard({super.key});
+
+  @override
+  State<UpdateCard> createState() => _UpdateCardState();
+}
+
+class _UpdateCardState extends State<UpdateCard> {
+  final _service = UpdateService.instance;
+
+  /// 每次启动只自动检查一次，避免反复进设置页都联网。
+  static var _autoChecked = false;
+
+  var _currentVersion = '';
+  var _checking = false;
+  var _downloading = false;
+  var _upToDate = false;
+  var _received = 0;
+  var _total = 0;
+  AppUpdate? _update;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadVersion();
+    if (!_autoChecked && UpdateConfig.hasSource) {
+      _autoChecked = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _check(silent: true));
+    }
+  }
+
+  Future<void> _loadVersion() async {
+    final version = await _service.currentVersion();
+    if (!mounted) return;
+    setState(() => _currentVersion = version);
+  }
+
+  Future<void> _check({bool silent = false}) async {
+    if (!UpdateConfig.hasSource) {
+      setState(() {
+        _error = '尚未配置更新地址';
+        _upToDate = false;
+      });
+      return;
+    }
+    setState(() {
+      _checking = true;
+      _error = null;
+      _update = null;
+      _upToDate = false;
+    });
+    try {
+      final update = await _service.checkForUpdate();
+      if (!mounted) return;
+      setState(() {
+        _checking = false;
+        _update = update;
+        _upToDate = update == null;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _checking = false;
+        // 启动时的静默检查失败不打扰用户。
+        if (!silent) _error = '$error';
+      });
+    }
+  }
+
+  Future<void> _startUpdate() async {
+    final update = _update;
+    if (update == null || _downloading) return;
+
+    if (!await _service.canInstallPackages()) {
+      if (!mounted) return;
+      final go = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('允许安装未知应用'),
+          content: const Text(
+            'Android 要求手动允许一次，才能安装从网上下载的新版本。'
+            '允许后返回本页，再点“立即更新”即可。',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('取消'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('去设置'),
+            ),
+          ],
+        ),
+      );
+      if (go == true) {
+        await _service.openInstallPermissionSettings();
+      }
+      return;
+    }
+
+    setState(() {
+      _downloading = true;
+      _error = null;
+      _received = 0;
+      _total = update.sizeBytes ?? 0;
+    });
+    try {
+      final apk = await _service.download(
+        update,
+        onProgress: (received, total) {
+          if (!mounted) return;
+          setState(() {
+            _received = received;
+            if (total > 0) _total = total;
+          });
+        },
+      );
+      if (!mounted) return;
+      await _service.install(apk);
+      if (!mounted) return;
+      setState(() => _downloading = false);
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('已打开系统安装器，按提示完成安装即可')));
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _downloading = false;
+        _error = '$error';
+      });
+    }
+  }
+
+  Future<void> _copyLink() async {
+    final uri = _update?.pageUrl ?? _update?.downloadUrl;
+    if (uri == null) return;
+    await Clipboard.setData(ClipboardData(text: uri.toString()));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('下载链接已复制')));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final update = _update;
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.card),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.system_update_alt, color: theme.colorScheme.primary),
+                const SizedBox(width: 8),
+                Text('软件更新', style: theme.textTheme.titleLarge),
+                const Spacer(),
+                if (_currentVersion.isNotEmpty)
+                  Text('当前 $_currentVersion', style: theme.textTheme.bodySmall),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(_subtitle(), style: theme.textTheme.bodySmall),
+            if (_error != null) ...[
+              const SizedBox(height: 10),
+              Text(
+                _error!,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.error,
+                ),
+              ),
+            ],
+            if (_checking) ...[
+              const SizedBox(height: 14),
+              const LinearProgressIndicator(),
+            ],
+            if (update != null) ...[
+              const SizedBox(height: 14),
+              Text(
+                '新版本 ${update.version}'
+                '${update.sizeBytes == null ? '' : ' · ${_formatBytes(update.sizeBytes!)}'}',
+                style: theme.textTheme.titleSmall,
+              ),
+              if (update.notes.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Text(
+                  update.notes,
+                  maxLines: 4,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall,
+                ),
+              ],
+            ],
+            if (_downloading) ...[
+              const SizedBox(height: 14),
+              LinearProgressIndicator(
+                value: _total > 0 ? (_received / _total).clamp(0.0, 1.0) : null,
+              ),
+              const SizedBox(height: 6),
+              Text(
+                _total > 0
+                    ? '正在下载 ${_formatBytes(_received)} / ${_formatBytes(_total)}'
+                    : '正在下载 ${_formatBytes(_received)}',
+                style: theme.textTheme.bodySmall,
+              ),
+            ],
+            if (_upToDate) ...[
+              const SizedBox(height: 10),
+              Text('已是最新版本', style: theme.textTheme.bodySmall),
+            ],
+            const SizedBox(height: 14),
+            Wrap(
+              spacing: 10,
+              runSpacing: 8,
+              children: [
+                FilledButton.icon(
+                  onPressed: _checking || _downloading ? null : _check,
+                  icon: const Icon(Icons.refresh, size: 18),
+                  label: Text(_checking ? '正在检查…' : '检查更新'),
+                ),
+                if (update != null && Platform.isAndroid)
+                  FilledButton.tonalIcon(
+                    onPressed: _downloading ? null : _startUpdate,
+                    icon: const Icon(Icons.download, size: 18),
+                    label: Text(_downloading ? '更新中…' : '立即更新'),
+                  ),
+                if (update != null && !Platform.isAndroid)
+                  OutlinedButton.icon(
+                    onPressed: _copyLink,
+                    icon: const Icon(Icons.link, size: 18),
+                    label: const Text('复制下载链接'),
+                  ),
+              ],
+            ),
+            if (update != null && !Platform.isAndroid) ...[
+              const SizedBox(height: 8),
+              Text(
+                'Windows 版暂不支持自动安装，复制链接手动下载即可。',
+                style: theme.textTheme.bodySmall,
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  String _subtitle() {
+    if (!UpdateConfig.hasSource) {
+      return '尚未配置更新地址。配置方法见 docs/update-guide.md。';
+    }
+    if (_checking) return '正在向发布页查询最新版本…';
+    if (_downloading) return '下载完成后会打开系统安装器，数据不会丢失。';
+    if (_update != null) return '发现新版本，可直接下载安装。';
+    if (_upToDate) return '当前版本与发布页一致。';
+    return '检查更新不会影响本地学习和同步数据。';
+  }
+
+  String _formatBytes(int bytes) {
+    final mb = bytes / (1024 * 1024);
+    return '${mb.toStringAsFixed(1)} MB';
+  }
+}

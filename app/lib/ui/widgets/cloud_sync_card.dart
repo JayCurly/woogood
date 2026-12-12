@@ -1,0 +1,300 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../app_controller.dart';
+import '../../services/cloud_config.dart';
+import '../theme/app_spacing.dart';
+
+/// 设置页里的“云同步”区块。
+class CloudSyncCard extends StatefulWidget {
+  const CloudSyncCard({super.key, required this.controller});
+
+  final AppController controller;
+
+  @override
+  State<CloudSyncCard> createState() => _CloudSyncCardState();
+}
+
+class _CloudSyncCardState extends State<CloudSyncCard> {
+  final _urlController = TextEditingController(text: CloudConfig.url ?? '');
+  final _keyController = TextEditingController(text: CloudConfig.anonKey ?? '');
+  final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
+  var _obscure = true;
+  var _showConfig = false;
+
+  @override
+  void dispose() {
+    _urlController.dispose();
+    _keyController.dispose();
+    _emailController.dispose();
+    _passwordController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: widget.controller,
+      builder: (context, _) {
+        final controller = widget.controller;
+        final configured = widget.controller.syncAvailable;
+        final signedIn = controller.signedIn;
+
+        return Card(
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.card),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(
+                      Icons.cloud_outlined,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                    const SizedBox(width: 8),
+                    Text('云同步', style: Theme.of(context).textTheme.titleLarge),
+                    const Spacer(),
+                    if (signedIn)
+                      Chip(
+                        avatar: const Icon(Icons.check_circle, size: 16),
+                        label: Text(
+                          controller.accountEmail ?? '已登录',
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  configured
+                      ? '手机和电脑共用同一份学习记录。修改设置后会自动同步。'
+                      : '填入 Supabase 项目地址和 Publishable key 后即可启用。',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                const SizedBox(height: 16),
+
+                if (!configured || _showConfig) ...[
+                  TextField(
+                    controller: _urlController,
+                    decoration: const InputDecoration(
+                      labelText: 'Project URL',
+                      hintText: 'https://xxxx.supabase.co',
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: _keyController,
+                    decoration: const InputDecoration(
+                      labelText: 'Publishable key',
+                      hintText: 'sb_publishable_...',
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 12,
+                    runSpacing: 8,
+                    children: [
+                      FilledButton(
+                        onPressed: _saveConfig,
+                        child: const Text('保存配置'),
+                      ),
+                      const Text(
+                        '保存后需要重启 App 生效；地址和密钥只存在本机。',
+                        style: TextStyle(fontSize: 11),
+                      ),
+                    ],
+                  ),
+                ],
+
+                if (configured && !signedIn) ...[
+                  const Divider(height: 28),
+                  Text('登录账号', style: Theme.of(context).textTheme.titleSmall),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: _emailController,
+                    keyboardType: TextInputType.emailAddress,
+                    decoration: const InputDecoration(
+                      labelText: '邮箱',
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: _passwordController,
+                    obscureText: _obscure,
+                    decoration: InputDecoration(
+                      labelText: '密码（至少 6 位）',
+                      border: const OutlineInputBorder(),
+                      isDense: true,
+                      suffixIcon: IconButton(
+                        icon: Icon(
+                          _obscure ? Icons.visibility_off : Icons.visibility,
+                        ),
+                        onPressed: () => setState(() => _obscure = !_obscure),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Wrap(
+                    spacing: 12,
+                    runSpacing: 8,
+                    children: [
+                      FilledButton.icon(
+                        onPressed: controller.busy ? null : _signIn,
+                        icon: const Icon(Icons.login),
+                        label: const Text('登录'),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: controller.busy ? null : _signUp,
+                        icon: const Icon(Icons.person_add_alt),
+                        label: const Text('注册新账号'),
+                      ),
+                      TextButton(
+                        onPressed: () => setState(() => _showConfig = true),
+                        child: const Text('修改配置'),
+                      ),
+                    ],
+                  ),
+                ],
+
+                if (configured && signedIn) ...[
+                  const Divider(height: 28),
+                  Wrap(
+                    spacing: 12,
+                    runSpacing: 8,
+                    children: [
+                      FilledButton.icon(
+                        onPressed: controller.syncing ? null : () => _syncNow(),
+                        icon: controller.syncing
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Icons.sync),
+                        label: Text(controller.syncing ? '同步中…' : '立即同步'),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: controller.syncing ? null : _signOut,
+                        icon: const Icon(Icons.logout),
+                        label: const Text('退出登录'),
+                      ),
+                      TextButton(
+                        onPressed: () => setState(() => _showConfig = true),
+                        child: const Text('修改配置'),
+                      ),
+                    ],
+                  ),
+                  if (controller.syncMessage != null) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      controller.syncMessage!,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                  if (controller.lastSyncAt != null) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      '上次同步：${_formatTime(controller.lastSyncAt!)}',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                ],
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _saveConfig() async {
+    final url = CloudConfig.normalizeUrl(_urlController.text);
+    final key = _keyController.text.trim();
+    if (url.isEmpty || key.isEmpty) {
+      _toast('地址和 key 都要填写。');
+      return;
+    }
+    if (!url.startsWith('https://')) {
+      _toast('地址应以 https:// 开头。');
+      return;
+    }
+    await CloudConfig.save(url: url, anonKey: key);
+    if (!mounted) return;
+    setState(() => _showConfig = false);
+    _toast('配置已保存，请重启 App 后生效。');
+  }
+
+  Future<void> _signIn() async {
+    final email = _emailController.text.trim();
+    final password = _passwordController.text;
+    if (email.isEmpty || password.isEmpty) {
+      _toast('请填写邮箱和密码。');
+      return;
+    }
+    try {
+      await widget.controller.signInToCloud(email, password);
+      if (!mounted) return;
+      _toast('登录成功');
+      await _syncNow();
+    } catch (error) {
+      _toast('登录失败：$error');
+    }
+  }
+
+  Future<void> _signUp() async {
+    final email = _emailController.text.trim();
+    final password = _passwordController.text;
+    if (email.isEmpty || password.length < 6) {
+      _toast('请填写邮箱，密码至少 6 位。');
+      return;
+    }
+    try {
+      await widget.controller.signUpToCloud(email, password);
+      if (!mounted) return;
+      _toast('注册成功，已登录');
+      await _syncNow();
+    } catch (error) {
+      _toast('注册失败：$error');
+    }
+  }
+
+  Future<void> _signOut() async {
+    try {
+      await widget.controller.signOutFromCloud();
+      if (!mounted) return;
+      _toast('已退出登录，本地数据保留');
+    } catch (error) {
+      _toast('退出失败：$error');
+    }
+  }
+
+  Future<void> _syncNow() async {
+    try {
+      final report = await widget.controller.syncNow();
+      _toast('同步完成：上传 ${report.pushed} 条，下载 ${report.pulled} 条');
+    } catch (error) {
+      _toast('同步失败：$error');
+    }
+  }
+
+  void _toast(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  String _formatTime(DateTime value) {
+    final local = value.toLocal();
+    String two(int v) => v.toString().padLeft(2, '0');
+    return '${local.month}月${local.day}日 ${two(local.hour)}:${two(local.minute)}';
+  }
+}

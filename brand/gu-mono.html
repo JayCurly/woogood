@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>故 · 单色墨印</title>
+<style>
+  :root{--sheet:#F2F0EA;--card:#FFF;--ink:#20261F;--muted:#6B7268;--line:#DCD8CC}
+  *{box-sizing:border-box}
+  body{margin:0;padding:34px 30px 52px;background:var(--sheet);color:var(--ink);
+    font:13px/1.55 -apple-system,"Segoe UI","Microsoft YaHei",system-ui,sans-serif}
+  h1{font-size:20px;font-weight:650;margin:0 0 6px}
+  .sub{color:#4E554F;margin:0 0 8px;max-width:86ch;font-size:12.5px}
+  .sub b{color:var(--ink)}
+  .idea{max-width:1000px;background:#FFFDF8;border:1px solid var(--line);border-left:3px solid #2F5D50;
+    border-radius:12px;padding:13px 18px;font-size:12.5px;color:#4E554F;line-height:1.7;margin-bottom:22px}
+  .idea b{color:var(--ink)}
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;max-width:1000px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+  .hd{display:flex;align-items:baseline;gap:8px;margin-bottom:2px}
+  .k{font:10px ui-monospace,Consolas,monospace;color:var(--muted)}
+  h3{margin:0;font-size:14.5px;font-weight:650}
+  .wy{font-size:11.5px;color:#5B6259;margin:0 0 12px;min-height:56px}
+  .art{display:flex;gap:12px;align-items:flex-end}
+  .tile{border-radius:18px;overflow:hidden;line-height:0;box-shadow:0 1px 2px rgba(0,0,0,.10),0 8px 20px -14px rgba(0,0,0,.45)}
+  .cap{font-size:9px;color:var(--muted);text-align:center;margin-top:4px}
+  h2{max-width:1000px;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#5B6259;
+    font-weight:600;margin:30px 0 10px}
+  .family{max-width:1000px;display:flex;gap:26px;background:#fff;border:1px solid var(--line);
+    border-radius:14px;padding:18px;align-items:flex-end}
+  .family .item{text-align:center;line-height:0}
+  .family .item span{display:block;font-size:10px;color:var(--muted);margin-top:7px;line-height:1.4}
+  footer{margin-top:14px;font-size:11.5px;color:#5B6259;max-width:86ch}
+</style>
+</head>
+<body>
+<h1>故 · 单色墨印</h1>
+<p class="sub">温 和 故 之所以像，不是因为颜色，是因为<b>语法一样</b>：都是"浅色眼球 + 深色瞳孔 + 一道弧"。
+换色解决不了同构问题，得换语法。</p>
+
+<div class="idea">
+<b>三套语法各不一样，才不会像同一张贴纸：</b><br>
+<b>温</b> = 描线，浅眼球 + 深瞳孔，柔（像铅笔画的）<br>
+<b>故</b> = 单色挖白，整张脸一个颜色，瞳孔是背景透出来的（像木刻印、像印章）<br>
+<b>Woo / Good</b> = 实心色块 + 加强对比（Woo 一弯一圆，Good 双弯眼）
+</div>
+
+<div class="grid" id="grid"></div>
+
+<h2>四套并排</h2>
+<div class="family" id="family"></div>
+
+<footer>单色版的瞳孔是"挖"出来的：眼盘用墨色，瞳孔直接用底的米色——所以它没有第二种颜色，这正是木刻的逻辑。</footer>
+
+<script>
+const GU = { bg:'#FAF7F1', ink:'#2F5D50' };
+const BIG = { x:64, y:58, r:15.5 }, SMALL = { x:31, y:60, r:10 };
+
+const circle = (x, y, r, c) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/>`;
+
+/* 单色墨印：全部用 ink，瞳孔用 bg "挖白" */
+function mono(kind){
+  const hair = `<path d="M22,14 L36,38 L50,14 L64,38 L78,14" fill="none" stroke="${GU.ink}"
+    stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>`;
+  let eyes;
+  if (kind === 'arc') {
+    eyes = `<path d="M50,61 Q64,47 78,61" fill="none" stroke="${GU.ink}" stroke-width="6.5" stroke-linecap="round"/>
+            <path d="M22,62 Q31,52 40,62" fill="none" stroke="${GU.ink}" stroke-width="6.5" stroke-linecap="round"/>`;
+  } else {
+    eyes = circle(BIG.x, BIG.y, BIG.r, GU.ink) + circle(BIG.x + 1, BIG.y + 1, BIG.r*0.36, GU.bg)
+         + circle(SMALL.x, SMALL.y, SMALL.r, GU.ink) + circle(SMALL.x, SMALL.y + 1, SMALL.r*0.38, GU.bg);
+    if (kind === 'glasses') {
+      eyes += `<path d="M41,59 L48.5,59" stroke="${GU.ink}" stroke-width="4.5" stroke-linecap="round"/>`;
+    }
+  }
+  const mouth = `<path d="M43,77 Q49,81.5 55,77" fill="none" stroke="${GU.ink}"
+    stroke-width="5" stroke-linecap="round"/>`;
+  return `<svg viewBox="0 0 100 100" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+    <rect width="100" height="100" rx="23" fill="${GU.bg}"/>${hair}${eyes}${mouth}</svg>`;
+}
+
+/* 已定的另外三套 */
+const T = {
+  wen:  { bg:'#FBF5E8', hair:'#9E5228', eye:'#E0CBA8', pupil:'#2B2116', mouth:'#BF7420' },
+  woo:  { bg:'#14161C', hair:'#7554F2', eye:'#ECEAF5', pupil:'#14161C', mouth:'#22D3EE' },
+  good: { bg:'#16120C', hair:'#E8B34B', eye:'#F5EEE2', pupil:'#16120C', mouth:'#F0724E' }
+};
+const hairOf = t => `<path d="M22,14 L36,38 L50,14 L64,38 L78,14" fill="none" stroke="${t.hair}"
+  stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>`;
+
+function wenA(){
+  const t = T.wen;
+  return `<svg viewBox="0 0 100 100" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+    <rect width="100" height="100" rx="23" fill="${t.bg}"/>${hairOf(t)}
+    ${circle(64,58,15.5,t.eye)}${circle(66,60,5.7,t.pupil)}
+    ${circle(31,60,10,t.eye)}${circle(31,62,3.7,t.pupil)}
+    <path d="M43,77 Q49,82 55,77" fill="none" stroke="${t.mouth}" stroke-width="5.2" stroke-linecap="round"/></svg>`;
+}
+function wooA(){
+  const t = T.woo;
+  return `<svg viewBox="0 0 100 100" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+    <rect width="100" height="100" rx="23" fill="${t.bg}"/>${hairOf(t)}
+    <path d="M50,61 Q64,47 78,61" fill="none" stroke="${t.eye}" stroke-width="6.5" stroke-linecap="round"/>
+    ${circle(31,60,10,t.eye)}${circle(31,61,3.7,t.pupil)}
+    <path d="M43,76 L55,76 Q55,85 49,85 Q43,85 43,76 Z" fill="${t.mouth}"/></svg>`;
+}
+function goodA(){
+  const t = T.good;
+  return `<svg viewBox="0 0 100 100" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+    <rect width="100" height="100" rx="23" fill="${t.bg}"/>${hairOf(t)}
+    <path d="M50,61 Q64,47 78,61" fill="none" stroke="${t.eye}" stroke-width="6.5" stroke-linecap="round"/>
+    <path d="M22,62 Q31,52 40,62" fill="none" stroke="${t.eye}" stroke-width="6.5" stroke-linecap="round"/>
+    <path d="M38,76 Q49,86.5 60,76" fill="none" stroke="${t.mouth}" stroke-width="5.2" stroke-linecap="round"/></svg>`;
+}
+
+const CANDS = [
+  { k:'E1', name:'墨印 · 正眼', kind:'round',
+    why:'眼睛是两个墨点、瞳孔是底色的洞，嘴是一条很浅的墨线。整张脸只有一种颜色——木刻的逻辑。' },
+  { k:'E2', name:'墨印 · 老花镜', kind:'glasses',
+    why:'同一张墨印，加一道横梁。读书人的身份最直白，而且单色版里那条横梁不会显得多余。' },
+  { k:'E3', name:'墨印 · 弯眼', kind:'arc',
+    why:'眼睛换成两道墨弧。最放松，但也最接近 Good 那套的弯眼——两个主题会开始像。' }
+];
+
+document.getElementById('grid').innerHTML = CANDS.map(c => `
+  <div class="card">
+    <div class="hd"><span class="k">${c.k}</span><h3>${c.name}</h3></div>
+    <p class="wy">${c.why}</p>
+    <div class="art">
+      <div><div class="tile" style="width:100px;height:100px">${mono(c.kind)}</div><div class="cap">100</div></div>
+      <div><div class="tile" style="width:48px;height:48px">${mono(c.kind)}</div><div class="cap">48</div></div>
+      <div><div class="tile" style="width:28px;height:28px">${mono(c.kind)}</div><div class="cap">28</div></div>
+    </div>
+  </div>`).join('');
+
+document.getElementById('family').innerHTML = [
+  ['温 A', wenA(), '描线'],
+  ['故 E1', mono('round'), '墨印'],
+  ['Woo A', wooA(), '色块 + 眨眼'],
+  ['Good A', goodA(), '色块 + 弯眼']
+].map(([n, svg, note]) => `<div class="item">
+    <div class="tile" style="width:68px;height:68px">${svg}</div>
+    <span>${n}<br>${note}</span></div>`).join('');
+</script>
+</body>
+</html>

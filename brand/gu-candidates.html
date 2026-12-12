@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>故 · 四个候选</title>
+<style>
+  :root{--sheet:#F2F0EA;--card:#FFF;--ink:#20261F;--muted:#6B7268;--line:#DCD8CC}
+  *{box-sizing:border-box}
+  body{margin:0;padding:34px 30px 52px;background:var(--sheet);color:var(--ink);
+    font:13px/1.55 -apple-system,"Segoe UI","Microsoft YaHei",system-ui,sans-serif}
+  h1{font-size:20px;font-weight:650;margin:0 0 6px}
+  .sub{color:#4E554F;margin:0 0 20px;max-width:86ch;font-size:12.5px}
+  .sub b{color:var(--ink)}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;max-width:1000px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+  .hd{display:flex;align-items:baseline;gap:8px;margin-bottom:2px}
+  .k{font:10px ui-monospace,Consolas,monospace;color:var(--muted)}
+  h3{margin:0;font-size:14.5px;font-weight:650}
+  .wy{font-size:11.5px;color:#5B6259;margin:0 0 12px;min-height:44px}
+  .art{display:flex;gap:14px;align-items:flex-end}
+  .tile{border-radius:18px;overflow:hidden;line-height:0;box-shadow:0 1px 2px rgba(0,0,0,.10),0 8px 20px -14px rgba(0,0,0,.45)}
+  .cap{font-size:9px;color:var(--muted);text-align:center;margin-top:4px}
+  h2{max-width:1000px;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#5B6259;
+    font-weight:600;margin:30px 0 10px}
+  .family{max-width:1000px;display:flex;gap:22px;background:#fff;border:1px solid var(--line);
+    border-radius:14px;padding:16px 18px;align-items:flex-end}
+  .family .item{text-align:center;line-height:0}
+  .family .item span{display:block;font-size:10px;color:var(--muted);margin-top:6px;line-height:1.4}
+  footer{margin-top:16px;font-size:11.5px;color:#5B6259;max-width:86ch}
+</style>
+</head>
+<body>
+<h1>故 · 四个候选</h1>
+<p class="sub">主题是平静的，但"低眉 + 一字嘴"读成了没精神。这一轮统一换成：<b>瞳孔看着你</b>、<b>嘴角有一点点弧度</b>，
+区别只在眼睛怎么活——正眼 / 眼镜 / 不对称 / 垂帘。嘴统一用同一条很浅的弧，免得又变成"在难过"。</p>
+
+<div class="grid" id="grid"></div>
+
+<h2>四套并排（温 A · 故 · Woo A · Good A）</h2>
+<div class="family" id="family"></div>
+
+<footer>所以"活"不靠大笑，靠两件很小的事：瞳孔有方向（在看你，不是垂着），嘴角有 3 个单位的弧度而不是 0。</footer>
+
+<script>
+const GU = { bg:'#FAF7F1', hair:'#2F5D50', eye:'#D9D2C2', pupil:'#232A26', mouth:'#B4453A' };
+const BIG = { x:64, y:58, r:15.5 }, SMALL = { x:31, y:60, r:10 };
+
+const circle = (x, y, r, c) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/>`;
+const pupilAt = (c, scale, dx, dy) =>
+  `<circle cx="${c.x+dx}" cy="${c.y+dy}" r="${c.r*scale}" fill="${GU.pupil}"/>`;
+
+function eyes(kind){
+  switch (kind) {
+    case 'glasses':
+      return circle(BIG.x, BIG.y, BIG.r, GU.eye) + pupilAt(BIG, .34, 1, 1)
+           + circle(SMALL.x, SMALL.y, SMALL.r, GU.eye) + pupilAt(SMALL, .34, 1, 1)
+           + `<path d="M41,59 L48.5,59" stroke="${GU.eye}" stroke-width="4.5" stroke-linecap="round"/>`;
+    case 'asym':
+      return circle(BIG.x, BIG.y, BIG.r, GU.eye) + pupilAt(BIG, .34, 2, 0)
+           + circle(SMALL.x, SMALL.y - 4, SMALL.r, GU.eye) + pupilAt({ ...SMALL, y: SMALL.y - 4 }, .34, 1, 1);
+    case 'lid':
+      // 上眼睑压下来一截：用底色切成半睁，瞳孔仍在下面看着你
+      return circle(BIG.x, BIG.y, BIG.r, GU.eye)
+           + `<rect x="${BIG.x-BIG.r}" y="${BIG.y-BIG.r-1}" width="${BIG.r*2}" height="${BIG.r*0.92}" fill="${GU.bg}"/>`
+           + `<path d="M${BIG.x-BIG.r},${BIG.y-BIG.r*0.08} L${BIG.x+BIG.r},${BIG.y-BIG.r*0.08}"
+                stroke="${GU.eye}" stroke-width="5" stroke-linecap="round"/>`
+           + pupilAt(BIG, .34, 1, 2)
+           + circle(SMALL.x, SMALL.y, SMALL.r, GU.eye)
+           + `<rect x="${SMALL.x-SMALL.r}" y="${SMALL.y-SMALL.r-1}" width="${SMALL.r*2}" height="${SMALL.r*0.92}" fill="${GU.bg}"/>`
+           + `<path d="M${SMALL.x-SMALL.r},${SMALL.y-SMALL.r*0.08} L${SMALL.x+SMALL.r},${SMALL.y-SMALL.r*0.08}"
+                stroke="${GU.eye}" stroke-width="5" stroke-linecap="round"/>`
+           + pupilAt(SMALL, .34, 0, 2);
+    default: // level
+      return circle(BIG.x, BIG.y, BIG.r, GU.eye) + pupilAt(BIG, .34, 1, 1)
+           + circle(SMALL.x, SMALL.y, SMALL.r, GU.eye) + pupilAt(SMALL, .34, 1, 1);
+  }
+}
+
+const subtle = (t) => `<path d="M44,77.5 Q49,80.5 54,77.5" fill="none" stroke="${t.mouth}"
+  stroke-width="5" stroke-linecap="round"/>`;
+
+function face(t, eyeKind){
+  return `<svg viewBox="0 0 100 100" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+    <rect width="100" height="100" rx="23" fill="${t.bg}"/>
+    <path d="M22,14 L36,38 L50,14 L64,38 L78,14" fill="none" stroke="${t.hair}"
+      stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+    ${eyes(eyeKind)}${subtle(t)}</svg>`;
+}
+
+const T = {
+  wen:  { bg:'#FBF5E8', hair:'#9E5228', eye:'#E0CBA8', pupil:'#2B2116', mouth:'#BF7420' },
+  woo:  { bg:'#14161C', hair:'#7554F2', eye:'#ECEAF5', pupil:'#14161C', mouth:'#22D3EE' },
+  good: { bg:'#16120C', hair:'#E8B34B', eye:'#F5EEE2', pupil:'#16120C', mouth:'#F0724E' }
+};
+
+// 其它三套已经定了 A：温=圆瞳+浅笑，Woo=眨眼+张嘴，Good=弯眼+大弧笑
+function wenA(){
+  const t = T.wen;
+  return `<svg viewBox="0 0 100 100" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+    <rect width="100" height="100" rx="23" fill="${t.bg}"/>
+    <path d="M22,14 L36,38 L50,14 L64,38 L78,14" fill="none" stroke="${t.hair}" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="64" cy="58" r="15.5" fill="${t.eye}"/><circle cx="66" cy="60" r="5.7" fill="${t.pupil}"/>
+    <circle cx="31" cy="60" r="10" fill="${t.eye}"/><circle cx="31" cy="62" r="3.7" fill="${t.pupil}"/>
+    <path d="M43,77 Q49,82 55,77" fill="none" stroke="${t.mouth}" stroke-width="5.2" stroke-linecap="round"/></svg>`;
+}
+function wooA(){
+  const t = T.woo;
+  return `<svg viewBox="0 0 100 100" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+    <rect width="100" height="100" rx="23" fill="${t.bg}"/>
+    <path d="M22,14 L36,38 L50,14 L64,38 L78,14" fill="none" stroke="${t.hair}" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M50,61 Q64,47 78,61" fill="none" stroke="${t.eye}" stroke-width="6.5" stroke-linecap="round"/>
+    <circle cx="31" cy="60" r="10" fill="${t.eye}"/><circle cx="31" cy="61" r="3.7" fill="${t.pupil}"/>
+    <path d="M43,76 L55,76 Q55,85 49,85 Q43,85 43,76 Z" fill="${t.mouth}"/></svg>`;
+}
+function goodA(){
+  const t = T.good;
+  return `<svg viewBox="0 0 100 100" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+    <rect width="100" height="100" rx="23" fill="${t.bg}"/>
+    <path d="M22,14 L36,38 L50,14 L64,38 L78,14" fill="none" stroke="${t.hair}" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M50,61 Q64,47 78,61" fill="none" stroke="${t.eye}" stroke-width="6.5" stroke-linecap="round"/>
+    <path d="M22,62 Q31,52 40,62" fill="none" stroke="${t.eye}" stroke-width="6.5" stroke-linecap="round"/>
+    <path d="M38,76 Q49,86.5 60,76" fill="none" stroke="${t.mouth}" stroke-width="5.2" stroke-linecap="round"/></svg>`;
+}
+
+const CANDS = [
+  { k:'C1', name:'正眼', eye:'level',
+    why:'瞳孔看着你，嘴角有一点弧度。最小改动的一版——只是把“垂着眼”改成“看着你”，精神就回来了。' },
+  { k:'C2', name:'老花镜', eye:'glasses',
+    why:'两眼之间一道横梁。读书人的身份最直白，但因为眼睛是正视的、嘴是笑的，不显得呆。' },
+  { k:'C3', name:'不对称', eye:'asym',
+    why:'小眼抬高 4 个单位。一点点不对称就够让人觉得“他在打量我”，平静但不呆板。' },
+  { k:'C4', name:'垂帘', eye:'lid',
+    why:'上眼睑压低、瞳孔在下面看你——像从书页上抬眼。最“老夫子”，也最容易显老。' }
+];
+
+document.getElementById('grid').innerHTML = CANDS.map(c => `
+  <div class="card">
+    <div class="hd"><span class="k">${c.k}</span><h3>${c.name}</h3></div>
+    <p class="wy">${c.why}</p>
+    <div class="art">
+      <div><div class="tile" style="width:112px;height:112px">${face(GU, c.eye)}</div><div class="cap">112</div></div>
+      <div><div class="tile" style="width:48px;height:48px">${face(GU, c.eye)}</div><div class="cap">48</div></div>
+      <div><div class="tile" style="width:28px;height:28px">${face(GU, c.eye)}</div><div class="cap">28</div></div>
+    </div>
+  </div>`).join('');
+
+document.getElementById('family').innerHTML = [
+  ['温 A', wenA()], ['故 C1', face(GU,'level')], ['Woo A', wooA()], ['Good A', goodA()]
+].map(([n, svg]) => `<div class="item"><div class="tile" style="width:64px;height:64px">${svg}</div><span>${n}</span></div>`).join('');
+</script>
+</body>
+</html>

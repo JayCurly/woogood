@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>图标 · 从软件本身出发</title>
+<style>
+  :root{--sheet:#F2F0EA;--card:#FFF;--ink:#20261F;--muted:#6B7268;--line:#DCD8CC}
+  *{box-sizing:border-box}
+  body{margin:0;padding:38px 32px 64px;background:var(--sheet);color:var(--ink);
+    font:13.5px/1.6 -apple-system,"Segoe UI","Microsoft YaHei",system-ui,sans-serif}
+  header{max-width:1180px;margin:0 0 20px}
+  h1{font-size:21px;font-weight:650;margin:0 0 7px}
+  .sub{color:#4E554F;margin:0 0 8px;max-width:80ch}
+  .sub b{color:var(--ink)}
+  .test{max-width:1180px;background:#FFFDF8;border:1px solid var(--line);border-left:3px solid #2F5D50;
+    border-radius:12px;padding:13px 18px;font-size:12.5px;color:#4E554F;line-height:1.7;margin-top:12px}
+  .test b{color:var(--ink)}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;max-width:1180px;margin-top:20px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px 20px}
+  .tag{font:10px ui-monospace,Consolas,monospace;color:var(--muted);letter-spacing:.08em}
+  h3{margin:2px 0 2px;font-size:16px;font-weight:650}
+  .wy{color:#5B6259;font-size:12.5px;margin:0 0 14px;min-height:58px}
+  .row{display:flex;gap:14px;align-items:flex-end}
+  .tile{border-radius:20px;overflow:hidden;line-height:0;box-shadow:0 1px 2px rgba(0,0,0,.10),0 10px 24px -16px rgba(0,0,0,.4)}
+  .cap{font-size:9.5px;color:var(--muted);text-align:center;margin-top:5px}
+  .strip{display:flex;gap:11px;align-items:flex-end;margin-left:auto}
+  .strip figure{margin:0;text-align:center;line-height:0}
+  .strip figcaption{font-size:9px;color:var(--muted);margin-top:4px}
+  .vr{max-width:1180px;background:var(--card);border:1px solid var(--line);border-left:3px solid #B4453A;
+    border-radius:12px;padding:15px 18px;font-size:12.8px;margin-top:18px}
+  .vr p{margin:0 0 7px}.vr p:last-child{margin:0}
+  footer{max-width:1180px;margin-top:26px;font-size:11.5px;color:#5B6259}
+</style>
+</head>
+<body>
+<header>
+  <h1>图标 · 从软件本身出发</h1>
+  <p class="sub">前几轮我画的是“品牌符号”（环、字、节拍），那是给一个抽象概念的；这个软件的具体实物只有一样：
+  <b>一张单词卡</b>。每天抽出来一次，判断记不记得。图标画这个，才叫相关。</p>
+  <div class="test"><b>验收方法：</b>把图标给一个没用过这个 App 的人看，问“这是干嘛的”。答“背单词/记单词”就是对的，答“同步”“统计”“日历”就是错的。下面每个都可以拿这把尺子量。</div>
+</header>
+
+<div class="grid" id="grid"></div>
+
+<div class="vr">
+  <p><b>H1 最相关。</b>一张卡 + 一个折角：卡是单词卡，折角是“这张你已经翻过一遍了”。它不需要解释，而且和「温故」的字面意思是同一件事——翻过的旧卡。</p>
+  <p><b>H2 最像“复习”这件事。</b>两张叠着，一张正一张歪——复习就是旧卡和新卡叠在一起。但两张卡在 24px 以下会并成一块，除非把错开的量做大。</p>
+  <p><b>H3 的勾在说“记住了”</b>，方向和 H1 相反：H1 是“还没记住，只是翻过”，H3 是“已经拿下”。你更喜欢哪个，取决于这个 App 想给你鼓励还是想给你进度。</p>
+  <p><b>H4 是唯一不需要图形解释的</b>——它就是名字。缺点是不说“英语”，中文单字对一个英语 App 来说有点反直觉。</p>
+</div>
+
+<footer>仍然只换三个槽位：卡 = primary，折角/勾 = accent，底 = background。浅用「故」，深用「Woo」。</footer>
+
+<script>
+const L = { bg:'#FAF7F1', fg:'#2F5D50', ac:'#B4453A' };
+const D = { bg:'#14161C', fg:'#7554F2', ac:'#22D3EE' };
+
+/* 卡片路径：圆角矩形 + 右上折角 */
+function cardPath(w,h,r,fold){
+  return `M${-w+r},${-h} H${w-fold} L${w},${-h+fold} V${h-r} Q${w},${h} ${w-r},${h} `
+       + `H${-w+r} Q${-w},${h} ${-w},${h-r} V${-h+r} Q${-w},${-h} ${-w+r},${-h} Z`;
+}
+const flapP = (w,h,f) => `M${w-f},${-h} L${w},${-h+f} L${w-f},${-h+f} Z`;
+
+/* 卡面上那几行字（不是真文字） */
+function lines(T, w, h){
+  const y = h*0.05;
+  return [[0,0.62],[1,0.44],[2,0.30]].map(([i,r]) =>
+    `<rect x="${-w+6}" y="${y + i*6}" width="${(w*2-12)*r}" height="2.6" rx="1.3" fill="${T.bg}" opacity=".55"/>`
+  ).join('');
+}
+
+function h1(T){
+  return `<g transform="translate(50,50) rotate(-7)">`
+    + `<path d="${cardPath(23,28,5,11)}" fill="${T.fg}"/>`
+    + lines(T,23,28)
+    + `<path d="${flapP(23,28,11)}" fill="${T.ac}"/>`
+    + `</g>`;
+}
+
+function h2(T){
+  return `<g transform="translate(50,50) rotate(10) translate(7,4)"><path d="${cardPath(22,27,5,0)}" fill="${T.ac}"/></g>`
+    + `<g transform="translate(50,50) rotate(-6) translate(-3,-3)">`
+    + `<path d="${cardPath(22,27,5,10)}" fill="${T.fg}"/>`
+    + lines(T,22,27)
+    + `<path d="${flapP(22,27,10)}" fill="${T.ac}"/>`
+    + `</g>`;
+}
+
+function h3(T){
+  return `<g transform="translate(50,50) rotate(-7)">`
+    + `<path d="${cardPath(23,28,5,11)}" fill="${T.fg}"/>`
+    + `<path d="M-9,2 L-2,9 L12,-8" fill="none" stroke="${T.bg}" stroke-width="6"
+        stroke-linecap="round" stroke-linejoin="round"/>`
+    + `<path d="${flapP(23,28,11)}" fill="${T.ac}"/>`
+    + `</g>`;
+}
+
+function h4(T){
+  return `<text x="50" y="50" text-anchor="middle" dominant-baseline="central"
+    font-family="'Songti SC','SimSun','STSong',serif" font-size="64" font-weight="700"
+    fill="${T.fg}">温</text>`;
+}
+
+const ITEMS = [
+  { id:'H1', name:'一张卡 + 折角', draw:h1,
+    why:'卡是单词卡，折角是“这张你翻过一遍了”。一张就够，不需要第二张——复习的对象本来就是一张卡。' },
+  { id:'H2', name:'两张叠', draw:h2,
+    why:'一张正、一张歪在下面：旧卡压新卡。它说的是“复习”这个动作，不只是“有卡”。' },
+  { id:'H3', name:'卡 + 勾', draw:h3,
+    why:'卡面上一道勾 = 记住了。最直接的正反馈，但“纸 + 勾”这套别的效率软件也在用。' },
+  { id:'H4', name:'「温」', draw:h4,
+    why:'就是名字。宋体一个字，什么都省了——但它不告诉你这是英语 App。' }
+];
+
+const svg = (T, inner, r=23) => `<svg viewBox="0 0 100 100" width="100%" height="100%"
+  xmlns="http://www.w3.org/2000/svg"><rect width="100" height="100" rx="${r}" fill="${T.bg}"/>${inner}</svg>`;
+
+document.getElementById('grid').innerHTML = ITEMS.map(k => {
+  const strip = [48,32,24,16].map(s => `<figure style="width:${s}px">
+      <div style="width:${s}px;height:${s}px;border-radius:${Math.round(s*0.23)}px;overflow:hidden">${svg(L,k.draw(L))}</div>
+      <figcaption>${s}</figcaption></figure>`).join('');
+  return `<section class="card">
+    <div class="tag">${k.id}</div>
+    <h3>${k.name}</h3>
+    <p class="wy">${k.why}</p>
+    <div class="row">
+      <div><div class="tile" style="width:104px;height:104px">${svg(L,k.draw(L))}</div><div class="cap">故</div></div>
+      <div><div class="tile" style="width:104px;height:104px">${svg(D,k.draw(D))}</div><div class="cap">Woo</div></div>
+      <div class="strip">${strip}</div>
+    </div>
+  </section>`;
+}).join('');
+</script>
+</body>
+</html>

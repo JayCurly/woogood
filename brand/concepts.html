@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>温故 · WooGood — 图标方向对比</title>
+<style>
+  :root{
+    --paper:#EFE9DD;
+    --card:#FFFDF8;
+    --ink:#1F1D1A;
+    --amber:#E6A23C;
+    --muted:#7A7368;
+    --line:#E3DACA;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;padding:44px 36px 90px;background:var(--paper);color:var(--ink);
+    font:14px/1.65 -apple-system,"Segoe UI","Microsoft YaHei",system-ui,sans-serif;
+  }
+  header{max-width:1180px;margin:0 0 34px}
+  h1{font-size:23px;font-weight:650;letter-spacing:.01em;margin:0 0 6px}
+  .sub{color:var(--muted);margin:0;max-width:62ch}
+  .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px;max-width:1180px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px 22px 20px}
+  .tag{display:inline-block;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-bottom:10px}
+  h2{font-size:17px;margin:0 0 4px;font-weight:650}
+  .why{color:var(--muted);font-size:13px;margin:0 0 16px;min-height:60px}
+  .pair{display:flex;gap:14px;align-items:center}
+  .pair .tile{border-radius:23px;overflow:hidden;line-height:0;box-shadow:0 1px 2px rgba(31,29,26,.10),0 10px 24px -12px rgba(31,29,26,.35)}
+  .sizes{display:flex;align-items:flex-end;gap:14px;margin-top:18px;padding-top:16px;border-top:1px dashed var(--line)}
+  .sizes figure{margin:0;text-align:center;line-height:0}
+  .sizes figcaption{font-size:10px;color:var(--muted);line-height:1.4;margin-top:6px}
+  .sil{display:flex;gap:10px;margin-top:16px}
+  .sil div{border-radius:10px;overflow:hidden;line-height:0}
+  .spec{margin:16px 0 0;font-size:12px;color:var(--muted)}
+  .spec b{color:var(--ink);font-weight:600}
+  .row-title{max-width:1180px;margin:46px 0 14px;font-size:13px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+  .masks{display:block;max-width:1180px}
+  .verdict{max-width:1180px;background:var(--card);border:1px solid var(--line);border-left:3px solid var(--amber);border-radius:14px;padding:20px 24px}
+  .verdict p{margin:0 0 10px;max-width:76ch;font-size:13.5px}
+  .verdict p:last-child{margin:0}
+  .masks .m{text-align:center;line-height:0}
+  .masks .m>div{width:100px;height:100px;overflow:hidden;line-height:0;box-shadow:0 1px 2px rgba(31,29,26,.12)}
+  .masks .m span{display:block;font-size:11px;color:var(--muted);line-height:1.5;margin-top:8px}
+  .cluster{display:flex;gap:14px;align-items:center;max-width:1180px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px 20px;overflow-x:auto}
+  .cluster .a{text-align:center;line-height:0}
+  .cluster .a>div{border-radius:13px;overflow:hidden;width:52px;height:52px}
+  .cluster .a span{display:block;font:11px/1.5 inherit;color:var(--muted);margin-top:8px;line-height:1.4}
+  .cluster .ours>div{outline:2px solid var(--amber);outline-offset:2px}
+  footer{max-width:1180px;margin-top:52px;font-size:12.5px;color:var(--muted);border-top:1px solid var(--line);padding-top:18px}
+  code{font-family:ui-monospace,"Cascadia Mono",Consolas,monospace;font-size:12px;color:var(--ink)}
+</style>
+</head>
+<body>
+<header>
+  <h1>温故 · WooGood — 图标方向对比</h1>
+  <p class="sub">三个方向共用同一个隐藏母题：<b>折角</b>（一页纸被翻过的那一角），既是书，也是“回头再看一遍”。
+  配色为墨 <code>#1F1D1A</code> + 米 <code>#F7F1E5</code> + 琥珀 <code>#E6A23C</code>。</p>
+</header>
+
+<div class="grid" id="grid"></div>
+
+<h2 class="row-title" style="margin-top:52px">蒙版测试 · Android adaptive icon</h2>
+<div class="masks" id="masks"></div>
+
+<h2 class="row-title">邻居测试 · 48px 放在应用列表里能不能一眼找到</h2>
+<div class="cluster" id="cluster"></div>
+
+<h2 class="row-title">看完这三行，我的结论</h2>
+<div class="verdict">
+  <p><b>抗糊：C &gt; B &gt; A。</b>A 的「环 + 页」到 24px 以下就糊成一团黑块，它更像一枚印、一段旧书味，适合启动页、周边、印章，不适合当桌面图标。</p>
+  <p><b>好认：B &gt; C &gt; A。</b>B 是字母，不会被误认成别的 App；C 一眼读懂，但「一张纸 + 一个勾」别的效率软件也在用。</p>
+  <p><b>我会这么配：</b>桌面图标用 <b>C</b>（16px 仍认得出是「一页带勾的纸」）；把 <b>B</b> 的 W→G 拿去做字标 —— WooGood 的第一个字母本身就是这个 W，字标和图标共用同一套笔画，一套东西两个用途。</p>
+</div>
+
+<footer>
+  图形全部为矢量（SVG），比例按 1024 画布换算；小尺寸是同一份图形直接缩放，没有单独描一遍 —— 能活到这个尺寸才算过。
+</footer>
+
+<script>
+const C = { cream:'#F7F1E5', ink:'#1F1D1A', amber:'#E6A23C' };
+
+/* ---------- 折角书页：所有方向的共同母题 ---------- */
+function pagePath(w, h, r, fold){
+  return `M${-w+r},${-h} H${w-fold} L${w},${-h+fold} V${h-r} Q${w},${h} ${w-r},${h} `
+       + `H${-w+r} Q${-w},${h} ${-w},${h-r} V${-h+r} Q${-w},${-h} ${-w+r},${-h} Z`;
+}
+function flapPath(w, h, fold){ return `M${w-fold},${-h} L${w},${-h+fold} L${w-fold},${-h+fold} Z`; }
+
+function frame(bg, inner, square){
+  return `<svg viewBox="0 0 100 100" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">`
+    + `<rect width="100" height="100" ${square?'':'rx="23"'} fill="${bg}"/>${inner}</svg>`;
+}
+
+/* ---------- A：印章书页（环 = 回 / 循环，一页压在环上 = 故纸） ---------- */
+function markA(bg, fg, ac, square){
+  const inner =
+    `<circle cx="48" cy="50" r="31" fill="none" stroke="${fg}" stroke-width="7"/>`
+  + `<g transform="translate(56,51) rotate(-12)">`
+  +   `<path d="${pagePath(14,18,4,9)}" fill="${bg}" stroke="${bg}" stroke-width="6" stroke-linejoin="round"/>`
+  +   `<path d="${pagePath(14,18,4,9)}" fill="${fg}"/>`
+  +   `<path d="${flapPath(14,18,9)}" fill="${ac}"/>`
+  + `</g>`;
+  return frame(bg, inner, square);
+}
+
+/* ---------- B：W 收尾成 G（单体字母，一笔画完） ---------- */
+function markB(bg, fg, ac, square){
+  const w = 'M14,26 L26,69 L36,34 L46,69 L53,44';
+  const inner =
+    `<g transform="translate(0,2)" fill="none" stroke="${fg}" stroke-width="11"
+        stroke-linecap="round" stroke-linejoin="round">`
+  +   `<circle cx="70" cy="44" r="17"/>`
+  +   `<path d="${w}"/>`
+  +   `<line x1="80" y1="44" x2="74" y2="44"/>`
+  + `</g>`;
+  return frame(bg, inner, square);
+}
+
+/* ---------- C：实心书页 + 对勾镂空 ---------- */
+function markC(bg, fg, ac, square){
+  const inner =
+    `<g transform="translate(50,50) rotate(-6)">`
+  +   `<path d="${pagePath(26,26,10,12)}" fill="${fg}"/>`
+  +   `<path d="${flapPath(26,26,12)}" fill="${ac}"/>`
+  + `</g>`
+  + `<path d="M27,52 L40,66 L65,41" fill="none" stroke="${bg}" stroke-width="9.5"
+            stroke-linecap="round" stroke-linejoin="round"/>`;
+  return frame(bg, inner, square);
+}
+
+const CONCEPTS = [
+  {
+    tag:'方向 A',
+    name:'印章书页',
+    why:'外环读作“回”——回到原处，也正是 FSRS 的循环；环内一页折角，是“故”。整体像一枚印，最稳、最像教科书旁会出现的图。',
+    spec:'建议主打：浅色米底 + 墨环。深色底自动成立。',
+    draw: markA
+  },
+  {
+    tag:'方向 B',
+    name:'W 收尾成 G',
+    why:'W 的最后一笔向上卷成 G 的环。W + G 同时是 WooGood 和温故的首字母，卷进去的那一笔就是“回头”。全是字母，不像插画。',
+    spec:'建议主打：墨底米字，一个字都读得出，24px 仍是完整的 W。',
+    draw: markB
+  },
+  {
+    tag:'方向 C',
+    name:'书页对勾',
+    why:'最直白：一张纸 + 一个勾 = 学会了。折角保留了家族母题，实心块在缩小时最抗糊。',
+    spec:'建议主打：墨块 + 米色勾，勾是镂空（负空间）。',
+    draw: markC
+  }
+];
+
+const SIZES = [72, 48, 32, 24, 16];
+
+document.getElementById('grid').innerHTML = CONCEPTS.map((k, i) => {
+  const bigLight = `<div class="tile" style="width:150px;height:150px">${k.draw(C.cream, C.ink, C.amber)}</div>`;
+  const bigDark  = `<div class="tile" style="width:150px;height:150px">${k.draw(C.ink, C.cream, C.amber)}</div>`;
+  const sizes = SIZES.map(s => `<figure style="width:${s}px"><div style="width:${s}px;height:${s}px;border-radius:${Math.round(s*0.23)}px;overflow:hidden">${k.draw(C.cream, C.ink, C.amber)}</div><figcaption>${s}</figcaption></figure>`).join('');
+  const sil = `<div style="width:64px;height:64px">${k.draw('#FFFFFF','#000000','#000000')}</div>`
+            + `<div style="width:64px;height:64px">${k.draw('#000000','#FFFFFF','#FFFFFF')}</div>`;
+  return `<section class="card">
+    <span class="tag">${k.tag}</span>
+    <h2>${k.name}</h2>
+    <p class="why">${k.why}</p>
+    <div class="pair">${bigLight}${bigDark}</div>
+    <div class="sizes">${sizes}</div>
+    <div class="sil">${sil}</div>
+    <p class="spec"><b>取舍：</b>${k.spec}</p>
+  </section>`;
+}).join('');
+
+const MASK_SHAPES = [
+  ['圆形', '50%'],
+  ['方圆 squircle', '29%'],
+  ['圆角方', '16%'],
+  ['水滴', '50% 50% 50% 8%']
+];
+document.getElementById('masks').innerHTML = CONCEPTS.map((k, i) => {
+  const shapes = MASK_SHAPES.map(([label, r]) =>
+    `<div class="m"><div style="border-radius:${r}">${k.draw(C.cream, C.ink, C.amber, true)}</div><span>${label}</span></div>`
+  ).join('');
+  return `<div style="display:flex;align-items:center;gap:22px;margin-bottom:22px">
+      <div style="width:150px;font-size:12px;color:var(--muted);line-height:1.5">${k.tag}<br>${k.name}</div>
+      <div style="display:flex;gap:14px">${shapes}</div>
+    </div>`;
+}).join('');
+
+const NEIGHBOURS = [
+  ['微', '#3EB575', '#FFFFFF'],
+  ['贝', '#2F6BFF', '#FFFFFF'],
+  null,
+  ['词', '#E8543F', '#FFFFFF'],
+  ['听', '#8B5CF6', '#FFFFFF'],
+  ['记', '#6B7280', '#FFFFFF']
+];
+document.getElementById('cluster').innerHTML = NEIGHBOURS.map(n => {
+  if(!n) return `<div class="a ours"><div>${markB(C.cream, C.ink, C.amber)}</div><span>温故</span></div>`;
+  const [ch, bg, fg] = n;
+  return `<div class="a"><div style="background:${bg};color:${fg};display:flex;align-items:center;justify-content:center;font:600 22px/1 -apple-system,'Segoe UI','Microsoft YaHei',sans-serif">${ch}</div><span>&nbsp;</span></div>`;
+}).join('');
+</script>
+</body>
+</html>

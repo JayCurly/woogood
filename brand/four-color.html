@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>四色图标 · 四种做法</title>
+<style>
+  :root{--sheet:#F2F0EA;--card:#FFF;--ink:#20261F;--muted:#6B7268;--line:#DCD8CC}
+  *{box-sizing:border-box}
+  body{margin:0;padding:40px 34px 70px;background:var(--sheet);color:var(--ink);
+    font:13.5px/1.6 -apple-system,"Segoe UI","Microsoft YaHei",system-ui,sans-serif}
+  header{max-width:1180px;margin:0 0 24px}
+  h1{font-size:22px;font-weight:650;margin:0 0 8px}
+  .sub{color:#4E554F;margin:0 0 10px;max-width:78ch}
+  .sub b{color:var(--ink)}
+  .premise{max-width:1180px;background:#FFFDF8;border:1px solid var(--line);border-left:3px solid #2F5D50;
+    border-radius:12px;padding:14px 18px;font-size:12.5px;color:#4E554F;line-height:1.7}
+  .premise b{color:var(--ink)}
+  .premise code{font:11.5px ui-monospace,Consolas,monospace;background:rgba(127,127,127,.14);padding:1px 5px;border-radius:4px}
+
+  h2.rt{max-width:1180px;margin:38px 0 12px;font-size:12.5px;letter-spacing:.12em;text-transform:uppercase;
+    color:#5B6259;font-weight:600}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;max-width:1180px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px 22px 18px}
+  .card .hd{display:flex;align-items:baseline;gap:10px;margin-bottom:2px}
+  .card .tag{font:10px ui-monospace,Consolas,monospace;color:var(--muted);letter-spacing:.08em}
+  .card h3{margin:0;font-size:16px;font-weight:650}
+  .card .wy{color:#5B6259;font-size:12.5px;margin:4px 0 16px;min-height:58px}
+
+  .pair{display:flex;gap:16px;align-items:flex-start}
+  .tile{border-radius:20px;overflow:hidden;line-height:0;box-shadow:0 1px 2px rgba(0,0,0,.10),0 10px 24px -14px rgba(0,0,0,.4)}
+  .cap{font-size:10px;color:var(--muted);text-align:center;margin-top:6px}
+
+  .strip{display:flex;gap:14px;align-items:flex-end;margin-top:16px;padding-top:14px;border-top:1px dashed var(--line)}
+  .strip figure{margin:0;text-align:center;line-height:0}
+  .strip figcaption{font-size:9.5px;color:var(--muted);line-height:1.4;margin-top:5px}
+  .mono{display:flex;gap:8px;margin-top:14px;align-items:center}
+  .mono div{border-radius:8px;overflow:hidden;line-height:0}
+  .mono span{font-size:10.5px;color:var(--muted)}
+
+  table.lum{max-width:1180px;border-collapse:collapse;font:11.5px ui-monospace,Consolas,monospace;background:var(--card);
+    border:1px solid var(--line);border-radius:10px;overflow:hidden;width:100%}
+  table.lum th{text-align:left;font:11px/1 inherit;font-weight:600;color:var(--muted);padding:10px 12px;
+    border-bottom:1px solid var(--line);letter-spacing:.04em}
+  table.lum td{padding:9px 12px;border-bottom:1px solid #F0EDE5;vertical-align:middle}
+  table.lum tr:last-child td{border-bottom:0}
+  table.lum i{display:inline-block;width:22px;height:22px;border-radius:5px;border:1px solid rgba(0,0,0,.14);
+    vertical-align:middle;margin-right:8px}
+
+  .vr{max-width:1180px;background:var(--card);border:1px solid var(--line);border-left:3px solid #B4453A;
+    border-radius:12px;padding:16px 20px;font-size:13px}
+  .vr p{margin:0 0 8px}.vr p:last-child{margin:0}
+  .vr b{font-weight:650}
+  footer{max-width:1180px;margin-top:36px;font-size:12px;color:#5B6259;border-top:1px solid var(--line);padding-top:14px}
+</style>
+</head>
+<body>
+<header>
+  <h1>四色图标 · 五种做法</h1>
+  <p class="sub">四色放在一个图标里，好处是<b>图标不再随主题变，四套主题共用一个</b>——桌面上的身份稳了。
+  代价是 24px 以下会退化成“一个彩色小方块”，这五张图的最后两档就是给你看这个代价的。</p>
+  <div class="premise">
+    <b>前提：先等明度，再上色。</b>四套主题的主色明度差得很远——<code>#E8B34B</code> 金（L≈0.50）和 <code>#2F5D50</code> 松绿（L≈0.09）差 5 倍。
+    直接拼在一起，亮的那块会跳出来、暗的那块会沉下去，图形就散了。下面全部用的是拉平到同一档之后的四色。
+  </div>
+</header>
+
+<div class="grid" id="grid"></div>
+
+<h2 class="rt">明度对照 · 为什么不能直接用 primary</h2>
+<table class="lum" id="lum"></table>
+
+<h2 class="rt">单色层 · Android 13 主题图标要用的那一版</h2>
+<div class="grid" id="mono" style="grid-template-columns:repeat(5,1fr)"></div>
+
+<h2 class="rt">我的判断</h2>
+<div class="vr">
+  <p><b>抗糊排序：F5 ≈ F2 &gt; F1 &gt; F3 &gt; F4。</b>「四册」和「四块」到 16px 都还是一眼四色；「四分环」略逊但仍然完整；「书脊」和「四点环」在 24px 以下就散了。</p>
+  <p><b>像温故排序：F1 &gt; F3 &gt; F5 &gt; F2 &gt; F4。</b>只有 F1 同时保住了“回”的骨和四个色——颜色在四条边上，中间那页不动，所以它是唯一“四色但不散”的。</p>
+  <p><b>我的建议：</b>要稳就 <b>F1</b>；要是你觉得 F1 太安静、想要桌面上更跳，那就 <b>F5</b>——它最抗糊，语义也对（四套主题 = 四本册子），代价是 16px 时那道书架线会消失，只剩四根色条，容易被读成柱状图。F2 最像 Google 那套四色，但你的名字里有个“故”字，弄成四块纯色就白瞎了。</p>
+</div>
+
+<footer>四色按等明度调整后使用：温 #B4652C · 故 #457F6E · Woo #6F52E0 · Good #A87A2A</footer>
+
+<script>
+/* ---------------- 四色（等明度） ---------------- */
+const EQ   = { wen:'#B4652C', gu:'#457F6E', woo:'#6F52E0', good:'#A87A2A' };
+const RAW  = { wen:'#9E5228', gu:'#2F5D50', woo:'#7554F2', good:'#E8B34B' };
+const INK  = '#20261F';
+
+/* ---------------- 图形 ---------------- */
+function seg(x1,y1,x2,y2,c,w){
+  return `<path d="M${x1},${y1} L${x2},${y2}" stroke="${c}" stroke-width="${w||10}"
+    stroke-linecap="round" fill="none"/>`;
+}
+
+/* F1 四分环：四色各占一条边，中间一页墨色 */
+function f1(p){
+  return seg(32,23,68,23,p.wen,9) + seg(77,32,77,68,p.gu,9)
+       + seg(68,77,32,77,p.woo,9) + seg(23,68,23,32,p.good,9)
+       + `<g transform="translate(50,51) rotate(-8)">
+            <path d="M-13,-15 H5 L13,-7 V11 Q13,15 9,15 H-9 Q-13,15 -13,11 V-11 Q-13,-15 -9,-15 Z" fill="${INK}"/>
+            <path d="M5,-15 L13,-7 L5,-7 Z" fill="#FFFFFF" opacity=".35"/></g>`;
+}
+
+/* F5 四册：四套主题 = 书架上四本册子 */
+function f5(p, bg){
+  const books = [
+    { c:p.wen,  x:20,   y:24, h:52 },
+    { c:p.gu,   x:35.5, y:17, h:59 },
+    { c:p.woo,  x:51,   y:27, h:49 },
+    { c:p.good, x:66.5, y:21, h:55 }
+  ];
+  const bars = books.map(b => `<rect x="${b.x}" y="${b.y}" width="13.5" height="${b.h}" rx="3" fill="${b.c}"/>`).join('');
+  return `<rect x="17" y="79" width="66" height="3.5" rx="1.75" fill="${INK}"/>` + bars;
+}
+
+/* F2 四页风车 */
+function f2(p){
+  const blade = (c,deg) => `<g transform="rotate(${deg},50,50)">
+      <path d="M50,50 L50,24 Q50,20 54,20 L74,20 Q78,20 78,24 L78,46 Q78,50 74,50 Z" fill="${c}"/></g>`;
+  return blade(p.wen,0) + blade(p.gu,90) + blade(p.woo,180) + blade(p.good,270);
+}
+
+/* F3 四色书脊：框单色，页分四栏 */
+function f3(p){
+  const band = (c,i) => `<rect x="36" y="${33+i*9}" width="28" height="8" rx="1.5" fill="${c}"/>`;
+  return `<rect x="23" y="23" width="54" height="54" rx="11" fill="none" stroke="${INK}" stroke-width="8"/>`
+       + band(p.wen,0) + band(p.gu,1) + band(p.woo,2) + band(p.good,3);
+}
+
+/* F4 四点环：环单色，四点四色 */
+function f4(p){
+  const dot = (c,a) => {
+    const r=27, x=50+r*Math.cos(a*Math.PI/180), y=50+r*Math.sin(a*Math.PI/180);
+    return `<circle cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="8" fill="${c}"/>`;
+  };
+  return `<circle cx="50" cy="50" r="27" fill="none" stroke="${INK}" stroke-width="6"/>`
+       + dot(p.wen,-90) + dot(p.gu,0) + dot(p.woo,90) + dot(p.good,180);
+}
+
+function svg(bg, inner, r=23){
+  return `<svg viewBox="0 0 100 100" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+    <rect width="100" height="100" rx="${r}" fill="${bg}"/>${inner}</svg>`;
+}
+
+/* ---------------- 明度 ---------------- */
+function lum(hex){
+  const c = hex.replace('#','').match(/../g).map(h => parseInt(h,16)/255)
+    .map(v => v <= 0.03928 ? v/12.92 : Math.pow((v+0.055)/1.055, 2.4));
+  return 0.2126*c[0] + 0.7152*c[1] + 0.0722*c[2];
+}
+
+const ITEMS = [
+  { id:'F1', name:'四分环', draw:f1,
+    why:'四条边各一个主题色，中间那页保持墨色。颜色都在边上，骨架没被破坏——四个里唯一“四色但不散”的。',
+    note:'16px 仍然是一个方框，四边的色还能分辨。' },
+  { id:'F2', name:'四页风车', draw:f2,
+    why:'四页卷成一个风车，转起来就是复习循环。最“动”，也最容易被认成别的东西。',
+    note:'32px 以下退化成十字，四色变成两点色块。' },
+  { id:'F3', name:'四色书脊', draw:f3,
+    why:'框保持单色（形不动），四色收进书页里当四条栏。书卷气最足，语义也最贴：四套主题就是这四栏。',
+    note:'24px 以下糊成花布，而且像进度条。' },
+  { id:'F4', name:'四点环', draw:f4,
+    why:'环是循环，四点是四段间隔。把这个图标和 FSRS 的复习节奏直接绑在一起。',
+    note:'已经不太像应用图标，更像仪表盘。' },
+  { id:'F5', name:'四册', draw:f5,
+    why:'四套主题就是书架上四本册子。不需要解释就知道里面有几样东西，而且“书”这件事一秒到位。',
+    note:'24px 以下四根色条还会分开，反而比大图更干净。' }
+];
+
+const BG_L = '#FAF7F1', BG_D = '#14161C', PAPER = '#FFFFFF';
+
+document.getElementById('grid').innerHTML = ITEMS.map(k => {
+  const sizes = [64,48,32,24,16].map(s => `<figure style="width:${s}px">
+      <div style="width:${s}px;height:${s}px;border-radius:${Math.round(s*0.23)}px;overflow:hidden">${svg(BG_L,k.draw(EQ,BG_L))}</div>
+      <figcaption>${s}</figcaption></figure>`).join('');
+  return `<section class="card">
+    <div class="hd"><span class="tag">${k.id}</span><h3>${k.name}</h3></div>
+    <p class="wy">${k.why}</p>
+    <div class="pair">
+      <div><div class="tile" style="width:104px;height:104px">${svg(BG_L,k.draw(EQ,BG_L))}</div><div class="cap">浅底</div></div>
+      <div><div class="tile" style="width:104px;height:104px">${svg(BG_D,k.draw(EQ,BG_D))}</div><div class="cap">深底</div></div>
+      <div style="flex:1;min-width:120px">
+        <div class="strip" style="margin-top:0;padding-top:0;border:0">${sizes}</div>
+      </div>
+    </div>
+    <div class="mono">
+      <div style="width:40px;height:40px">${svg('#FFFFFF', k.draw({wen:'#000',gu:'#000',woo:'#000',good:'#000'}, '#FFFFFF'))}</div>
+      <div style="width:40px;height:40px">${svg('#000000', k.draw({wen:'#fff',gu:'#fff',woo:'#fff',good:'#fff'}, '#000000'))}</div>
+      <span>单色层 · ${k.note}</span>
+    </div>
+  </section>`;
+}).join('');
+
+const NS = { wen:'温', gu:'故', woo:'Woo', good:'Good' };
+const KEYS = ['wen','gu','woo','good'];
+const lRaw = KEYS.map(k => lum(RAW[k])), lEq = KEYS.map(k => lum(EQ[k]));
+const mnR = Math.min(...lRaw), mxR = Math.max(...lRaw);
+const mnE = Math.min(...lEq), mxE = Math.max(...lEq);
+document.getElementById('lum').innerHTML = `
+  <tr><th style="width:110px">主题</th><th>原 primary</th><th>明度 L</th><th>等明度后</th><th>明度 L</th><th style="width:150px">对比</th></tr>
+  ${['wen','gu','woo','good'].map(k => {
+    const a = RAW[k], b = EQ[k];
+    const la = lum(a), lb = lum(b);
+    const bar = (l) => `<span style="display:inline-block;height:7px;width:${Math.max(4,Math.round(l*120))}px;
+      background:${l>0.25?'#C08A32':'#6B7268'};border-radius:4px;vertical-align:middle"></span>`;
+    return `<tr>
+      <td>${NS[k]}</td>
+      <td><i style="background:${a}"></i>${a.slice(1)}</td>
+      <td>${la.toFixed(3)}</td>
+      <td><i style="background:${b}"></i>${b.slice(1)}</td>
+      <td>${lb.toFixed(3)}</td>
+      <td>${bar(la)} → ${bar(lb)}</td>
+    </tr>`;
+  }).join('')}
+  <tr><td colspan="6" style="font-size:11px;color:#6B7268;line-height:1.6">
+    原来四色的明度从 ${mnR.toFixed(2)} 跨到 ${mxR.toFixed(2)}（相差 ${(mxR/mnR).toFixed(1)} 倍），拉平后落在
+    ${mnE.toFixed(2)}–${mxE.toFixed(2)} 之间（相差 ${(mxE/mnE).toFixed(1)} 倍）。这才是四个色“并排站得住”的条件。</td></tr>
+`;
+
+document.getElementById('mono').innerHTML = ITEMS.map(k => `
+  <div class="card" style="padding:14px;text-align:center">
+    <div style="width:56px;height:56px;margin:0 auto 8px;border-radius:14px;overflow:hidden">
+      ${svg('#FFFFFF', k.draw({wen:'#000',gu:'#000',woo:'#000',good:'#000'}, '#FFFFFF'))}</div>
+    <div style="font-size:11px;color:var(--muted)">${k.id} ${k.name}</div>
+  </div>`).join('');
+</script>
+</body>
+</html>

@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>故 · 主题内多色</title>
+<style>
+  :root{--sheet:#F2F0EA;--card:#FFF;--ink:#20261F;--muted:#6B7268;--line:#DCD8CC}
+  *{box-sizing:border-box}
+  body{margin:0;padding:34px 30px 52px;background:var(--sheet);color:var(--ink);
+    font:13px/1.55 -apple-system,"Segoe UI","Microsoft YaHei",system-ui,sans-serif}
+  h1{font-size:20px;font-weight:650;margin:0 0 6px}
+  .sub{color:#4E554F;margin:0 0 8px;max-width:88ch;font-size:12.5px}
+  .sub b{color:var(--ink)}
+  .pal{max-width:1080px;display:flex;gap:8px;align-items:center;margin:14px 0 22px;flex-wrap:wrap}
+  .pal div{font:10.5px ui-monospace,Consolas,monospace;color:#5B6259;text-align:center}
+  .pal i{display:block;width:56px;height:28px;border-radius:6px;border:1px solid rgba(0,0,0,.12);margin-bottom:3px}
+  .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;max-width:1080px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px}
+  .hd{display:flex;align-items:baseline;gap:8px;margin-bottom:2px}
+  .k{font:10px ui-monospace,Consolas,monospace;color:var(--muted)}
+  h3{margin:0;font-size:14px;font-weight:650}
+  .wy{font-size:11.5px;color:#5B6259;margin:0 0 12px;min-height:56px}
+  .art{display:flex;gap:10px;align-items:flex-end}
+  .tile{border-radius:18px;overflow:hidden;line-height:0;box-shadow:0 1px 2px rgba(0,0,0,.10),0 8px 20px -14px rgba(0,0,0,.45)}
+  .cap{font-size:9px;color:var(--muted);text-align:center;margin-top:4px}
+  h2{max-width:1080px;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#5B6259;
+    font-weight:600;margin:28px 0 10px}
+  .family{max-width:1080px;display:flex;gap:26px;background:#fff;border:1px solid var(--line);
+    border-radius:14px;padding:18px;align-items:flex-end}
+  .family .item{text-align:center;line-height:0}
+  .family .item span{display:block;font-size:10px;color:var(--muted);margin-top:7px;line-height:1.4}
+  footer{margin-top:14px;font-size:11.5px;color:#5B6259;max-width:88ch}
+</style>
+</head>
+<body>
+<h1>故 · 主题内多色</h1>
+<p class="sub">同主题里可以调的只有这几个色：<b>primary 松绿</b>、<b>accent 砖红</b>、<b>text 墨黑</b>、<b>background 米</b>。
+四版分别给头发 / 眼睛 / 嘴分配不同的角色——墨 + 朱是这套主题最传统的配法。</p>
+
+<div class="pal" id="pal"></div>
+
+<div class="grid" id="grid"></div>
+
+<h2>和另外三套并排</h2>
+<div class="family" id="family"></div>
+
+<footer>判断标准：多色之后，「故」还要比另外三个"安静"。如果砖红用多了，它会变成第二个 Woo——Woo 的吵闹来自高饱和，不来自颜色数量。</footer>
+
+<script>
+const P = { bg:'#FAF7F1', surface:'#FFFFFF', primary:'#2F5D50', accent:'#B4453A',
+            text:'#232A26', muted:'#6B7268', divider:'#E6E1D6' };
+const BIG = { x:64, y:58, r:15.5 }, SMALL = { x:31, y:60, r:10 };
+const circle = (x, y, r, c) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/>`;
+
+document.getElementById('pal').innerHTML = [
+  ['background', P.bg], ['primary', P.primary], ['accent', P.accent],
+  ['text', P.text], ['divider', P.divider]
+].map(([n, v]) => `<div><i style="background:${v}"></i>${n}<br>${v.slice(1)}</div>`).join('');
+
+/* 故：墨印语法 —— 眼盘实心、瞳孔挖白、嘴一条横线 */
+function gu({ hair = P.primary, eye = P.primary, mouth = P.primary, bridge = null } = {}){
+  const eyes = circle(BIG.x, BIG.y, BIG.r, eye) + circle(BIG.x+1, BIG.y+1, 5.6, P.bg)
+             + circle(SMALL.x, SMALL.y, SMALL.r, eye) + circle(SMALL.x, SMALL.y+1, 3.8, P.bg);
+  const bridgeSvg = bridge
+    ? `<path d="M41,59 L48.5,59" stroke="${bridge}" stroke-width="4.5" stroke-linecap="round"/>` : '';
+  return `<svg viewBox="0 0 100 100" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+    <rect width="100" height="100" rx="23" fill="${P.bg}"/>
+    <path d="M22,14 L36,38 L50,14 L64,38 L78,14" fill="none" stroke="${hair}"
+      stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+    ${eyes}${bridgeSvg}
+    <path d="M42,78.5 L56,78.5" fill="none" stroke="${mouth}" stroke-width="5.5" stroke-linecap="round"/>
+  </svg>`;
+}
+
+/* 另外三套（已定） */
+const T = {
+  wen:  { bg:'#FBF5E8', hair:'#9E5228', eye:'#E0CBA8', pupil:'#2B2116', mouth:'#BF7420' },
+  woo:  { bg:'#14161C', hair:'#7554F2', eye:'#ECEAF5', pupil:'#14161C', mouth:'#22D3EE' },
+  good: { bg:'#16120C', hair:'#E8B34B', eye:'#F5EEE2', pupil:'#16120C', mouth:'#F0724E' }
+};
+const hairOf = (c) => `<path d="M22,14 L36,38 L50,14 L64,38 L78,14" fill="none" stroke="${c}"
+  stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>`;
+
+const wenIcon = () => { const t = T.wen; return `<svg viewBox="0 0 100 100" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+  <rect width="100" height="100" rx="23" fill="${t.bg}"/>${hairOf(t.hair)}
+  ${circle(64,58,15.5,t.eye)}${circle(66,60,5.7,t.pupil)}${circle(31,60,10,t.eye)}${circle(31,62,3.7,t.pupil)}
+  <path d="M44,77 Q49,82 54,77" fill="none" stroke="${t.mouth}" stroke-width="5.2" stroke-linecap="round"/></svg>`; };
+const wooIcon = () => { const t = T.woo; return `<svg viewBox="0 0 100 100" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+  <rect width="100" height="100" rx="23" fill="${t.bg}"/>${hairOf(t.hair)}
+  <path d="M50,61 Q64,47 78,61" fill="none" stroke="${t.eye}" stroke-width="6.5" stroke-linecap="round"/>
+  ${circle(31,60,10,t.eye)}${circle(31,61,3.7,t.pupil)}
+  <circle cx="49" cy="79.5" r="4.6" fill="${t.mouth}"/></svg>`; };
+const goodIcon = () => { const t = T.good; return `<svg viewBox="0 0 100 100" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+  <rect width="100" height="100" rx="23" fill="${t.bg}"/>${hairOf(t.hair)}
+  <path d="M50,61 Q64,47 78,61" fill="none" stroke="${t.eye}" stroke-width="6.5" stroke-linecap="round"/>
+  <path d="M22,62 Q31,52 40,62" fill="none" stroke="${t.eye}" stroke-width="6.5" stroke-linecap="round"/>
+  <path d="M37,75 L61,75 Q61,87 49,87 Q37,87 37,75 Z" fill="${t.mouth}"/></svg>`; };
+
+const CANDS = [
+  { k:'G0', name:'全松绿（现状）', o:{},
+    why:'单色墨印。最纯，但整张脸只有一个颜色，和另外三套比会显得"没点颜色"。' },
+  { k:'G1', name:'墨 + 朱', o:{ mouth: P.accent },
+    why:'头发和眼睛松绿，嘴砖红。最传统的配法——像墨迹旁边盖的那方朱印。' },
+  { k:'G2', name:'朱发', o:{ hair: P.accent },
+    why:'头发砖红、其余松绿。最跳的一版，四套里它是唯一"红头发"的。' },
+  { k:'G3', name:'三色', o:{ hair: P.text, mouth: P.accent, bridge: P.primary },
+    why:'头发墨黑、眼睛松绿、嘴砖红。层次最多，但墨黑头发会削弱"松绿"这个主色。' }
+];
+
+document.getElementById('grid').innerHTML = CANDS.map(c => `
+  <div class="card">
+    <div class="hd"><span class="k">${c.k}</span><h3>${c.name}</h3></div>
+    <p class="wy">${c.why}</p>
+    <div class="art">
+      <div><div class="tile" style="width:88px;height:88px">${gu(c.o)}</div><div class="cap">88</div></div>
+      <div><div class="tile" style="width:40px;height:40px">${gu(c.o)}</div><div class="cap">40</div></div>
+      <div><div class="tile" style="width:26px;height:26px">${gu(c.o)}</div><div class="cap">26</div></div>
+    </div>
+  </div>`).join('');
+
+document.getElementById('family').innerHTML = [
+  ['温', wenIcon()], ['故 · 墨+朱', gu({ mouth: P.accent })],
+  ['Woo', wooIcon()], ['Good', goodIcon()]
+].map(([n, svg]) => `<div class="item"><div class="tile" style="width:66px;height:66px">${svg}</div><span>${n}</span></div>`).join('');
+</script>
+</body>
+</html>

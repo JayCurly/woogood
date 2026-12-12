@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>温故 · WooGood — 四套主题规格图</title>
+<style>
+  :root{
+    --sheet:#F2F0EA; --ink:#20261F; --muted:#6B7268; --line:#DCD8CC; --card:#FFFFFF;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--sheet);color:var(--ink);
+    font:13px/1.5 -apple-system,"Segoe UI","Microsoft YaHei",system-ui,sans-serif}
+  .page{width:1240px;margin:0 auto;padding:38px 36px 34px}
+
+  /* header */
+  .top{display:flex;justify-content:space-between;align-items:flex-end;
+    border-bottom:2px solid var(--ink);padding-bottom:14px;margin-bottom:22px}
+  .top h1{font-size:26px;font-weight:700;margin:0;letter-spacing:.01em}
+  .top h1 span{font-weight:400;color:var(--muted);font-size:15px;margin-left:10px;letter-spacing:0}
+  .axiom{text-align:right;font-size:11.5px;color:var(--muted);line-height:1.7}
+  .axiom b{color:var(--ink);font-weight:600}
+
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+
+  .tc{border-radius:14px;padding:18px 18px 16px;border:1px solid var(--line);
+    box-shadow:0 1px 2px rgba(0,0,0,.05)}
+  .th{display:flex;align-items:baseline;gap:10px;margin-bottom:1px}
+  .th .g{font-size:22px;font-weight:700;line-height:1.1}
+  .th .nm{font-size:15px;font-weight:650}
+  .th .id{margin-left:auto;font:10.5px ui-monospace,"Cascadia Mono",Consolas,monospace;
+    opacity:.6;letter-spacing:.02em}
+  .sub{font-size:10.5px;opacity:.62;margin:0 0 14px;letter-spacing:.01em}
+
+  .body2{display:flex;gap:16px}
+  .sw{display:grid;grid-template-columns:repeat(4,1fr);gap:7px 7px;flex:1 1 auto}
+  .sw .s{font:9px/1.35 ui-monospace,"Cascadia Mono",Consolas,monospace;letter-spacing:.01em}
+  .sw .s i{display:block;height:26px;border-radius:5px;margin-bottom:3px;border:1px solid rgba(0,0,0,.12)}
+  .sw .s b{font-weight:600;display:block;font-size:9.5px}
+  .side{flex:0 0 132px;display:flex;flex-direction:column;gap:8px;align-items:flex-end}
+  .ic{display:flex;gap:9px;align-items:flex-end}
+  .ic .t{border-radius:15px;overflow:hidden;line-height:0;box-shadow:0 1px 2px rgba(0,0,0,.14)}
+  .ck{display:flex;flex-direction:column;gap:2px;font:9.5px ui-monospace,Consolas,monospace;
+    text-align:right;opacity:.75;line-height:1.5}
+  .ck span b{font-weight:600}
+  .mono-line{margin-top:12px;padding-top:10px;border-top:1px solid currentColor;
+    border-color:rgba(0,0,0,.10);font-size:10.5px;opacity:.72;line-height:1.6}
+  .mono-line b{font-weight:600;opacity:1}
+  .kd{display:inline-block;padding:0 4px;border-radius:3px;background:rgba(127,127,127,.14);
+    font-family:ui-monospace,Consolas,monospace;font-size:9.5px}
+
+  /* footer */
+  .foot{margin-top:20px;display:grid;grid-template-columns:1.15fr 1fr;gap:14px}
+  .box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .box h3{margin:0 0 7px;font-size:11.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:600}
+  .box p{margin:0 0 5px;font-size:11.5px;line-height:1.65}
+  .box p:last-child{margin:0}
+  .box code{font-family:ui-monospace,Consolas,monospace;font-size:10.5px;background:rgba(127,127,127,.13);
+    padding:1px 4px;border-radius:3px}
+  .sig{margin-top:16px;border-top:1px solid var(--line);padding-top:10px;
+    display:flex;justify-content:space-between;font-size:10px;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="page">
+
+  <div class="top">
+    <h1>温故 · WooGood<span>四套主题 · 规格图</span></h1>
+    <div class="axiom">
+      温故 = <b>纸</b>（浅色两套）　　WooGood = <b>屏</b>（深色两套）<br>
+      温是暖纸，故是旧纸；Woo 是电，Good 是金耀
+    </div>
+  </div>
+
+  <div class="grid" id="grid"></div>
+
+  <div class="foot">
+    <div class="box">
+      <h3>实现要点</h3>
+      <p><b>1. id 不要改。</b><code>wengu</code> / <code>woogood</code> 已存在本地存储；新增两套用 <code>wen</code> / <code>good</code>。</p>
+      <p><b>2. 槽位固定。</b>每套同九个字段，只换值，<code>buildTheme()</code> 不用改。</p>
+      <p><b>3. 语义色只分浅/深两组。</b><code>danger / warning / success</code> 不随主题变，否则“红 = 出错”会失效。</p>
+      <p><b>4. 加 <code>mark</code> 字段</b>（温／故／W／G），取色器卡片用它，别再用 <code>id == 'wengu' ? '温' : 'W'</code>。</p>
+      <p><b>5. <code>_toggleTheme</code> 要改。</b>现在写死在两套之间跳，四套之后改成轮转或直接开取色器。</p>
+    </div>
+    <div class="box">
+      <h3>图标规则（形未定，仅规则确定）</h3>
+      <p>框 = <code>primary</code>　折角 = <code>accent</code>　底 = <code>background</code></p>
+      <p>四套主题自动长出四个图标，图形一个像素都不用动。所以图形必须能在<b>单色</b>下成立——Android 13 主题图标会把单色层染成当前主题色，iOS 18 的 tinted 同理。</p>
+      <p><code>accent</code> 只做填充，不做正文：四套的强调色对底色对比度在 3.3–10 之间，当文字会不稳。</p>
+    </div>
+  </div>
+
+  <div class="sig">
+    <span>对比度按 WCAG 相对亮度计算 · 正文 ≥4.5，图形/大字 ≥3</span>
+    <span>温故 · WooGood　brand/themes-spec.png</span>
+  </div>
+</div>
+
+<script>
+const THEMES = [
+  { glyph:'温', name:'温 · 暖光', id:'wen', bright:'light', sub:'纸 · 浅色　暖米 + 铜橙',
+    bg:'#FBF5E8', surface:'#FFFFFF', primary:'#9E5228', onPrimary:'#FFFFFF',
+    accent:'#BF7420', text:'#2B2116', muted:'#7C6A54', divider:'#EADFC6' },
+  { glyph:'故', name:'故 · 宣纸墨绿', id:'wengu', bright:'light', sub:'纸 · 浅色　默认主题',
+    bg:'#FAF7F1', surface:'#FFFFFF', primary:'#2F5D50', onPrimary:'#FFFFFF',
+    accent:'#B4453A', text:'#232A26', muted:'#6B7268', divider:'#E6E1D6' },
+  { glyph:'W', name:'Woo · 石墨电紫', id:'woogood', bright:'dark', sub:'屏 · 深色　石墨 + 电紫',
+    bg:'#14161C', surface:'#1D2027', primary:'#7554F2', onPrimary:'#FFFFFF',
+    accent:'#22D3EE', text:'#ECEAF5', muted:'#9AA0AE', divider:'#2C313C' },
+  { glyph:'G', name:'Good · 金耀', id:'good', bright:'dark', sub:'屏 · 深色　深咖 + 金 + 珊瑚',
+    bg:'#16120C', surface:'#201A12', primary:'#E8B34B', onPrimary:'#241A05',
+    accent:'#F0724E', text:'#F5EEE2', muted:'#A69680', divider:'#2E2619' }
+];
+
+const FIELDS = ['bg','surface','primary','onPrimary','accent','text','muted','divider'];
+const NAMES = {
+  bg:'background', surface:'surface', primary:'primary', onPrimary:'onPrimary',
+  accent:'accent', text:'text', muted:'muted', divider:'divider'
+};
+
+function lum(hex){
+  const c = hex.replace('#','').match(/../g).map(h => parseInt(h,16)/255)
+    .map(v => v <= 0.03928 ? v/12.92 : Math.pow((v+0.055)/1.055, 2.4));
+  return 0.2126*c[0] + 0.7152*c[1] + 0.0722*c[2];
+}
+const ratio = (a,b) => { const l1=lum(a), l2=lum(b); return (Math.max(l1,l2)+0.05)/(Math.min(l1,l2)+0.05); };
+
+function pagePath(w,h,r,fold){
+  return `M${-w+r},${-h} H${w-fold} L${w},${-h+fold} V${h-r} Q${w},${h} ${w-r},${h} `
+       + `H${-w+r} Q${-w},${h} ${-w},${h-r} V${-h+r} Q${-w},${-h} ${-w+r},${-h} Z`;
+}
+const flapPath = (w,h,f) => `M${w-f},${-h} L${w},${-h+f} L${w-f},${-h+f} Z`;
+function icon(t){
+  const inner = `<rect x="22" y="22" width="56" height="56" rx="12" fill="none" stroke="${t.primary}" stroke-width="10"/>`
+    + `<g transform="translate(50,50)"><path d="${pagePath(16,16,4,8)}" fill="${t.accent}"/>`
+    + `<path d="${flapPath(16,16,8)}" fill="${t.primary}"/></g>`;
+  return `<svg viewBox="0 0 100 100" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+    <rect width="100" height="100" rx="23" fill="${t.bg}"/>${inner}</svg>`;
+}
+
+document.getElementById('grid').innerHTML = THEMES.map(t => {
+  const ck = [
+    ['正文/底', ratio(t.text,t.bg)],
+    ['主色/底', ratio(t.primary,t.bg)],
+    ['强调/底', ratio(t.accent,t.bg)]
+  ].map(([n,v]) => `<span>${n} <b>${v.toFixed(2)}</b></span>`).join('');
+
+  const sw = FIELDS.map(f => {
+    const v = t[f];
+    const pale = ['#FFFFFF','#FBF5E8','#FAF7F1'].includes(v);
+    const edge = t.bright === 'dark' ? 'rgba(255,255,255,.22)' : 'rgba(0,0,0,.14)';
+    return `<div class="s" style="color:${pale&&t.bright==='light'?'#6B7268':'inherit'}">
+      <i style="background:${v};border-color:${edge}"></i><b>${NAMES[f]}</b>${v.slice(1)}</div>`;
+  }).join('');
+
+  return `<section class="tc" style="background:${t.bg};color:${t.text};border-color:${t.divider}">
+    <div class="th">
+      <span class="g" style="color:${t.primary}">${t.glyph}</span>
+      <span class="nm">${t.name}</span>
+      <span class="id">id: ${t.id} · ${t.bright}</span>
+    </div>
+    <p class="sub">${t.sub}</p>
+    <div class="body2">
+      <div class="sw">${sw}</div>
+      <div class="side">
+        <div class="ic">
+          <div><div class="t" style="width:60px;height:60px">${icon(t)}</div></div>
+          <div><div class="t" style="width:30px;height:30px">${icon(t)}</div></div>
+        </div>
+        <div class="ck">${ck}</div>
+      </div>
+    </div>
+    <div class="mono-line">
+      <b>按钮</b> <span class="kd">${t.primary}</span> + 白/深字 <span class="kd">${t.onPrimary}</span>
+      　<b>文字</b> <span class="kd">${t.text}</span> / 次要 <span class="kd">${t.muted}</span>
+      　<b>分隔</b> <span class="kd">${t.divider}</span>
+    </div>
+  </section>`;
+}).join('');
+</script>
+</body>
+</html>

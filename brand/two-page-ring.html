@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>两页环 · 优化</title>
+<style>
+  :root{--sheet:#F2F0EA;--card:#FFF;--ink:#20261F;--muted:#6B7268;--line:#DCD8CC}
+  *{box-sizing:border-box}
+  body{margin:0;padding:40px 34px 70px;background:var(--sheet);color:var(--ink);
+    font:13.5px/1.6 -apple-system,"Segoe UI","Microsoft YaHei",system-ui,sans-serif}
+  header{max-width:1180px;margin:0 0 22px}
+  h1{font-size:22px;font-weight:650;margin:0 0 8px}
+  .sub{color:#4E554F;margin:0 0 10px;max-width:78ch}
+  .sub b{color:var(--ink)}
+  .note{max-width:1180px;background:#FFFDF8;border:1px solid var(--line);border-left:3px solid #2F5D50;
+    border-radius:12px;padding:13px 18px;font-size:12.5px;color:#4E554F;line-height:1.7}
+  .note b{color:var(--ink)}
+
+  .list{max-width:1180px;display:flex;flex-direction:column;gap:16px;margin-top:20px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px 22px}
+  .top{display:flex;align-items:baseline;gap:10px;margin-bottom:2px}
+  .tag{font:10px ui-monospace,Consolas,monospace;color:var(--muted);letter-spacing:.08em}
+  h3{margin:0;font-size:16px;font-weight:650}
+  .wy{color:#5B6259;font-size:12.5px;margin:3px 0 14px;max-width:70ch}
+  .row{display:flex;gap:20px;align-items:flex-start;flex-wrap:wrap}
+  .tile{border-radius:22px;overflow:hidden;line-height:0;
+    box-shadow:0 1px 2px rgba(0,0,0,.10),0 10px 24px -14px rgba(0,0,0,.4)}
+  .cap{font-size:10px;color:var(--muted);text-align:center;margin-top:6px}
+  .strip{display:flex;gap:14px;align-items:flex-end;padding-left:6px}
+  .strip figure{margin:0;text-align:center;line-height:0}
+  .strip figcaption{font-size:9.5px;color:var(--muted);line-height:1.4;margin-top:5px}
+  .mono{display:flex;gap:8px;align-items:center;margin-left:auto}
+  .mono div{border-radius:9px;overflow:hidden;line-height:0}
+  .mono span{font-size:10.5px;color:var(--muted);max-width:120px;line-height:1.45}
+  .vr{max-width:1180px;background:var(--card);border:1px solid var(--line);border-left:3px solid #B4453A;
+    border-radius:12px;padding:16px 20px;font-size:13px;margin-top:20px}
+  .vr p{margin:0 0 8px}.vr p:last-child{margin:0}
+  footer{max-width:1180px;margin-top:32px;font-size:12px;color:#5B6259;border-top:1px solid var(--line);padding-top:14px}
+</style>
+</head>
+<body>
+<header>
+  <h1>两页环 · 优化</h1>
+  <p class="sub">概念不动：两段弧首尾相追，末端各一个折角。改的是三件具体的事——
+  ① 带子从 12 加到 14（原来偏细，缩到 32px 就断成线）；② 折角从“小三角”放大成真正的拐角，并在折痕上开一道底色细线；
+  ③ 原来两个缺口正好相对，读起来像“同步/刷新”的箭头；这一版让折角有方向，读成“翻页”。</p>
+  <div class="note"><b>先说一个取舍：</b>折角在 24px 以下一定会消失，这是这种细结构的物理极限，改不掉。
+  所以下面三版的重点不是“小尺寸还看得见折角”，而是<b>折角消失之后，剩下的那个环形还成不成立</b>。</div>
+</header>
+
+<div class="list" id="list"></div>
+
+<div class="vr">
+  <p><b>三版的区别只在折角怎么折：</b>G1 折在带子末端的外缘（像翻过来的一角）；G2 折成一段“双折的带子”，末端整段变成强调色；G3 两段弧不等长（170° / 130°），折角顺着一个方向，读起来像螺旋。</p>
+  <p><b>我的看法：</b>G2 最稳。它在 24px 时虽然折角没了，但末端那段强调色还在，环上会留下两道不完整的暖色——那正是“折过”的痕迹。G1 最像书，G3 最动。</p>
+</div>
+
+<footer>浅色用「故」（#FAF7F1 / #2F5D50 / #B4453A），深色用「Woo」（#14161C / #7554F2 / #22D3EE）。</footer>
+
+<script>
+const L = { bg:'#FAF7F1', fg:'#2F5D50', ac:'#B4453A' };
+const D = { bg:'#14161C', fg:'#7554F2', ac:'#22D3EE' };
+
+const R = 28, W = 14;
+const f = n => n.toFixed(2);
+const pt = (a, r) => [50 + r*Math.cos(a*Math.PI/180), 50 + r*Math.sin(a*Math.PI/180)];
+const p3 = (a, r) => { const [x,y] = pt(a,r); return `${f(x)},${f(y)}`; };
+
+function arc(a0, a1, T){
+  const sweep = ((a1 - a0) % 360 + 360) % 360;
+  return `<path d="M${p3(a0,R)} A${R},${R} 0 ${sweep>180?1:0} 1 ${p3(a1,R)}"
+    fill="none" stroke="${T.fg}" stroke-width="${W}"/>`;
+}
+
+/* G1：折角在末端外缘，折痕开一道底色线 */
+function g1(T){
+  const unit = (a0, a1) => {
+    const flap = `<path d="M${p3(a1-24, R+W/2)} L${p3(a1, R+W/2)} L${p3(a1, R-W/2)} Z" fill="${T.ac}"/>`;
+    const crease = `<path d="M${p3(a1-24, R+W/2)} L${p3(a1, R-W/2)}" stroke="${T.bg}"
+      stroke-width="2.4" stroke-linecap="round"/>`;
+    return arc(a0, a1, T) + flap + crease;
+  };
+  return unit(108, 252) + unit(288, 72);
+}
+
+/* G2：双折的带子 —— 末端整段变成强调色，带底色描边分出层次 */
+function g2(T){
+  const unit = (a0, a1) => {
+    const seg = `<path d="M${p3(a1-30,R)} A${R},${R} 0 0 1 ${p3(a1,R)}"
+      fill="none" stroke="${T.ac}" stroke-width="${W}" stroke-linecap="butt"/>`;
+    const cut = `<path d="M${p3(a1-30,R+W/2+1.2)} L${p3(a1-30,R-W/2-1.2)}" stroke="${T.bg}"
+      stroke-width="2.6" stroke-linecap="butt"/>`;
+    return arc(a0, a1 - 30, T) + seg + cut;
+  };
+  return unit(108, 252) + unit(288, 72);
+}
+
+/* G3：不等长两段 + G1 的折角，顺着一个方向 */
+function g3(T){
+  const unit = (a0, a1) => {
+    const flap = `<path d="M${p3(a1-22, R+W/2)} L${p3(a1, R+W/2)} L${p3(a1, R-W/2)} Z" fill="${T.ac}"/>`;
+    const crease = `<path d="M${p3(a1-22, R+W/2)} L${p3(a1, R-W/2)}" stroke="${T.bg}"
+      stroke-width="2.2" stroke-linecap="round"/>`;
+    return arc(a0, a1, T) + flap + crease;
+  };
+  return unit(100, 270) + unit(300, 70);
+}
+
+const ITEMS = [
+  { id:'G1', name:'折角环', draw:g1,
+    why:'折角贴在带子末端的外缘，折痕上开一道底色细线——这是“一页纸翻过来”最直接的画法。放大看最像书，缩小看就是两个 C。' },
+  { id:'G2', name:'双折带', draw:g2,
+    why:'末端那 30° 整段变成强调色，像带子折回来一段。折角消失之后，那道暖色还留在环上——这是三版里小尺寸活得最好的。' },
+  { id:'G3', name:'螺旋环', draw:g3,
+    why:'两段弧不等长（170°/130°），折角顺着一个方向走。它不再像“同步”图标，而像在转——温故本来就是转圈的事。' }
+];
+
+const svg = (T, inner, r=23) => `<svg viewBox="0 0 100 100" width="100%" height="100%"
+  xmlns="http://www.w3.org/2000/svg"><rect width="100" height="100" rx="${r}" fill="${T.bg}"/>${inner}</svg>`;
+
+const mono = (k, dark) => {
+  const T = dark ? {bg:'#000',fg:'#fff',ac:'#fff'} : {bg:'#fff',fg:'#000',ac:'#000'};
+  return svg(T, k.draw(T));
+};
+
+document.getElementById('list').innerHTML = ITEMS.map(k => {
+  const strip = [64,48,32,24,16].map(s => `<figure style="width:${s}px">
+      <div style="width:${s}px;height:${s}px;border-radius:${Math.round(s*0.23)}px;overflow:hidden">${svg(L,k.draw(L))}</div>
+      <figcaption>${s}</figcaption></figure>`).join('');
+  return `<section class="card">
+    <div class="top"><span class="tag">${k.id}</span><h3>${k.name}</h3></div>
+    <p class="wy">${k.why}</p>
+    <div class="row">
+      <div><div class="tile" style="width:132px;height:132px">${svg(L,k.draw(L))}</div><div class="cap">故</div></div>
+      <div><div class="tile" style="width:132px;height:132px">${svg(D,k.draw(D))}</div><div class="cap">Woo</div></div>
+      <div class="strip">${strip}</div>
+      <div class="mono">
+        <div style="width:46px;height:46px">${mono(k,false)}</div>
+        <div style="width:46px;height:46px">${mono(k,true)}</div>
+        <span>单色层</span>
+      </div>
+    </div>
+  </section>`;
+}).join('');
+</script>
+</body>
+</html>

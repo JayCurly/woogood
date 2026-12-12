@@ -1,0 +1,317 @@
+import 'package:material_ui/material_ui.dart';
+
+import 'app_spacing.dart';
+
+/// 一套主题的全部颜色。
+class AppPalette {
+  const AppPalette({
+    required this.id,
+    required this.label,
+    required this.subtitle,
+    required this.mark,
+    required this.brightness,
+    required this.background,
+    required this.surface,
+    required this.primary,
+    required this.onPrimary,
+    required this.accent,
+    required this.text,
+    required this.muted,
+    required this.divider,
+    required this.danger,
+    required this.warning,
+    required this.success,
+  });
+
+  final String id;
+  final String label;
+  final String subtitle;
+
+  /// 图标里的单字：温 / 故 / W / G。
+  final String mark;
+  final Brightness brightness;
+  final Color background;
+  final Color surface;
+  final Color primary;
+  final Color onPrimary;
+  final Color accent;
+  final Color text;
+  final Color muted;
+  final Color divider;
+  final Color danger;
+  final Color warning;
+  final Color success;
+
+  /// 温故中的温故——宣纸墨绿，默认主题。
+  static const wengu = AppPalette(
+    id: 'wengu',
+    label: '故',
+    subtitle: '宣纸墨绿',
+    mark: '故',
+    brightness: Brightness.light,
+    background: Color(0xFFFAF7F1),
+    surface: Color(0xFFFFFFFF),
+    primary: Color(0xFF2F5D50),
+    onPrimary: Color(0xFFFFFFFF),
+    accent: Color(0xFFB4453A),
+    text: Color(0xFF232A26),
+    muted: Color(0xFF6B7268),
+    divider: Color(0xFFE6E1D6),
+    danger: Color(0xFFB23A38),
+    warning: Color(0xFFC08A3E),
+    success: Color(0xFF2F7D5B),
+  );
+
+  /// WooGood——石墨电紫。
+  static const wooGood = AppPalette(
+    id: 'woogood',
+    label: 'Woo',
+    subtitle: '石墨电紫',
+    mark: 'W',
+    brightness: Brightness.dark,
+    background: Color(0xFF14161C),
+    surface: Color(0xFF1D2027),
+    primary: Color(0xFF7C5CFF),
+    onPrimary: Color(0xFFFFFFFF),
+    accent: Color(0xFF22D3EE),
+    text: Color(0xFFECEAF5),
+    muted: Color(0xFF9AA0AE),
+    divider: Color(0xFF2C313C),
+    danger: Color(0xFFFF6B6B),
+    warning: Color(0xFFE0A24A),
+    success: Color(0xFF34C77B),
+  );
+
+  /// 温·暖光：纸感米色 + 赭石。
+  static const wen = AppPalette(
+    id: 'wen',
+    label: '温',
+    subtitle: '暖光',
+    mark: '温',
+    brightness: Brightness.light,
+    background: Color(0xFFFBF6E8),
+    surface: Color(0xFFFFFFFF),
+    primary: Color(0xFF9E5228),
+    onPrimary: Color(0xFFFFFFFF),
+    accent: Color(0xFFBF7420),
+    text: Color(0xFF2B2116),
+    muted: Color(0xFF7C6A54),
+    divider: Color(0xFFEADFC6),
+    danger: Color(0xFFB23A38),
+    warning: Color(0xFFC08A3E),
+    success: Color(0xFF2F7D5B),
+  );
+
+  /// Good·金曜：深咖底 + 金色。
+  static const good = AppPalette(
+    id: 'good',
+    label: 'Good',
+    subtitle: '金曜',
+    mark: 'G',
+    brightness: Brightness.dark,
+    background: Color(0xFF16120C),
+    surface: Color(0xFF241A12),
+    primary: Color(0xFFE8B34B),
+    onPrimary: Color(0xFF241A05),
+    accent: Color(0xFFF0724E),
+    text: Color(0xFFF5EEE2),
+    muted: Color(0xFFA69680),
+    divider: Color(0xFF2E2619),
+    danger: Color(0xFFFF6B6B),
+    warning: Color(0xFFE0A24A),
+    success: Color(0xFF34C77B),
+  );
+
+  static const all = [wen, wengu, wooGood, good];
+
+  static AppPalette byId(String? id) {
+    return all.firstWhere((palette) => palette.id == id, orElse: () => wengu);
+  }
+}
+
+/// 让页面在任意深度拿到当前配色，不必层层传参。
+class AppColors extends ThemeExtension<AppColors> {
+  const AppColors({required this.palette});
+
+  final AppPalette palette;
+
+  Color get danger => palette.danger;
+  Color get warning => palette.warning;
+  Color get success => palette.success;
+  Color get accent => palette.accent;
+  Color get muted => palette.muted;
+
+  @override
+  AppColors copyWith({AppPalette? palette}) {
+    return AppColors(palette: palette ?? this.palette);
+  }
+
+  @override
+  AppColors lerp(ThemeExtension<AppColors>? other, double t) {
+    if (other is! AppColors) return this;
+    return t < 0.5 ? this : other;
+  }
+}
+
+extension AppColorsContext on BuildContext {
+  AppColors get appColors => Theme.of(this).extension<AppColors>()!;
+}
+
+ThemeData buildTheme(AppPalette palette) {
+  final scheme =
+      ColorScheme.fromSeed(
+        seedColor: palette.primary,
+        brightness: palette.brightness,
+      ).copyWith(
+        primary: palette.primary,
+        onPrimary: palette.onPrimary,
+        secondary: palette.accent,
+        surface: palette.surface,
+        onSurface: palette.text,
+        error: palette.danger,
+        outline: palette.divider,
+      );
+
+  final base = ThemeData(
+    useMaterial3: true,
+    brightness: palette.brightness,
+    colorScheme: scheme,
+    scaffoldBackgroundColor: palette.background,
+    extensions: [AppColors(palette: palette)],
+  );
+
+  final applied = base.textTheme.apply(
+    bodyColor: palette.text,
+    displayColor: palette.text,
+  );
+  final textTheme = applied.copyWith(
+    headlineSmall: applied.headlineSmall?.copyWith(
+      fontWeight: FontWeight.w600,
+      letterSpacing: 0,
+    ),
+    titleLarge: applied.titleLarge?.copyWith(
+      fontWeight: FontWeight.w600,
+      letterSpacing: 0,
+    ),
+    titleMedium: applied.titleMedium?.copyWith(
+      fontWeight: FontWeight.w600,
+      letterSpacing: 0,
+    ),
+    titleSmall: applied.titleSmall?.copyWith(
+      fontWeight: FontWeight.w600,
+      letterSpacing: 0,
+    ),
+  );
+
+  return base.copyWith(
+    textTheme: textTheme,
+    appBarTheme: AppBarTheme(
+      backgroundColor: palette.background,
+      foregroundColor: palette.text,
+      elevation: 0,
+      scrolledUnderElevation: 0.5,
+      surfaceTintColor: Colors.transparent,
+    ),
+    cardTheme: CardThemeData(
+      color: palette.surface,
+      elevation: 0,
+      margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: palette.divider),
+      ),
+    ),
+    dividerTheme: DividerThemeData(color: palette.divider, thickness: 1),
+    tabBarTheme: TabBarThemeData(
+      labelColor: palette.primary,
+      unselectedLabelColor: palette.muted,
+      indicatorColor: palette.primary,
+      dividerColor: palette.divider,
+    ),
+    navigationBarTheme: NavigationBarThemeData(
+      backgroundColor: palette.surface,
+      indicatorColor: palette.primary.withValues(alpha: 0.14),
+      labelTextStyle: WidgetStatePropertyAll(
+        TextStyle(fontSize: 12, color: palette.text),
+      ),
+      iconTheme: WidgetStateProperty.resolveWith(
+        (states) => IconThemeData(
+          color: states.contains(WidgetState.selected)
+              ? palette.primary
+              : palette.muted,
+        ),
+      ),
+    ),
+    navigationRailTheme: NavigationRailThemeData(
+      backgroundColor: palette.surface,
+      indicatorColor: palette.primary.withValues(alpha: 0.14),
+      selectedIconTheme: IconThemeData(color: palette.primary),
+      unselectedIconTheme: IconThemeData(color: palette.muted),
+      selectedLabelTextStyle: TextStyle(color: palette.primary, fontSize: 12),
+      unselectedLabelTextStyle: TextStyle(color: palette.muted, fontSize: 12),
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        backgroundColor: palette.primary,
+        foregroundColor: palette.onPrimary,
+        minimumSize: const Size(0, 44),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppSpacing.buttonRadius),
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+      ),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        foregroundColor: palette.primary,
+        minimumSize: const Size(0, 44),
+        side: BorderSide(color: palette.divider),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppSpacing.buttonRadius),
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      ),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(foregroundColor: palette.primary),
+    ),
+    chipTheme: ChipThemeData(
+      backgroundColor: palette.primary.withValues(alpha: 0.08),
+      labelStyle: TextStyle(color: palette.text, fontSize: 12),
+      side: BorderSide.none,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+    ),
+    inputDecorationTheme: InputDecorationTheme(
+      isDense: true,
+      filled: true,
+      fillColor: palette.brightness == Brightness.dark
+          ? palette.background
+          : palette.background.withValues(alpha: 0.6),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: BorderSide(color: palette.divider),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: BorderSide(color: palette.divider),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: BorderSide(color: palette.primary, width: 1.4),
+      ),
+    ),
+    snackBarTheme: SnackBarThemeData(
+      backgroundColor: palette.text,
+      contentTextStyle: TextStyle(color: palette.background),
+      behavior: SnackBarBehavior.floating,
+    ),
+    segmentedButtonTheme: SegmentedButtonThemeData(
+      style: SegmentedButton.styleFrom(
+        foregroundColor: palette.muted,
+        selectedForegroundColor: palette.primary,
+        selectedBackgroundColor: palette.primary.withValues(alpha: 0.10),
+        side: BorderSide(color: palette.divider),
+      ),
+    ),
+  );
+}

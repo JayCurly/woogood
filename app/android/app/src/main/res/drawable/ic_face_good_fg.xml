@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 由 tool/generate_icons.py 生成，不要手改 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:translateX="18"
+        android:translateY="18"
+        android:scaleX="0.72"
+        android:scaleY="0.72">
+        <path
+            android:pathData="M22,14 L36,38 L50,14 L64,38 L78,14"
+            android:fillColor="#00000000"
+            android:strokeColor="#E8B34B"
+            android:strokeWidth="8"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M50,61 Q64,47 78,61"
+            android:fillColor="#00000000"
+            android:strokeColor="#F5EEE2"
+            android:strokeWidth="6.5"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M22,62 Q31,52 40,62"
+            android:fillColor="#00000000"
+            android:strokeColor="#F5EEE2"
+            android:strokeWidth="6.5"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M37,75 L61,75 Q61,87 49,87 Q37,87 37,75 Z"
+            android:fillColor="#F0724E" />
+    </group>
+</vector>

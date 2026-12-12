@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>灯泡图标 · 四配色</title>
+<style>
+  :root{--sheet:#F2F0EA;--card:#FFF;--ink:#20261F;--muted:#6B7268;--line:#DCD8CC}
+  *{box-sizing:border-box}
+  body{margin:0;padding:38px 32px 60px;background:var(--sheet);color:var(--ink);
+    font:13.5px/1.6 -apple-system,"Segoe UI","Microsoft YaHei",system-ui,sans-serif}
+  header{max-width:1180px;margin:0 0 18px}
+  h1{font-size:21px;font-weight:650;margin:0 0 7px}
+  .sub{color:#4E554F;margin:0;max-width:80ch}
+  .sub b{color:var(--ink)}
+  .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;max-width:1180px;margin-top:20px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
+  .tag{font:10px ui-monospace,Consolas,monospace;color:var(--muted);letter-spacing:.08em}
+  h3{margin:3px 0 3px;font-size:14.5px;font-weight:650}
+  .wy{color:#5B6259;font-size:11.5px;margin:0 0 12px;min-height:50px}
+  .tile{border-radius:22px;overflow:hidden;line-height:0;box-shadow:0 1px 2px rgba(0,0,0,.12),0 10px 26px -16px rgba(0,0,0,.5)}
+  .strip{display:flex;gap:10px;align-items:flex-end;margin-top:14px;padding-top:12px;border-top:1px dashed var(--line)}
+  .strip figure{margin:0;text-align:center;line-height:0}
+  .strip figcaption{font-size:9px;color:var(--muted);margin-top:4px}
+  .rowtitle{max-width:1180px;margin:34px 0 10px;font-size:12px;letter-spacing:.12em;text-transform:uppercase;
+    color:#5B6259;font-weight:600}
+  .detail{max-width:1180px;display:flex;gap:20px;align-items:flex-end;background:var(--card);
+    border:1px solid var(--line);border-radius:16px;padding:18px 20px}
+  .desk{max-width:1180px;background:#0B0C10;border-radius:16px;padding:20px 22px;display:flex;gap:14px;align-items:center}
+  .desk .a{text-align:center;line-height:0}
+  .desk .a>div{width:56px;height:56px;border-radius:14px;overflow:hidden}
+  .desk .a span{display:block;font-size:10px;color:#9AA0AE;margin-top:7px}
+  .desk .ours>div{outline:2px solid #22D3EE;outline-offset:2px}
+  .vr{max-width:1180px;background:var(--card);border:1px solid var(--line);border-left:3px solid #B4453A;
+    border-radius:12px;padding:15px 18px;font-size:12.8px;margin-top:18px}
+  .vr p{margin:0 0 7px}.vr p:last-child{margin:0}
+  footer{max-width:1180px;margin-top:24px;font-size:11.5px;color:#5B6259}
+</style>
+</head>
+<body>
+<header>
+  <h1>灯泡图标 · 四配色</h1>
+  <p class="sub">黑色底（用 Woo 的 <b>#14161C</b>，不是纯黑——纯黑在深色壁纸上会连边都看不见），灯座紫色
+  <b>#7554F2</b>，灯泡用线勾勒。四种线色，差别只在“亮”的方向：白是干净、金是暖、青是电、紫是同色系。</p>
+</header>
+
+<div class="grid" id="grid"></div>
+
+<div class="rowtitle">放大看细节 · 灯丝和螺纹</div>
+<div class="detail" id="detail"></div>
+
+<div class="rowtitle">放到深色桌面上 · 52px 邻居测试</div>
+<div class="desk" id="desk"></div>
+
+<div class="vr">
+  <p><b>金线最像“灯”。</b>黑底上一条暖色轮廓，读起来是“亮着的”，而且金色是「金耀」那套的主色，和四套主题里的一个直接对应。白线最干净但偏冷，像“灵感”而不像“灯”；青线最电，会让人想起 Woo 那套的强调色，但青色不太是灯的颜色。</p>
+  <p><b>灯座紫色是这套里唯一跳出主题的点</b>——它不是任何一套主题的 primary，是 Woo 的紫。如果你想让图标和四套主题都保持距离（图标不随主题变），这样正好；如果你想让图标跟着主题走，灯座应该换成当前主题的 primary。</p>
+</div>
+
+<footer>灯丝和螺纹在 24px 以下会消失，那时只剩“圆 + 梯形”的剪影，所以这两处的粗细是照着剪影调的，不是照着好看调的。</footer>
+
+<script>
+const BG = '#14161C';
+const BASE = '#7554F2';
+
+/* 灯泡几何：圆罩 + 灯颈 + 螺纹灯座 + 灯丝 */
+function bulb({ line, base = BASE, bg = BG, w = 8 }){
+  const glass = `<path d="M34,47 A22,22 0 1 1 66,47 C66,53 64.5,56 63,58 H37 C35.5,56 34,53 34,47 Z"
+    fill="none" stroke="${line}" stroke-width="${w}" stroke-linejoin="round"/>`;
+  const socket = `<path d="M37,57 H63 L60.5,82 Q60.5,84 58.5,84 H41.5 Q39.5,84 39.5,82 Z" fill="${base}"/>`;
+  const thread = (y, half) => `<path d="M${50-half},${y} H${50+half}" stroke="${bg}" stroke-width="2.4"/>`;
+  const filament = `<path d="M46,45 V39 A4,4 0 0 1 54,39 V45" fill="none" stroke="${line}"
+    stroke-width="5" stroke-linecap="round"/>`;
+  return `<rect width="100" height="100" rx="23" fill="${bg}"/>${glass}${socket}${thread(64,12.2)}${thread(72,10.7)}${filament}`;
+}
+
+const svg = inner => `<svg viewBox="0 0 100 100" width="100%" height="100%"
+  xmlns="http://www.w3.org/2000/svg">${inner}</svg>`;
+
+const WAYS = [
+  { id:'1', name:'象牙白', line:'#ECEAF5', why:'Woo 的正文色。最干净、最像通用“灵感”图标，也最不容易出错。' },
+  { id:'2', name:'金', line:'#E8B34B', why:'「金耀」的主色。黑底上一条暖色轮廓，读起来是“亮着的”。' },
+  { id:'3', name:'青', line:'#22D3EE', why:'Woo 的强调色。最电，但青色的灯不太像灯。' },
+  { id:'4', name:'紫', line:'#B79BFF', why:'和灯座同色系，只是提亮。最统一，但轮廓和灯座会糊成一块。' }
+];
+
+document.getElementById('grid').innerHTML = WAYS.map(k => {
+  const strip = [48,32,24,16].map(s => `<figure style="width:${s}px">
+      <div style="width:${s}px;height:${s}px;border-radius:${Math.round(s*0.23)}px;overflow:hidden">${svg(bulb({line:k.line}))}</div>
+      <figcaption>${s}</figcaption></figure>`).join('');
+  return `<section class="card">
+    <div class="tag">${k.id} · ${k.line}</div>
+    <h3>${k.name}</h3>
+    <p class="wy">${k.why}</p>
+    <div class="tile" style="width:100%;aspect-ratio:1">${svg(bulb({line:k.line}))}</div>
+    <div class="strip">${strip}</div>
+  </section>`;
+}).join('');
+
+document.getElementById('detail').innerHTML = `
+  <div><div class="tile" style="width:190px;height:190px">${svg(bulb({line:'#E8B34B'}))}</div>
+    <div style="font-size:10px;color:#6B7268;text-align:center;margin-top:6px">190px</div></div>
+  <div><div class="tile" style="width:96px;height:96px">${svg(bulb({line:'#E8B34B'}))}</div>
+    <div style="font-size:10px;color:#6B7268;text-align:center;margin-top:6px">96px</div></div>
+  <div style="font-size:12px;color:#5B6259;line-height:1.75;max-width:520px">
+    <b>灯丝</b>是一个小环加两条引线，从灯座穿进灯罩——它在 24px 以下会消失，但正是它让大尺寸时读成“灯泡”而不是“气球”。<br>
+    <b>螺纹</b>是两道底色横线，切在紫座上。它们的作用不是装饰：没有这两道，灯座就是一个纯色梯形，会被读成“底座”而不是“灯头”。<br>
+    <b>圆罩</b>描边 8 宽，圆半径 22：这个比例下 16px 时描边还有 1.3px，不会断。
+  </div>`;
+
+const NEI = [['微','#3EB575'],['贝','#2F6BFF'],null,['词','#E8543F'],['听','#8B5CF6'],['记','#6B7280']];
+document.getElementById('desk').innerHTML = NEI.map(n => {
+  if(!n) return `<div class="a ours"><div>${svg(bulb({line:'#E8B34B'}))}</div><span>温故</span></div>`;
+  return `<div class="a"><div style="background:${n[1]};color:#fff;display:flex;align-items:center;justify-content:center;font:600 22px/1 -apple-system,'Segoe UI','Microsoft YaHei',sans-serif">${n[0]}</div><span>&nbsp;</span></div>`;
+}).join('') + `<div style="margin-left:20px;font-size:11.5px;color:#9AA0AE;line-height:1.6">黑底图标在深色壁纸上的问题不是“看不见”，是“看不出形状”——<br>所以紫色灯座比线色更重要，它是唯一一块实色。</div>`;
+</script>
+</body>
+</html>

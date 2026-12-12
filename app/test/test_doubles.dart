@@ -1,0 +1,19 @@
+import 'package:kaoyan_english_app/data/dictionary_repository.dart';
+
+class FakeDictionary implements DictionaryLookup {
+  @override
+  Future<DictionaryEntry?> lookup(String word) async {
+    return DictionaryEntry(
+      word: word,
+      phonetic: '/test/',
+      translation: '测试释义：$word',
+      definition: 'test definition for $word',
+      tags: 'ky',
+      collins: 0,
+      oxford: 0,
+      bnc: 0,
+      frq: 0,
+      exchange: '',
+    );
+  }
+}

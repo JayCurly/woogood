@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>实心眼 + 瞳孔 · 细化</title>
+<style>
+  :root{--sheet:#F2F0EA;--card:#FFF;--ink:#20261F;--muted:#6B7268;--line:#DCD8CC}
+  *{box-sizing:border-box}
+  body{margin:0;padding:38px 32px 60px;background:var(--sheet);color:var(--ink);
+    font:13.5px/1.6 -apple-system,"Segoe UI","Microsoft YaHei",system-ui,sans-serif}
+  header{max-width:1180px;margin:0 0 18px}
+  h1{font-size:21px;font-weight:650;margin:0 0 7px}
+  .sub{color:#4E554F;margin:0;max-width:82ch}
+  .sub b{color:var(--ink)}
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;max-width:1180px;margin-top:20px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
+  .tag{font:10px ui-monospace,Consolas,monospace;color:var(--muted);letter-spacing:.08em}
+  h3{margin:3px 0 3px;font-size:14.5px;font-weight:650}
+  .wy{color:#5B6259;font-size:11.5px;margin:0 0 12px;min-height:58px}
+  .tile{border-radius:22px;overflow:hidden;line-height:0;box-shadow:0 1px 2px rgba(0,0,0,.12),0 10px 26px -16px rgba(0,0,0,.5)}
+  .strip{display:flex;gap:10px;align-items:flex-end;margin-top:14px;padding-top:12px;border-top:1px dashed var(--line)}
+  .strip figure{margin:0;text-align:center;line-height:0}
+  .strip figcaption{font-size:9px;color:var(--muted);margin-top:4px}
+  .vr{max-width:1180px;background:var(--card);border:1px solid var(--line);border-left:3px solid #B4453A;
+    border-radius:12px;padding:15px 18px;font-size:12.8px;margin-top:18px}
+  .vr p{margin:0 0 7px}.vr p:last-child{margin:0}
+  footer{max-width:1180px;margin-top:24px;font-size:11.5px;color:#5B6259}
+</style>
+</head>
+<body>
+<header>
+  <h1>实心眼 + 瞳孔 · 细化</h1>
+  <p class="sub">实心眼的好处是“有质量”——它比空心圈更像眼睛在看你。但它缺三样东西：<b>高光</b>（没有高光的眼睛是死的）、
+  <b>嘴</b>（没嘴的脸是空白的）、<b>身份</b>（金色原本放在对号上，现在没地方放了）。这一版逐个补上去。</p>
+</header>
+
+<div class="grid" id="grid"></div>
+
+<div class="vr">
+  <p><b>高光是最划算的一笔。</b>瞳孔里加一个 1.8 半径的小白点，整张脸立刻从“两个洞”变成“两个在看你的眼睛”，而且它在 24px 时会消失——不影响小尺寸的干净。</p>
+  <p><b>金色微笑是我推荐的收尾。</b>对号不能用了（它是喙），但“金色 = 好”这件事得留着，于是把它挪到笑上：嘴角那道弧刚好是金色。这样这张脸不需要任何文字，就在说“你做得不错”。</p>
+</div>
+
+<footer>黑底 #14161C；眼与高光 #ECEAF5；瞳孔 #14161C；头发 #7554F2；笑 #E8B34B。</footer>
+
+<script>
+const BG = '#14161C', PURPLE = '#7554F2', GOLD = '#E8B34B', IVORY = '#ECEAF5';
+
+function faceC({ highlight = false, smile = null, head = false, ratio = 1, hairless = false } = {}){
+  const bigR = 15.5, smallR = 10 * ratio;
+  const big = { x: 64, y: 58 }, small = { x: 31, y: 60 };
+  const hair = `M22,14 L36,38 L50,14 L64,38 L78,14`;
+
+  const dot = (c, r, off) => {
+    const hx = c.x + (off?.x ?? 0), hy = c.y + (off?.y ?? 0);
+    return `<circle cx="${c.x}" cy="${c.y}" r="${r}" fill="${IVORY}"/>`
+         + `<circle cx="${hx}" cy="${hy}" r="${r*0.36}" fill="${BG}"/>`
+         + (highlight
+            ? `<circle cx="${hx - r*0.10}" cy="${hy - r*0.16}" r="${r*0.15}" fill="${IVORY}"/>`
+            : '');
+  };
+
+  const mouth = smile === 'gold'
+    ? `<path d="M40,76 Q49,85 58,76" fill="none" stroke="${GOLD}" stroke-width="5.2"
+        stroke-linecap="round"/>`
+    : smile === 'ivory'
+      ? `<path d="M40,76 Q49,85 58,76" fill="none" stroke="${IVORY}" stroke-width="5.2"
+          stroke-linecap="round"/>`
+      : '';
+
+  const headShape = head
+    ? `<circle cx="50" cy="57" r="33" fill="none" stroke="${IVORY}" stroke-width="7"/>`
+    : '';
+
+  /* 有头的时候，W 先用底色切开，免得被头的轮廓线穿过去 */
+  const hairPath = head ? `M22,9 L36,30 L50,9 L64,30 L78,9` : hair;
+  const hairSvg = hairless ? '' : head
+    ? `<path d="${hairPath}" fill="none" stroke="${BG}" stroke-width="15"
+         stroke-linecap="round" stroke-linejoin="round"/>
+       <path d="${hairPath}" fill="none" stroke="${PURPLE}" stroke-width="8"
+         stroke-linecap="round" stroke-linejoin="round"/>`
+    : `<path d="${hair}" fill="none" stroke="${PURPLE}" stroke-width="8"
+         stroke-linecap="round" stroke-linejoin="round"/>`;
+
+  return `<rect width="100" height="100" rx="23" fill="${BG}"/>
+    ${headShape}
+    ${hairSvg}
+    ${dot(big, bigR, { x: 2, y: 1 })}
+    ${dot(small, smallR, { x: 0, y: 1 })}
+    ${mouth}`;
+}
+
+const svg = inner => `<svg viewBox="0 0 100 100" width="100%" height="100%"
+  xmlns="http://www.w3.org/2000/svg">${inner}</svg>`;
+
+const ITEMS = [
+  { id:'1', name:'原样', draw: () => faceC({}),
+    why:'实心眼 + 瞳孔，没有高光也没有嘴。对比用。' },
+  { id:'2', name:'加高光', draw: () => faceC({ highlight:true }),
+    why:'瞳孔里一个 1.8 的小白点。眼睛从“洞”变成“在看你”，只加了一笔。' },
+  { id:'3', name:'高光 + 象牙白笑', draw: () => faceC({ highlight:true, smile:'ivory' }),
+    why:'补上嘴。整张脸完整了，但笑和眼同色，眼睛不再是最亮的点。' },
+  { id:'4', name:'高光 + 金色笑', draw: () => faceC({ highlight:true, smile:'gold' }),
+    why:'金色只留给笑——“你做得不错”这件事有了颜色，而且不会变成喙。' },
+  { id:'5', name:'金色笑 + 大小眼收窄', draw: () => faceC({ highlight:true, smile:'gold', ratio:1.2 }),
+    why:'把小眼从 10 放到 12。大小眼还在，但不再像戴单片眼镜。' },
+  { id:'6', name:'去掉 W（对照）', draw: () => faceC({ highlight:true, smile:'gold', ratio:1.2, hairless:true }),
+    why:'把头发拿掉的对照。如果这张脸没有 W 也成立，那 W 就只是装饰、不是身份——也就说明这张脸还不叫 WooGood。' }
+];
+
+document.getElementById('grid').innerHTML = ITEMS.map(k => {
+  const strip = [48,32,24,16].map(s => `<figure style="width:${s}px">
+      <div style="width:${s}px;height:${s}px;border-radius:${Math.round(s*0.23)}px;overflow:hidden">${svg(k.draw())}</div>
+      <figcaption>${s}</figcaption></figure>`).join('');
+  return `<section class="card">
+    <div class="tag">${k.id}</div>
+    <h3>${k.name}</h3>
+    <p class="wy">${k.why}</p>
+    <div class="tile" style="width:100%;aspect-ratio:1">${svg(k.draw())}</div>
+    <div class="strip">${strip}</div>
+  </section>`;
+}).join('');
+</script>
+</body>
+</html>

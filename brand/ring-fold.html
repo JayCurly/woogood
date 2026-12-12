@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>两页环 · 折角怎么折</title>
+<style>
+  :root{--sheet:#F2F0EA;--card:#FFF;--ink:#20261F;--muted:#6B7268;--line:#DCD8CC}
+  *{box-sizing:border-box}
+  body{margin:0;padding:38px 32px 60px;background:var(--sheet);color:var(--ink);
+    font:13.5px/1.6 -apple-system,"Segoe UI","Microsoft YaHei",system-ui,sans-serif}
+  header{max-width:1180px;margin:0 0 20px}
+  h1{font-size:21px;font-weight:650;margin:0 0 7px}
+  .sub{color:#4E554F;margin:0;max-width:80ch}
+  .sub b{color:var(--ink)}
+  .grid{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;max-width:1180px;margin-top:20px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px}
+  .tag{font:10px ui-monospace,Consolas,monospace;color:var(--muted);letter-spacing:.08em}
+  h3{margin:2px 0 2px;font-size:15.5px;font-weight:650}
+  .wy{color:#5B6259;font-size:12px;margin:0 0 14px;min-height:56px}
+  .row{display:flex;gap:12px;align-items:flex-end}
+  .tile{border-radius:20px;overflow:hidden;line-height:0;box-shadow:0 1px 2px rgba(0,0,0,.10)}
+  .cap{font-size:9.5px;color:var(--muted);text-align:center;margin-top:5px}
+  .vr{max-width:1180px;background:var(--card);border:1px solid var(--line);border-left:3px solid #B4453A;
+    border-radius:12px;padding:15px 18px;font-size:12.8px;margin-top:18px}
+  .vr p{margin:0 0 7px}.vr p:last-child{margin:0}
+  footer{max-width:1180px;margin-top:26px;font-size:11.5px;color:#5B6259}
+</style>
+</head>
+<body>
+<header>
+  <h1>两页环 · 折角怎么折</h1>
+  <p class="sub">A/B/C 三个都还是“加载中”——问题不在折角，在<b>缺口</b>。有缺口的环就是刷新图标，这是通用语汇，改折角救不回来。
+  D/E 换成<b>环闭合</b>：没有缺口，两页在接头处叠压，靠一道斜切口分出层次。</p>
+</header>
+
+<div class="grid" id="grid"></div>
+
+<div class="vr">
+  <p><b>结论：D 或 E。</b>把环闭合之后，“加载中”的味道没了——它现在是一个环，上面有两处叠压。放大看是两页纸压在一起，缩小看就是一个环加两道暖色。</p>
+  <p><b>D 和 E 的差别只有一个：</b>接头多长。D 是 30°（约环的 1/12），E 是 44°。E 在小尺寸更稳，但暖色占比大，看起来更像“双色环”而不是“两页”；D 更像纸，但 24px 以下暖色会变成两个小点。</p>
+</div>
+
+<footer>浅色用「故」#FAF7F1 / #2F5D50 / #B4453A；深色用「Woo」#14161C / #7554F2 / #22D3EE。</footer>
+
+<script>
+const L = { bg:'#FAF7F1', fg:'#2F5D50', ac:'#B4453A' };
+const D = { bg:'#14161C', fg:'#7554F2', ac:'#22D3EE' };
+const R = 28, W = 14, SEG = 30;
+const f = n => n.toFixed(2);
+const pt = (a,r) => [50 + r*Math.cos(a*Math.PI/180), 50 + r*Math.sin(a*Math.PI/180)];
+const p3 = (a,r) => { const [x,y] = pt(a,r); return `${f(x)},${f(y)}`; };
+const fgArc = (a0,a1,T) => {
+  const sweep = ((a1-a0)%360+360)%360;
+  return `<path d="M${p3(a0,R)} A${R},${R} 0 ${sweep>180?1:0} 1 ${p3(a1,R)}"
+    fill="none" stroke="${T.fg}" stroke-width="${W}"/>`;
+};
+
+/* 通用：每段 = 底带 + 末端换色段 + 底色切口 */
+function ring(T, { lift = 0, slant = 0, atStart = false } = {}){
+  const unit = (a0, a1) => {
+    const s0 = atStart ? a0 : a1 - SEG;
+    const s1 = atStart ? a0 + SEG : a1;
+    const w2 = W + lift;
+    const acc = `<path d="M${p3(s0,R)} A${R},${R} 0 0 1 ${p3(s1,R)}" fill="none"
+      stroke="${T.ac}" stroke-width="${w2}" stroke-linecap="butt"/>`;
+    const c0 = atStart ? s1 : s0;
+    const cut = `<path d="M${p3(c0, R+W/2+1.4)} L${p3(c0+slant, R-W/2-1.4)}"
+      stroke="${T.bg}" stroke-width="2.7" stroke-linecap="butt"/>`;
+    return fgArc(a0,a1,T) + acc + cut;
+  };
+  return unit(108, 252) + unit(288, 72);
+}
+
+/* D/E：环闭合 —— 没有缺口，两页在接头处叠压 */
+function closed(T, { lift = 1.8, slant = 11, joints = [72, 252], seg = 30 } = {}){
+  const base = `<circle cx="50" cy="50" r="${R}" fill="none" stroke="${T.fg}" stroke-width="${W}"/>`;
+  const mx = joints.map(j => {
+    const s0 = j - seg;
+    const acc = `<path d="M${p3(s0,R)} A${R},${R} 0 0 1 ${p3(j,R)}" fill="none"
+      stroke="${T.ac}" stroke-width="${W + lift}" stroke-linecap="butt"/>`;
+    const cut = `<path d="M${p3(s0, R+W/2+1.6)} L${p3(s0+slant, R-W/2-1.6)}"
+      stroke="${T.bg}" stroke-width="2.9" stroke-linecap="butt"/>`;
+    return acc + cut;
+  }).join('');
+  return base + mx;
+}
+
+const ITEMS = [
+  { id:'A', name:'平切', draw:T => ring(T, {}),
+    why:'末端换色，切口是正的，颜色段和带子同宽。' },
+  { id:'B', name:'抬起 + 斜切', draw:T => ring(T, { lift:1.6, slant:9 }),
+    why:'换色段比带子粗、向外抬起来，切口斜 9°。' },
+  { id:'C', name:'折在起点', draw:T => ring(T, { lift:1.6, slant:9, atStart:true }),
+    why:'同样的处理，但暖色段挪到每段的起点，方向相反。' },
+  { id:'D', name:'闭环节 · 叠压', draw:T => closed(T, {}),
+    why:'环完全闭合，两处在接头处叠压。没有缺口，就不再是“加载中”。' },
+  { id:'E', name:'闭环节 · 长叠压', draw:T => closed(T, { seg:44, lift:2.2 }),
+    why:'接头更长，暖色在环上占的面积更大，缩小后更稳。' }
+];
+
+const svg = (T, inner, r=23) => `<svg viewBox="0 0 100 100" width="100%" height="100%"
+  xmlns="http://www.w3.org/2000/svg"><rect width="100" height="100" rx="${r}" fill="${T.bg}"/>${inner}</svg>`;
+
+document.getElementById('grid').innerHTML = ITEMS.map(k => {
+  const sizes = [32,24,16].map(s => `<figure style="margin:0;text-align:center;line-height:0;width:${s}px">
+      <div style="width:${s}px;height:${s}px;border-radius:${Math.round(s*0.23)}px;overflow:hidden">${svg(L,k.draw(L))}</div>
+      <figcaption style="font-size:9px;color:#6B7268;margin-top:4px">${s}</figcaption></figure>`).join('');
+  return `<section class="card">
+    <div class="tag">${k.id}</div>
+    <h3>${k.name}</h3>
+    <p class="wy">${k.why}</p>
+    <div class="row">
+      <div><div class="tile" style="width:78px;height:78px">${svg(L,k.draw(L))}</div><div class="cap">故</div></div>
+      <div><div class="tile" style="width:78px;height:78px">${svg(D,k.draw(D))}</div><div class="cap">Woo</div></div>
+      <div style="display:flex;gap:8px;align-items:flex-end;margin-left:2px">${sizes}</div>
+    </div>
+  </section>`;
+}).join('');
+</script>
+</body>
+</html>

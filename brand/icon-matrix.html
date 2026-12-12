@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>图标矩阵 · 4 主题 × 4 表情</title>
+<style>
+  :root{--sheet:#F2F0EA;--card:#FFF;--ink:#20261F;--muted:#6B7268;--line:#DCD8CC}
+  *{box-sizing:border-box}
+  body{margin:0;padding:34px 30px 50px;background:var(--sheet);color:var(--ink);
+    font:13px/1.55 -apple-system,"Segoe UI","Microsoft YaHei",system-ui,sans-serif}
+  h1{font-size:20px;font-weight:650;margin:0 0 6px}
+  .sub{color:#4E554F;margin:0 0 20px;max-width:84ch;font-size:12.5px}
+  table{border-collapse:separate;border-spacing:10px;margin-left:-10px}
+  th{font-size:11px;color:var(--muted);font-weight:600;text-align:left;padding:0 4px 4px}
+  th.th{width:120px}
+  td.cell{background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px;text-align:center;vertical-align:top}
+  td.cell .big{border-radius:18px;overflow:hidden;line-height:0;margin:0 auto 8px;box-shadow:0 1px 2px rgba(0,0,0,.10)}
+  td.cell .row3{display:flex;gap:8px;justify-content:center;align-items:flex-end}
+  td.cell .cap{font-size:9px;color:var(--muted);margin-top:3px}
+  .theme{background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+  .theme b{display:block;font-size:12.5px;margin-bottom:2px}
+  .theme span{font-size:10px;color:var(--muted);font-family:ui-monospace,Consolas,monospace;display:block;line-height:1.5}
+  footer{margin-top:22px;font-size:11.5px;color:#5B6259;max-width:84ch}
+</style>
+</head>
+<body>
+<h1>图标矩阵 · 4 主题 × 4 表情</h1>
+<p class="sub">配色跟着主题走：<b>头发 = primary，眼白 = surface（浅色主题用分隔色，否则眼白会和底色糊在一起），瞳孔 = text，嘴 = accent，底 = background</b>。
+表情决定眼睛神态和嘴：圆瞳笑 / 圆瞳一字嘴 / 圆瞳张嘴 / 弯眼笑。</p>
+<table id="t"></table>
+<footer>浅色两套（温、故）故意把眼白压成米色而不是纯白——纯白压在米底上几乎看不见，眼睛会散成两个孤立的黑点。</footer>
+
+<script>
+const THEMES = [
+  { id:'wen',  name:'温 · 暖光',    bg:'#FBF5E8', hair:'#9E5228', eye:'#EADFC6', pupil:'#2B2116', mouth:'#BF7420' },
+  { id:'gu',   name:'故 · 宣纸墨绿', bg:'#FAF7F1', hair:'#2F5D50', eye:'#E6E1D6', pupil:'#232A26', mouth:'#B4453A' },
+  { id:'woo',  name:'Woo · 石墨电紫', bg:'#14161C', hair:'#7554F2', eye:'#ECEAF5', pupil:'#14161C', mouth:'#22D3EE' },
+  { id:'good', name:'Good · 金耀',   bg:'#16120C', hair:'#E8B34B', eye:'#F5EEE2', pupil:'#16120C', mouth:'#F0724E' }
+];
+const EXPRS = [
+  { id:'smile', name:'圆瞳 · 笑' },
+  { id:'flat',  name:'圆瞳 · 一字嘴' },
+  { id:'open',  name:'圆瞳 · 张嘴' },
+  { id:'wink',  name:'弯眼 · 笑' }
+];
+
+function face(T, expr){
+  const big = { x:64, y:58, r:15.5 }, small = { x:31, y:60, r:10 };
+  const hair = `<path d="M22,14 L36,38 L50,14 L64,38 L78,14" fill="none" stroke="${T.hair}"
+    stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>`;
+
+  let eyes;
+  if (expr === 'wink') {
+    eyes = `<path d="M50,61 Q64,47 78,61" fill="none" stroke="${T.eye}" stroke-width="6.5" stroke-linecap="round"/>
+            <path d="M22,62 Q31,52 40,62" fill="none" stroke="${T.eye}" stroke-width="6.5" stroke-linecap="round"/>`;
+  } else {
+    const off = expr === 'open' ? { x:1, y:2 } : expr === 'flat' ? { x:0, y:1 } : { x:2, y:1 };
+    eyes = `<circle cx="${big.x}" cy="${big.y}" r="${big.r}" fill="${T.eye}"/>
+            <circle cx="${big.x+off.x}" cy="${big.y+off.y}" r="${big.r*0.37}" fill="${T.pupil}"/>
+            <circle cx="${small.x}" cy="${small.y}" r="${small.r}" fill="${T.eye}"/>
+            <circle cx="${small.x}" cy="${small.y+off.y}" r="${small.r*0.37}" fill="${T.pupil}"/>`;
+  }
+
+  const M = {
+    smile: `<path d="M40,76 Q49,84 58,76" fill="none" stroke="${T.mouth}" stroke-width="5.2" stroke-linecap="round"/>`,
+    flat:  `<path d="M44,79 L56,79" fill="none" stroke="${T.mouth}" stroke-width="5" stroke-linecap="round"/>`,
+    open:  `<path d="M43,76 L55,76 Q55,85 49,85 Q43,85 43,76 Z" fill="${T.mouth}"/>`,
+    wink:  `<path d="M40,76 Q49,84.5 58,76" fill="none" stroke="${T.mouth}" stroke-width="5.2" stroke-linecap="round"/>`
+  }[expr];
+
+  return `<svg viewBox="0 0 100 100" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+    <rect width="100" height="100" rx="23" fill="${T.bg}"/>${hair}${eyes}${M}</svg>`;
+}
+
+const head = `<tr><th class="th"></th>${EXPRS.map(e => `<th>${e.name}</th>`).join('')}</tr>`;
+const rows = THEMES.map(T => `<tr>
+  <td><div class="theme"><b>${T.name}</b>
+    <span>hair ${T.hair}</span><span>eye&nbsp; ${T.eye}</span>
+    <span>mouth ${T.mouth}</span><span>bg&nbsp;&nbsp; ${T.bg}</span></div></td>
+  ${EXPRS.map(e => `<td class="cell">
+      <div class="big" style="width:96px;height:96px">${face(T, e.id)}</div>
+      <div class="row3">
+        ${[48,32,24].map(s => `<div style="line-height:0"><div style="width:${s}px;height:${s}px;border-radius:${Math.round(s*0.23)}px;overflow:hidden">${face(T,e.id)}</div><div class="cap">${s}</div></div>`).join('')}
+      </div>
+    </td>`).join('')}
+</tr>`).join('');
+
+document.getElementById('t').innerHTML = head + rows;
+</script>
+</body>
+</html>

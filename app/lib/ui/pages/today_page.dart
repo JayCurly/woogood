@@ -1,0 +1,507 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../app_controller.dart';
+import '../../data/reading_repository.dart';
+import '../../data/study_models.dart';
+import '../../data/writing_repository.dart';
+import '../theme/app_spacing.dart';
+import '../theme/app_theme.dart';
+
+class TodayPage extends StatelessWidget {
+  const TodayPage({
+    super.key,
+    required this.controller,
+    required this.onStartReview,
+    required this.onOpenReading,
+    required this.onOpenWriting,
+    required this.onOpenStats,
+  });
+
+  final AppController controller;
+  final VoidCallback onStartReview;
+  final VoidCallback onOpenReading;
+  final VoidCallback onOpenWriting;
+  final VoidCallback onOpenStats;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) {
+        final summary = controller.summary;
+        if (summary == null) {
+          return const Center(child: CircularProgressIndicator());
+        }
+
+        return Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 900),
+            child: ListView(
+              padding: const EdgeInsets.all(AppSpacing.page),
+              children: [
+                _PlanCard(summary: summary, onStartReview: onStartReview),
+                const SizedBox(height: AppSpacing.section),
+                _MetricsGrid(summary: summary),
+                const SizedBox(height: AppSpacing.section),
+                _StatsCard(
+                  stats: controller.statistics,
+                  onOpenStats: onOpenStats,
+                ),
+                const SizedBox(height: AppSpacing.section),
+                _ReadingCard(
+                  article: controller.article,
+                  readingEnabled: summary.readingEnabled,
+                  reservedMinutes: summary.dailyMinutes - summary.wordMinutes,
+                  onOpen: onOpenReading,
+                ),
+                const SizedBox(height: AppSpacing.section),
+                _WritingCard(
+                  lesson: controller.writingLesson,
+                  enabled: controller.aiConfig?.writingEnabled ?? false,
+                  onOpen: onOpenWriting,
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _MetricsGrid extends StatelessWidget {
+  const _MetricsGrid({required this.summary});
+
+  final TodaySummary summary;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final columns = constraints.maxWidth >= 780 ? 4 : 2;
+        final width = (constraints.maxWidth - 12 * (columns - 1)) / columns;
+        return Wrap(
+          spacing: 12,
+          runSpacing: 12,
+          children: [
+            SizedBox(
+              width: width,
+              child: _MetricCard(
+                title: '错词总数',
+                value: '${summary.totalWords}',
+                icon: Icons.menu_book,
+              ),
+            ),
+            SizedBox(
+              width: width,
+              child: _MetricCard(
+                title: '今日已复习',
+                value: '${summary.reviewedToday}',
+                icon: Icons.check_circle_outline,
+              ),
+            ),
+            SizedBox(
+              width: width,
+              child: _MetricCard(
+                title: '已到期',
+                value: '${summary.dueWords}',
+                icon: Icons.schedule,
+              ),
+            ),
+            SizedBox(
+              width: width,
+              child: _MetricCard(
+                title: '尚未开始',
+                value: '${summary.newWords}',
+                icon: Icons.fiber_new,
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _StatsCard extends StatelessWidget {
+  const _StatsCard({required this.stats, required this.onOpenStats});
+
+  final StatisticsData? stats;
+  final VoidCallback onOpenStats;
+
+  @override
+  Widget build(BuildContext context) {
+    final stats = this.stats;
+    final colors = context.appColors;
+    final total = stats?.totalReviews ?? 0;
+    final goodRate = total == 0
+        ? 0
+        : ((stats!.goodCount * 100) / total).round();
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.card),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  Icons.insights_outlined,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+                const SizedBox(width: 8),
+                Text('学习数据', style: Theme.of(context).textTheme.titleMedium),
+                const Spacer(),
+                TextButton(
+                  onPressed: onOpenStats,
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text('查看统计'),
+                      Icon(Icons.chevron_right, size: 18),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            if (stats == null || total == 0)
+              Padding(
+                padding: const EdgeInsets.only(top: 4, bottom: 4),
+                child: Text(
+                  '完成几次复习后，这里会显示连续天数、累计复习和评价占比。',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              )
+            else ...[
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: _StatBlock(
+                      label: '连续学习',
+                      value: '${stats.streakDays}',
+                      unit: '天',
+                    ),
+                  ),
+                  Expanded(
+                    child: _StatBlock(
+                      label: '累计复习',
+                      value: '$total',
+                      unit: '次',
+                    ),
+                  ),
+                  Expanded(
+                    child: _StatBlock(
+                      label: '认识占比',
+                      value: '$goodRate',
+                      unit: '%',
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(4),
+                child: SizedBox(
+                  height: 8,
+                  child: Row(
+                    children: [
+                      for (final slice in [
+                        (stats.againCount, colors.danger),
+                        (stats.hardCount, colors.warning),
+                        (stats.goodCount, colors.success),
+                      ])
+                        if (slice.$1 > 0)
+                          Expanded(
+                            flex: slice.$1,
+                            child: ColoredBox(color: slice.$2),
+                          ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 16,
+                runSpacing: 6,
+                children: [
+                  _LegendDot(
+                    color: colors.danger,
+                    text: '不认识 ${stats.againCount}',
+                  ),
+                  _LegendDot(
+                    color: colors.warning,
+                    text: '模糊 ${stats.hardCount}',
+                  ),
+                  _LegendDot(
+                    color: colors.success,
+                    text: '认识 ${stats.goodCount}',
+                  ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _StatBlock extends StatelessWidget {
+  const _StatBlock({
+    required this.label,
+    required this.value,
+    required this.unit,
+  });
+
+  final String label;
+  final String value;
+  final String unit;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
+          children: [
+            Text(value, style: Theme.of(context).textTheme.headlineSmall),
+            const SizedBox(width: 2),
+            Text(unit, style: Theme.of(context).textTheme.bodySmall),
+          ],
+        ),
+        Text(label, style: Theme.of(context).textTheme.bodySmall),
+      ],
+    );
+  }
+}
+
+class _LegendDot extends StatelessWidget {
+  const _LegendDot({required this.color, required this.text});
+
+  final Color color;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 8,
+          height: 8,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 5),
+        Text(text, style: const TextStyle(fontSize: 12)),
+      ],
+    );
+  }
+}
+
+class _ReadingCard extends StatelessWidget {
+  const _ReadingCard({
+    required this.article,
+    required this.readingEnabled,
+    required this.reservedMinutes,
+    required this.onOpen,
+  });
+
+  final ReadingArticle? article;
+  final bool readingEnabled;
+  final int reservedMinutes;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final article = this.article;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.card),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.article_outlined),
+                const SizedBox(width: 8),
+                Text('每日阅读', style: Theme.of(context).textTheme.titleMedium),
+                const Spacer(),
+                if (reservedMinutes > 0 && readingEnabled)
+                  Text(
+                    '预留 $reservedMinutes 分钟',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            if (article == null)
+              const Text('还没有文章。到「阅读」页生成一篇，或用电脑端生成后同步过来。')
+            else ...[
+              Text(
+                article.title,
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                '${article.wordCount} 词 · ${article.questions.length} 道题',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ],
+            const SizedBox(height: 12),
+            FilledButton.icon(
+              onPressed: onOpen,
+              icon: const Icon(Icons.menu_book),
+              label: Text(article == null ? '去阅读页' : '开始阅读'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _WritingCard extends StatelessWidget {
+  const _WritingCard({
+    required this.lesson,
+    required this.enabled,
+    required this.onOpen,
+  });
+
+  final WritingLesson? lesson;
+  final bool enabled;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final lesson = this.lesson;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.card),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.edit_note),
+                const SizedBox(width: 8),
+                Text('每日写作', style: Theme.of(context).textTheme.titleMedium),
+                const Spacer(),
+                if (!enabled)
+                  Text('未启用', style: Theme.of(context).textTheme.bodySmall),
+              ],
+            ),
+            const SizedBox(height: 10),
+            if (lesson == null)
+              Text(
+                enabled
+                    ? '还没有写作素材。到「写作」页生成一份，或用电脑端生成后同步过来。'
+                    : '在设置中打开「同时启用写作素材」后，这里会显示每日主题与范文。',
+              )
+            else ...[
+              Text(
+                lesson.topic,
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                '范文 ${lesson.wordCount} 词 · ${lesson.phrases.length} 条好词好句',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ],
+            const SizedBox(height: 12),
+            FilledButton.icon(
+              onPressed: onOpen,
+              icon: const Icon(Icons.edit_outlined),
+              label: Text(lesson == null ? '去写作页' : '查看范文'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PlanCard extends StatelessWidget {
+  const _PlanCard({required this.summary, required this.onStartReview});
+
+  final TodaySummary summary;
+  final VoidCallback onStartReview;
+
+  @override
+  Widget build(BuildContext context) {
+    final finished = summary.isWordPlanFinished;
+    final now = DateTime.now();
+    const weekdays = ['一', '二', '三', '四', '五', '六', '日'];
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.cardLarge),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '${now.month}月${now.day}日 · 周${weekdays[now.weekday - 1]}',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const SizedBox(height: 6),
+            Text(
+              finished ? '今天的单词计划已完成' : '今天计划复习 ${summary.plannedWords} 个词',
+              style: Theme.of(context).textTheme.headlineSmall,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              finished
+                  ? '没有到期或可新增的单词，可以休息，也可以继续阅读。'
+                  : '预计约 ${summary.estimatedMinutes} 分钟；单词时间预算 ${summary.wordMinutes} 分钟。',
+            ),
+            const SizedBox(height: 20),
+            FilledButton.icon(
+              onPressed: finished ? null : onStartReview,
+              icon: const Icon(Icons.play_arrow),
+              label: Text(finished ? '今日已完成' : '开始复习'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _MetricCard extends StatelessWidget {
+  const _MetricCard({
+    required this.title,
+    required this.value,
+    required this.icon,
+  });
+
+  final String title;
+  final String value;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          children: [
+            Icon(icon, color: Theme.of(context).colorScheme.primary),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(value, style: Theme.of(context).textTheme.headlineSmall),
+                  Text(title, style: Theme.of(context).textTheme.bodySmall),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

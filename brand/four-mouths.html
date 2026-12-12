@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>四张嘴 · 四种轮廓</title>
+<style>
+  :root{--sheet:#F2F0EA;--card:#FFF;--ink:#20261F;--muted:#6B7268;--line:#DCD8CC}
+  *{box-sizing:border-box}
+  body{margin:0;padding:34px 30px 52px;background:var(--sheet);color:var(--ink);
+    font:13px/1.55 -apple-system,"Segoe UI","Microsoft YaHei",system-ui,sans-serif}
+  h1{font-size:20px;font-weight:650;margin:0 0 6px}
+  .sub{color:#4E554F;margin:0 0 20px;max-width:86ch;font-size:12.5px}
+  .sub b{color:var(--ink)}
+  .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;max-width:1080px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px}
+  .hd{display:flex;align-items:baseline;gap:8px;margin-bottom:2px}
+  .k{font:10px ui-monospace,Consolas,monospace;color:var(--muted)}
+  h3{margin:0;font-size:14px;font-weight:650}
+  .wy{font-size:11.5px;color:#5B6259;margin:0 0 12px;min-height:52px}
+  .art{display:flex;gap:10px;align-items:flex-end}
+  .tile{border-radius:18px;overflow:hidden;line-height:0;box-shadow:0 1px 2px rgba(0,0,0,.10),0 8px 20px -14px rgba(0,0,0,.45)}
+  .cap{font-size:9px;color:var(--muted);text-align:center;margin-top:4px}
+  h2{max-width:1080px;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#5B6259;
+    font-weight:600;margin:28px 0 10px}
+  .zooms{display:flex;gap:14px;background:#fff;border:1px solid var(--line);border-radius:14px;
+    padding:16px 18px;max-width:1080px;align-items:center}
+  .zooms .z{text-align:center}
+  .zooms .z .box{width:120px;height:64px;border-radius:10px;display:flex;align-items:center;justify-content:center}
+  .zooms .z span{display:block;font-size:10px;color:var(--muted);margin-top:6px}
+  footer{margin-top:14px;font-size:11.5px;color:#5B6259;max-width:86ch}
+</style>
+</head>
+<body>
+<h1>四张嘴 · 四种轮廓</h1>
+<p class="sub">温 和 故 之前的两道弧只差 0.5 个单位，等于同一张嘴。这一版按<b>轮廓类型</b>分：
+细弧（线）/ 直线（线）/ 小圆（块）/ 大张口（块）——两个"线"也不一样宽，两个"块"也不一样大。</p>
+
+<div class="grid" id="grid"></div>
+
+<h2>嘴放大看</h2>
+<div class="zooms" id="zooms"></div>
+
+<footer>判断标准：把图标缩小到 28px，四张脸闭嘴的形状应该是"一道细弧 / 一条横线 / 一个点 / 一大块"——四种不同的剪影。</footer>
+
+<script>
+const BIG = { x:64, y:58, r:15.5 }, SMALL = { x:31, y:60, r:10 };
+const circle = (x, y, r, c) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/>`;
+
+const WEN  = { bg:'#FBF5E8', hair:'#9E5228', eye:'#E0CBA8', pupil:'#2B2116', mouth:'#BF7420' };
+const GU   = { bg:'#FAF7F1', ink:'#2F5D50' };
+const WOO  = { bg:'#14161C', hair:'#7554F2', eye:'#ECEAF5', pupil:'#14161C', mouth:'#22D3EE' };
+const GOOD = { bg:'#16120C', hair:'#E8B34B', eye:'#F5EEE2', pupil:'#16120C', mouth:'#F0724E' };
+
+const hairOf = (c) => `<path d="M22,14 L36,38 L50,14 L64,38 L78,14" fill="none" stroke="${c}"
+  stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>`;
+
+/* 四种嘴 */
+const MOUTHS = {
+  soft:  (c) => `<path d="M44,77 Q49,82 54,77" fill="none" stroke="${c}" stroke-width="5.2" stroke-linecap="round"/>`,
+  flat:  (c) => `<path d="M42,78.5 L56,78.5" fill="none" stroke="${c}" stroke-width="5.5" stroke-linecap="round"/>`,
+  small: (c) => `<circle cx="49" cy="79.5" r="4.6" fill="${c}"/>`,
+  open:  (c) => `<path d="M37,75 L61,75 Q61,87 49,87 Q37,87 37,75 Z" fill="${c}"/>`
+};
+
+function wenIcon(){
+  const t = WEN;
+  return `<svg viewBox="0 0 100 100" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+    <rect width="100" height="100" rx="23" fill="${t.bg}"/>${hairOf(t.hair)}
+    ${circle(64,58,15.5,t.eye)}${circle(66,60,5.7,t.pupil)}
+    ${circle(31,60,10,t.eye)}${circle(31,62,3.7,t.pupil)}
+    ${MOUTHS.soft(t.mouth)}</svg>`;
+}
+
+function guIcon(){
+  const t = GU;
+  const eye = (c, r) => circle(c.x, c.y, r, t.ink);
+  return `<svg viewBox="0 0 100 100" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+    <rect width="100" height="100" rx="23" fill="${t.bg}"/>${hairOf(t.ink)}
+    ${eye(BIG, 15.5)}${circle(BIG.x+1, BIG.y+1, 5.6, t.bg)}
+    ${eye(SMALL, 10)}${circle(SMALL.x, SMALL.y+1, 3.8, t.bg)}
+    <path d="M41,59 L48.5,59" stroke="${t.ink}" stroke-width="4.5" stroke-linecap="round"/>
+    ${MOUTHS.flat(t.ink)}</svg>`;
+}
+
+function wooIcon(){
+  const t = WOO;
+  return `<svg viewBox="0 0 100 100" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+    <rect width="100" height="100" rx="23" fill="${t.bg}"/>${hairOf(t.hair)}
+    <path d="M50,61 Q64,47 78,61" fill="none" stroke="${t.eye}" stroke-width="6.5" stroke-linecap="round"/>
+    ${circle(31,60,10,t.eye)}${circle(31,61,3.7,t.pupil)}
+    ${MOUTHS.small(t.mouth)}</svg>`;
+}
+
+function goodIcon(){
+  const t = GOOD;
+  return `<svg viewBox="0 0 100 100" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+    <rect width="100" height="100" rx="23" fill="${t.bg}"/>${hairOf(t.hair)}
+    <path d="M50,61 Q64,47 78,61" fill="none" stroke="${t.eye}" stroke-width="6.5" stroke-linecap="round"/>
+    <path d="M22,62 Q31,52 40,62" fill="none" stroke="${t.eye}" stroke-width="6.5" stroke-linecap="round"/>
+    ${MOUTHS.open(t.mouth)}</svg>`;
+}
+
+const ITEMS = [
+  { k:'温', name:'细弧', draw: wenIcon, mouth:'soft', color: WEN.mouth,
+    why:'窄而深的一道弧，两端不着地。最含蓄的笑，和另外三个的剪影都不一样。' },
+  { k:'故', name:'抿嘴', draw: guIcon, mouth:'flat', color: GU.ink,
+    why:'一条横线。配墨印的眼睛读成“沉住气”，不是没精神——因为眼睛是正视的。' },
+  { k:'Woo', name:'小圆嘴', draw: wooIcon, mouth:'small', color: WOO.mouth,
+    why:'一个小圆点，像在说“哦？”。配眨眼最俏皮，而且它是四张里唯一的“点”。' },
+  { k:'Good', name:'大张口', draw: goodIcon, mouth:'open', color: GOOD.mouth,
+    why:'一整块实心，最宽的一张嘴。配双弯眼就是“笑出声”——四张里唯一的“面”。' }
+];
+
+document.getElementById('grid').innerHTML = ITEMS.map(it => `
+  <div class="card">
+    <div class="hd"><span class="k">${it.k}</span><h3>${it.name}</h3></div>
+    <p class="wy">${it.why}</p>
+    <div class="art">
+      <div><div class="tile" style="width:88px;height:88px">${it.draw()}</div><div class="cap">88</div></div>
+      <div><div class="tile" style="width:40px;height:40px">${it.draw()}</div><div class="cap">40</div></div>
+      <div><div class="tile" style="width:26px;height:26px">${it.draw()}</div><div class="cap">26</div></div>
+    </div>
+  </div>`).join('');
+
+document.getElementById('zooms').innerHTML = ITEMS.map(it => `
+  <div class="z">
+    <div class="box" style="background:${it.k==='温'?WEN.bg:it.k==='故'?GU.bg:it.k==='Woo'?WOO.bg:GOOD.bg}">
+      <svg viewBox="30 68 40 22" width="110" height="60">
+        ${MOUTHS[it.mouth](it.color)}
+      </svg>
+    </div>
+    <span>${it.k} · ${it.name}</span>
+  </div>`).join('');
+</script>
+</body>
+</html>

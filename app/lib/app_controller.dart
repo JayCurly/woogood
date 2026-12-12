@@ -1,0 +1,760 @@
+// 构造函数使用公开参数名，并把依赖保存到私有字段。
+// ignore_for_file: prefer_initializing_formals
+
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:file_picker/file_picker.dart';
+import 'package:fsrs/fsrs.dart' as fsrs;
+import 'package:material_ui/material_ui.dart';
+
+import 'data/app_database.dart';
+import 'data/annotations_repository.dart';
+import 'data/favorites_repository.dart';
+import 'data/reading_repository.dart';
+import 'data/shanbay_definitions.dart';
+import 'data/study_models.dart';
+import 'data/study_repository.dart';
+import 'data/writing_repository.dart';
+import 'services/ai_config.dart';
+import 'services/display_preferences.dart';
+import 'services/nav_preferences.dart';
+import 'services/notification_service.dart';
+import 'services/pronunciation_service.dart';
+import 'services/push_preferences.dart';
+import 'services/reading_generator.dart';
+import 'services/review_key_preferences.dart';
+import 'services/review_preferences.dart';
+import 'services/sync_service.dart';
+import 'services/word_enricher.dart';
+import 'services/writing_generator.dart';
+import 'ui/study_app.dart';
+import 'ui/navigation/nav_section.dart';
+
+/// 页面共享的应用状态。
+///
+/// 首版使用 Flutter 自带的 ChangeNotifier，避免为个人项目引入额外的状态框架。
+class AppController extends ChangeNotifier {
+  AppController({
+    required StudyRepository repository,
+    required AppDatabase database,
+    required ReadingRepository reading,
+    required WritingRepository writing,
+    required FavoritesRepository favorites,
+    AnnotationsRepository? annotations,
+    SyncService? sync,
+  }) : _repository = repository,
+       _database = database,
+       _reading = reading,
+       _writing = writing,
+       _favoritesRepo = favorites,
+       _annotations = annotations ?? AnnotationsRepository(database: database),
+       _sync = sync;
+
+  final StudyRepository _repository;
+  final AppDatabase _database;
+  final ReadingRepository _reading;
+  final WritingRepository _writing;
+  final FavoritesRepository _favoritesRepo;
+  final AnnotationsRepository _annotations;
+  SyncService? _sync;
+
+  /// 云同步客户端通常在界面显示后才就绪，这里用来挂上去。
+  void attachSync(SyncService sync) {
+    _sync = sync;
+    notifyListeners();
+  }
+
+  /// 单词发音服务，页面可直接调用。
+  final PronunciationService pronunciation = PronunciationService();
+
+  bool _initializing = true;
+  bool _busy = false;
+  bool _syncing = false;
+  bool _generatingArticle = false;
+  int _aiUsageToday = 0;
+  int _aiWritingUsageToday = 0;
+  String _themeId = 'wengu';
+  bool _autoSpeak = false;
+  List<NavSection> _navOrder = NavSection.defaultOrder;
+  double _textScale = 1.0;
+  ReviewKeys _reviewKeys = ReviewKeys.defaults;
+  PushSettings _pushSettings = PushSettings.defaults;
+  String? _reminderMessage;
+  bool _checkingPush = false;
+  String? _errorMessage;
+  String? _syncMessage;
+  DateTime? _lastSyncAt;
+  StudySetting? _settings;
+  TodaySummary? _summary;
+  StatisticsData? _statistics;
+  ReviewCardData? _currentCard;
+  List<WordListItem> _words = const [];
+  String _searchQuery = '';
+  AiConfig? _aiConfig;
+  ReadingArticle? _article;
+  List<ReadingArticle> _recentArticles = const [];
+  WritingLesson? _writingLesson;
+  List<WritingLesson> _writingHistory = const [];
+  bool _generatingWriting = false;
+  bool _extraRound = false;
+  List<FavoriteItem> _favorites = const [];
+  Set<String> _favoriteKeys = const {};
+
+  bool get initializing => _initializing;
+  bool get busy => _busy;
+  bool get syncing => _syncing;
+  bool get generatingArticle => _generatingArticle;
+  int get aiUsageToday => _aiUsageToday;
+  int get aiWritingUsageToday => _aiWritingUsageToday;
+  String get themeId => _themeId;
+
+  /// 进入新单词时是否自动发音（仅本机）。
+  bool get autoSpeak => _autoSpeak;
+
+  List<NavSection> get navOrder => List.unmodifiable(_navOrder);
+
+  /// 全局字体缩放，1.0 为标准大小。
+  double get textScale => _textScale;
+
+  ReviewKeys get reviewKeys => _reviewKeys;
+
+  PushSettings get pushSettings => _pushSettings;
+  String? get reminderMessage => _reminderMessage;
+
+  Future<void> setPushSettings(PushSettings settings) async {
+    _pushSettings = settings;
+    notifyListeners();
+    await PushPreferences.save(settings);
+    await _applyNotificationSchedule(settings);
+  }
+
+  Future<void> _applyNotificationSchedule(PushSettings settings) async {
+    if (!settings.systemNotify) {
+      await NotificationService.cancel(11);
+      await NotificationService.cancel(12);
+      await NotificationService.cancel(13);
+      return;
+    }
+    if (settings.autoGenerate) {
+      await NotificationService.scheduleDaily(
+        11,
+        '今日阅读',
+        '打开温故查看今天的阅读练习',
+        settings.readingMinutes,
+      );
+      await NotificationService.scheduleDaily(
+        12,
+        '今日写作',
+        '打开温故查看今天的写作素材',
+        settings.writingMinutes,
+      );
+    } else {
+      await NotificationService.cancel(11);
+      await NotificationService.cancel(12);
+    }
+    if (settings.studyReminder) {
+      await NotificationService.scheduleDaily(
+        13,
+        '该复习了',
+        '今天的单词还在等你',
+        settings.studyMinutes,
+      );
+    } else {
+      await NotificationService.cancel(13);
+    }
+  }
+
+  /// 每分钟调用一次：到点自动生成、弹系统通知和 App 内提示。
+  Future<void> checkDailyPush() async {
+    if (_checkingPush || _initializing) return;
+    _checkingPush = true;
+    try {
+      final now = DateTime.now();
+      final today = _dateKey(now);
+      final minutes = now.hour * 60 + now.minute;
+      var settings = _pushSettings;
+      final messages = <String>[];
+
+      if (settings.autoGenerate &&
+          Platform.isWindows &&
+          minutes >= settings.readingMinutes &&
+          settings.lastReadingDate != today) {
+        final config = _aiConfig ?? await AiConfig.load();
+        if (config.isReadingUsable &&
+            await AiConfig.hasQuotaToday(config.dailyLimit)) {
+          try {
+            if (!_createdToday(_article?.createdAt, now)) {
+              await generateArticle(ExerciseType.reading);
+              messages.add('今日阅读已生成');
+            }
+          } catch (error) {
+            debugPrint('自动生成阅读失败：$error');
+          }
+        }
+        settings = settings.copyWith(lastReadingDate: today);
+      }
+
+      if (settings.autoGenerate &&
+          Platform.isWindows &&
+          minutes >= settings.writingMinutes &&
+          settings.lastWritingDate != today) {
+        final config = _aiConfig ?? await AiConfig.load();
+        if (config.isWritingUsable &&
+            await AiConfig.hasQuotaToday(config.dailyLimit, kind: 'writing')) {
+          try {
+            if (!_createdToday(_writingLesson?.createdAt, now)) {
+              await generateWriting();
+              messages.add('今日写作已生成');
+            }
+          } catch (error) {
+            debugPrint('自动生成写作失败：$error');
+          }
+        }
+        settings = settings.copyWith(lastWritingDate: today);
+      }
+
+      if (settings.studyReminder &&
+          minutes >= settings.studyMinutes &&
+          settings.lastStudyDate != today) {
+        messages.add('该复习今天的单词了');
+        settings = settings.copyWith(lastStudyDate: today);
+      }
+
+      if (settings.systemNotify && messages.isNotEmpty) {
+        await NotificationService.show('温故', messages.join('；'));
+      }
+
+      if (messages.isNotEmpty) {
+        _reminderMessage = messages.join('\n');
+      }
+      _pushSettings = settings;
+      await PushPreferences.save(settings);
+      notifyListeners();
+    } finally {
+      _checkingPush = false;
+    }
+  }
+
+  void dismissReminder() {
+    if (_reminderMessage == null) return;
+    _reminderMessage = null;
+    notifyListeners();
+  }
+
+  static String _dateKey(DateTime value) =>
+      '${value.year}-${value.month}-${value.day}';
+
+  bool _createdToday(DateTime? createdAt, DateTime now) {
+    if (createdAt == null) return false;
+    final local = createdAt.toLocal();
+    return local.year == now.year &&
+        local.month == now.month &&
+        local.day == now.day;
+  }
+
+  Future<void> setReviewKeys(ReviewKeys keys) async {
+    _reviewKeys = keys;
+    notifyListeners();
+    await ReviewKeyPreferences.save(keys);
+  }
+
+  Future<void> setTextScale(double value) async {
+    final clamped = value.clamp(
+      DisplayPreferences.minTextScale,
+      DisplayPreferences.maxTextScale,
+    );
+    if ((_textScale - clamped).abs() < 0.001) return;
+    _textScale = clamped;
+    notifyListeners();
+    await DisplayPreferences.saveTextScale(clamped);
+  }
+
+  Future<void> setNavOrder(List<NavSection> order) async {
+    final normalized = NavSection.normalize(order);
+    var same = normalized.length == _navOrder.length;
+    if (same) {
+      for (var index = 0; index < normalized.length; index++) {
+        if (normalized[index] != _navOrder[index]) {
+          same = false;
+          break;
+        }
+      }
+    }
+    if (same) return;
+    _navOrder = normalized;
+    notifyListeners();
+    await NavPreferences.save(normalized);
+  }
+
+  Future<void> setAutoSpeak(bool value) async {
+    if (_autoSpeak == value) return;
+    _autoSpeak = value;
+    notifyListeners();
+    await ReviewPreferences.saveAutoSpeak(value);
+  }
+
+  /// 切换主题：温故（浅）或 WooGood（深），立即生效并记住选择。
+  Future<void> setTheme(String id) async {
+    if (_themeId == id) return;
+    _themeId = id;
+    notifyListeners();
+    await ThemeStore.save(id);
+  }
+
+  AiConfig? get aiConfig => _aiConfig;
+  ReadingArticle? get article => _article;
+  List<ReadingArticle> get recentArticles => _recentArticles;
+  WritingLesson? get writingLesson => _writingLesson;
+  List<WritingLesson> get writingHistory => _writingHistory;
+  bool get generatingWriting => _generatingWriting;
+
+  /// 今日计划完成后，是否正在「再背一组」。
+  bool get extraRound => _extraRound;
+
+  /// 取下一组单词。返回 false 表示没有更多可背的词。
+  Future<bool> startExtraRound() async {
+    _extraRound = true;
+    final card = await _repository.getNextReviewCard(ignoreDailyLimit: true);
+    _currentCard = card;
+    notifyListeners();
+    return card != null;
+  }
+
+  List<FavoriteItem> get favorites => _favorites;
+  bool isFavorite(FavoriteKind kind, String refId) =>
+      _favoriteKeys.contains('${kind.id}:$refId');
+  String? get errorMessage => _errorMessage;
+  String? get syncMessage => _syncMessage;
+  DateTime? get lastSyncAt => _lastSyncAt;
+  StudySetting? get settings => _settings;
+  TodaySummary? get summary => _summary;
+  StatisticsData? get statistics => _statistics;
+  ReviewCardData? get currentCard => _currentCard;
+  List<WordListItem> get words => _words;
+  String get searchQuery => _searchQuery;
+
+  Future<void> initialize() async {
+    _initializing = true;
+    _errorMessage = null;
+    notifyListeners();
+    try {
+      _themeId = await ThemeStore.load();
+      _autoSpeak = await ReviewPreferences.loadAutoSpeak();
+      _navOrder = await NavPreferences.load();
+      _textScale = await DisplayPreferences.loadTextScale();
+      _reviewKeys = await ReviewKeyPreferences.load();
+      _pushSettings = await PushPreferences.load();
+      await _applyNotificationSchedule(_pushSettings);
+      await refresh();
+    } catch (error) {
+      _errorMessage = '应用初始化失败：$error';
+    } finally {
+      _initializing = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> refresh() async {
+    _settings = await _repository.getSettings();
+    _summary = await _repository.getTodaySummary();
+    _statistics = await _repository.getStatistics();
+    _currentCard = await _repository.getNextReviewCard(
+      ignoreDailyLimit: _extraRound,
+    );
+    _words = await _repository.listWords(query: _searchQuery);
+    await _refreshReading();
+    await _refreshFavorites();
+    _errorMessage = null;
+    notifyListeners();
+  }
+
+  Future<void> _refreshFavorites() async {
+    _favorites = await _favoritesRepo.list();
+    _favoriteKeys = {for (final item in _favorites) item.key};
+  }
+
+  /// 切换收藏状态，返回 true 表示现在已收藏。
+  Future<bool> toggleFavorite(FavoriteDraft draft) async {
+    final added = await _favoritesRepo.toggle(draft);
+    await _refreshFavorites();
+    notifyListeners();
+    return added;
+  }
+
+  Future<void> removeFavorite(String id) async {
+    await _favoritesRepo.remove(id);
+    await _refreshFavorites();
+    notifyListeners();
+  }
+
+  Future<void> updateFavoriteNote(String id, String note) async {
+    await _favoritesRepo.updateNote(id, note);
+    await _refreshFavorites();
+    notifyListeners();
+  }
+
+  Future<void> _refreshReading() async {
+    _aiConfig = await AiConfig.load();
+    _aiUsageToday = await AiConfig.usageToday();
+    _aiWritingUsageToday = await AiConfig.usageToday(kind: 'writing');
+    _article = await _reading.latestArticle();
+    _recentArticles = await _reading.recentArticles(limit: 7);
+    _writingLesson = await _writing.latest();
+    _writingHistory = await _writing.recent(limit: 7);
+  }
+
+  // ------------------------------------------------------------- 批注与收藏
+
+  Future<List<AnnotationItem>> annotationsFor(String refType, String refId) {
+    return _annotations.list(refType, refId);
+  }
+
+  Future<void> addAnnotation({
+    required String refType,
+    required String refId,
+    required int start,
+    required int end,
+    required String text,
+    required AnnotationStyle style,
+  }) {
+    return _annotations.add(
+      refType: refType,
+      refId: refId,
+      start: start,
+      end: end,
+      text: text,
+      style: style,
+    );
+  }
+
+  Future<void> removeAnnotation(String id) => _annotations.remove(id);
+
+  Future<void> removeAnnotationsInRange(
+    String refType,
+    String refId,
+    int start,
+    int end,
+  ) {
+    return _annotations.removeOverlapping(refType, refId, start, end);
+  }
+
+  /// 把选中的单词/短语加入复习队列，同时收录到收藏夹。
+  Future<Word?> collectWord(
+    String text, {
+    String meaning = '',
+    String sourceTitle = '',
+  }) async {
+    return _runBusy(() async {
+      final word = await _repository.addCollectedWord(
+        text,
+        meaning: meaning,
+        note: '来自阅读/范文',
+      );
+      if (word != null) {
+        final config = _aiConfig ?? await AiConfig.load();
+        if (config.isEnrichUsable &&
+            (word.phonetic.isEmpty || word.translation.isEmpty)) {
+          final enriched = await WordEnricher(config: config).enrich(word.word);
+          if (enriched != null) {
+            await _repository.updateWordDetails(
+              word.id,
+              phonetic: word.phonetic.isEmpty ? enriched.phonetic : '',
+              translation: word.translation.isEmpty ? enriched.meaning : '',
+            );
+          }
+        }
+      }
+      if (word != null) {
+        await _favoritesRepo.add(
+          FavoriteDraft(
+            kind: FavoriteKind.word,
+            refId: word.id,
+            title: word.word,
+            subtitle: word.phoneticUk.isNotEmpty
+                ? word.phoneticUk
+                : word.phonetic,
+            content: meaning.trim().isNotEmpty
+                ? meaning.trim()
+                : word.translation,
+            extra: {'source': 'collected'},
+          ),
+        );
+      }
+      await refresh();
+      return word;
+    });
+  }
+
+  /// 收藏一整句话，永久保存快照。
+  Future<void> collectSentence({
+    required String text,
+    required String sourceTitle,
+    required String refType,
+    required String refId,
+    required int start,
+    required int end,
+  }) async {
+    await _favoritesRepo.add(
+      FavoriteDraft(
+        kind: FavoriteKind.sentence,
+        refId: '$refType:$refId:$start:$end',
+        title: text,
+        subtitle: sourceTitle,
+        content: text,
+        extra: {'source': refType, 'refId': refId, 'start': start, 'end': end},
+      ),
+    );
+    await _refreshFavorites();
+    notifyListeners();
+  }
+
+  /// 生成一份写作素材。
+  Future<WritingLesson> generateWriting() async {
+    final config = _aiConfig ?? await AiConfig.load();
+    _generatingWriting = true;
+    notifyListeners();
+    try {
+      final generator = WritingGenerator(repository: _writing, config: config);
+      final lesson = await generator.generate();
+      await _refreshReading();
+      return lesson;
+    } finally {
+      _generatingWriting = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> openWriting(WritingLesson lesson) async {
+    _writingLesson = lesson;
+    notifyListeners();
+  }
+
+  /// 切换到历史文章。
+  Future<void> openArticle(ReadingArticle article) async {
+    _article = article;
+    notifyListeners();
+  }
+
+  /// 生成一篇练习。仅电脑端可用，Key 不会离开本机。
+  Future<ReadingArticle> generateArticle(ExerciseType type) async {
+    final config = _aiConfig ?? await AiConfig.load();
+    _generatingArticle = true;
+    notifyListeners();
+    try {
+      final generator = ReadingGenerator(
+        database: _database,
+        repository: _reading,
+        config: config,
+        type: type,
+      );
+      final article = await generator.generate();
+      _article = article;
+      await _refreshReading();
+      _article = article;
+      return article;
+    } finally {
+      _generatingArticle = false;
+      notifyListeners();
+    }
+  }
+
+  Future<ReadingResult> submitReading({
+    required ReadingArticle article,
+    required List<int> answers,
+    required int durationMs,
+  }) async {
+    var correct = 0;
+    for (var index = 0; index < article.questions.length; index++) {
+      if (index < answers.length &&
+          answers[index] == article.questions[index].answerIndex) {
+        correct++;
+      }
+    }
+    await _reading.saveAttempt(
+      articleId: article.id,
+      answers: answers,
+      correct: correct,
+      total: article.questions.length,
+      durationMs: durationMs,
+    );
+    return ReadingResult(
+      correct: correct,
+      total: article.questions.length,
+      answers: answers,
+    );
+  }
+
+  Future<void> saveAiConfig(AiConfig config) async {
+    await config.save();
+    _aiConfig = config;
+    _aiUsageToday = await AiConfig.usageToday();
+    notifyListeners();
+  }
+
+  Future<void> searchWords(String query) async {
+    _searchQuery = query;
+    _words = await _repository.listWords(query: query);
+    notifyListeners();
+  }
+
+  Future<ImportPreview?> pickCsvPreview() async {
+    final picked = await FilePicker.pickFile(
+      type: FileType.custom,
+      allowedExtensions: const ['csv'],
+    );
+    if (picked == null) return null;
+
+    final bytes = await picked.readAsBytes();
+    return _repository.previewShanbayCsv(bytes, picked.name);
+  }
+
+  Future<ImportPreview> previewCsvBytes(Uint8List bytes, String fileName) {
+    return Future.value(_repository.previewShanbayCsv(bytes, fileName));
+  }
+
+  /// 选择扇贝释义 JSON 并解析，不写库。
+  Future<DefinitionImport?> pickDefinitions() async {
+    final picked = await FilePicker.pickFile(
+      type: FileType.custom,
+      allowedExtensions: const ['json'],
+    );
+    if (picked == null) return null;
+
+    final bytes = await picked.readAsBytes();
+    final text = utf8.decode(bytes);
+    return parseDefinitionJson(text, picked.name);
+  }
+
+  Future<DefinitionImportResult> applyDefinitions(
+    DefinitionImport payload,
+  ) async {
+    return _runBusy(() async {
+      final result = await _repository.importDefinitions(payload);
+      await refresh();
+      return result;
+    });
+  }
+
+  Future<ImportResult> confirmImport(ImportPreview preview) async {
+    return _runBusy(() async {
+      final result = await _repository.importPreview(preview);
+      await refresh();
+      return result;
+    });
+  }
+
+  Future<Word?> addWord(String value, {String note = ''}) async {
+    return _runBusy(() async {
+      final word = await _repository.addManualWord(value, note: note);
+      await refresh();
+      return word;
+    });
+  }
+
+  Future<ReviewResult?> review(
+    fsrs.Rating rating, {
+    required int durationMs,
+  }) async {
+    final card = _currentCard;
+    if (card == null) return null;
+    return _runBusy(() async {
+      final result = await _repository.submitReview(
+        wordId: card.word.id,
+        rating: rating,
+        durationMs: durationMs,
+      );
+      await refresh();
+      return result;
+    });
+  }
+
+  Future<void> saveSettings(StudySettingsCompanion values) async {
+    await _runBusy(() async {
+      await _repository.saveSettings(values);
+      await refresh();
+    });
+  }
+
+  // ---------------------------------------------------------------- 云同步
+
+  SyncService? get sync => _sync;
+  bool get syncAvailable => _sync != null;
+  bool get signedIn => _sync?.isSignedIn ?? false;
+  String? get accountEmail => _sync?.email;
+
+  Future<void> signInToCloud(String email, String password) async {
+    final service = _sync;
+    if (service == null) throw StateError('尚未配置云同步地址。');
+    await _runBusy(() => service.signIn(email, password));
+  }
+
+  Future<void> signUpToCloud(String email, String password) async {
+    final service = _sync;
+    if (service == null) throw StateError('尚未配置云同步地址。');
+    await _runBusy(() => service.signUp(email, password));
+  }
+
+  Future<void> signOutFromCloud() async {
+    final service = _sync;
+    if (service == null) return;
+    await _runBusy(service.signOut);
+  }
+
+  /// 手动同步。成功后顺带刷新华丽界面数据。
+  Future<SyncReport> syncNow({bool full = false}) async {
+    final service = _sync;
+    if (service == null) throw StateError('尚未配置云同步地址。');
+
+    _syncing = true;
+    _syncMessage = null;
+    notifyListeners();
+    try {
+      final report = await service.sync(full: full);
+      _lastSyncAt = report.finishedAt;
+      _syncMessage = '同步完成：上传 ${report.pushed} 条，下载 ${report.pulled} 条';
+      await refresh();
+      return report;
+    } finally {
+      _syncing = false;
+      notifyListeners();
+    }
+  }
+
+  /// 启动时静默同步：未配置、未登录或网络失败都不打扰用户。
+  Future<void> autoSync() async {
+    final service = _sync;
+    if (service == null || !service.isSignedIn) return;
+    try {
+      final report = await service.sync();
+      _lastSyncAt = report.finishedAt;
+      _syncMessage = '自动同步：上传 ${report.pushed} 条，下载 ${report.pulled} 条';
+      await refresh();
+    } catch (error) {
+      // 离线时静默失败，不打断学习；日志里保留原因便于排查。
+      debugPrint('自动同步失败：$error');
+    }
+  }
+
+  Future<T> _runBusy<T>(Future<T> Function() action) async {
+    _busy = true;
+    _errorMessage = null;
+    notifyListeners();
+    try {
+      return await action();
+    } catch (error) {
+      _errorMessage = error.toString();
+      rethrow;
+    } finally {
+      _busy = false;
+      notifyListeners();
+    }
+  }
+
+  @override
+  void dispose() {
+    pronunciation.dispose();
+    super.dispose();
+  }
+}

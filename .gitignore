@@ -1,0 +1,23 @@
+# 签名密钥与密码，绝对不能提交
+keys-backup/
+app/android/key.properties
+app/android/keystore/
+
+# 发布产物与个人数据
+dist/
+shanbay-sync/data/
+shanbay-sync/logs/
+shanbay-sync/今日错词.md
+app/android/build/
+
+# Python 缓存
+__pycache__/
+*.pyc
+.venv/
+
+# 系统与日志
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
+app/build-logs/

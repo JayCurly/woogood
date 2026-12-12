@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>放大镜 + 无穷环 + W 柄 + 对号</title>
+<style>
+  :root{--sheet:#F2F0EA;--card:#FFF;--ink:#20261F;--muted:#6B7268;--line:#DCD8CC}
+  *{box-sizing:border-box}
+  body{margin:0;padding:38px 32px 60px;background:var(--sheet);color:var(--ink);
+    font:13.5px/1.6 -apple-system,"Segoe UI","Microsoft YaHei",system-ui,sans-serif}
+  header{max-width:1180px;margin:0 0 18px}
+  h1{font-size:21px;font-weight:650;margin:0 0 7px}
+  .sub{color:#4E554F;margin:0;max-width:82ch}
+  .sub b{color:var(--ink)}
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;max-width:1180px;margin-top:20px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
+  .tag{font:10px ui-monospace,Consolas,monospace;color:var(--muted);letter-spacing:.08em}
+  h3{margin:3px 0 3px;font-size:14.5px;font-weight:650}
+  .wy{color:#5B6259;font-size:11.5px;margin:0 0 12px;min-height:64px}
+  .tile{border-radius:22px;overflow:hidden;line-height:0;box-shadow:0 1px 2px rgba(0,0,0,.12),0 10px 26px -16px rgba(0,0,0,.5)}
+  .strip{display:flex;gap:10px;align-items:flex-end;margin-top:14px;padding-top:12px;border-top:1px dashed var(--line)}
+  .strip figure{margin:0;text-align:center;line-height:0}
+  .strip figcaption{font-size:9px;color:var(--muted);margin-top:4px}
+  .rowtitle{max-width:1180px;margin:32px 0 10px;font-size:12px;letter-spacing:.12em;text-transform:uppercase;
+    color:#5B6259;font-weight:600}
+  .vr{max-width:1180px;background:var(--card);border:1px solid var(--line);border-left:3px solid #B4453A;
+    border-radius:12px;padding:15px 18px;font-size:12.8px;margin-top:18px}
+  .vr p{margin:0 0 7px}.vr p:last-child{margin:0}
+  footer{max-width:1180px;margin-top:24px;font-size:11.5px;color:#5B6259}
+</style>
+</head>
+<body>
+<header>
+  <h1>放大镜 + 无穷环 + W 柄 + 对号</h1>
+  <p class="sub">三版：<b>1</b> 完全按你描述（∞ 双环 + W 形柄 + 对号）；<b>2</b> 保留 ∞ 和柄，把 W 收成直柄；
+  <b>3</b> 只留放大镜 + 对号。三版都倾斜 38°，镜片在右上、柄在左下。</p>
+</header>
+
+<div class="grid" id="grid"></div>
+
+<div class="rowtitle">配色 · 同一个形状，四套分色</div>
+<div class="grid" id="ways" style="grid-template-columns:repeat(4,1fr)"></div>
+
+<div class="vr">
+  <p><b>形状先说一句：</b>V1 的 W 柄在 48px 以下就是一道波浪线，读不出 W；∞ 的另一个圈要够大才像“环”，够小就像“旋钮”——现在 18:11，是这两者之间能看的位置。真正能在桌面上活下来的只有 V3。</p>
+  <p><b>配色里我推荐第 2 套（白环 + 紫柄 + 金勾）：</b>三种颜色各干一件事——白色是玻璃（玻璃本身没有颜色，白最像），紫色是 Woo 的手柄，金色是“对”的结果。现在是金环白勾，金色被分成了两半用（环也要金、结果也要金），力量散了。</p>
+</div>
+
+<footer>黑底 #14161C；柄与内环 #7554F2；镜片 #E8B34B；对号 #ECEAF5。</footer>
+
+<script>
+const BG = '#14161C', PURPLE = '#7554F2', GOLD = '#E8B34B', IVORY = '#ECEAF5';
+
+function scene({ aR = 18, aL = 11, sw = 7.5, ang = -38, tx = 46, ty = 54,
+                 withInf = true, wHandle = false, hlen = 18,
+                 ringColor = GOLD, handleColor = PURPLE, checkColor = IVORY } = {}){
+  /* 两个圆在原点处外切 —— 这才是 ∞ 的几何，比贝塞尔拼出来的干净 */
+  const lens = `<circle cx="${aR}" cy="0" r="${aR}" fill="none"
+    stroke="${ringColor}" stroke-width="${sw}"/>`;
+
+  const grip = wHandle
+    ? `M${-aL*2},0 L${-aL*2-hlen*0.33},${sw*0.55} L${-aL*2-hlen*0.66},${-sw*0.55} L${-aL*2-hlen},0`
+    : `M${-aL*2},0 L${-aL*2-hlen},0`;
+
+  const inner = withInf
+    ? `<circle cx="${-aL}" cy="0" r="${aL}" fill="none" stroke="${handleColor}" stroke-width="${sw}"/>`
+      + `<path d="${grip}" fill="none" stroke="${handleColor}" stroke-width="${sw}"
+         stroke-linecap="round" stroke-linejoin="round"/>`
+    : `<path d="M${-sw*0.45},0 L${-sw*0.45-hlen},0" fill="none" stroke="${handleColor}"
+         stroke-width="${sw}" stroke-linecap="round"/>`;
+
+  /* 对号不跟着旋，正着画 —— 斜着的勾会被读成字母 J */
+  const cx = tx + aR*Math.cos(ang*Math.PI/180);
+  const cy = ty + aR*Math.sin(ang*Math.PI/180);
+  const check = `<path d="M${cx-6.5},${cy+0.5} L${cx-1.8},${cy+6} L${cx+7},${cy-6.5}" fill="none"
+    stroke="${checkColor}" stroke-width="${sw*0.72}" stroke-linecap="round" stroke-linejoin="round"/>`;
+
+  return `<rect width="100" height="100" rx="23" fill="${BG}"/>
+    <g transform="translate(${tx},${ty}) rotate(${ang})">${lens}${inner}</g>${check}`;
+}
+
+const svg = inner => `<svg viewBox="0 0 100 100" width="100%" height="100%"
+  xmlns="http://www.w3.org/2000/svg">${inner}</svg>`;
+
+const ITEMS = [
+  { id:'1', name:'全按描述', draw: () => scene({ withInf:true, wHandle:true }),
+    why:'∞ 双环 + W 形柄 + 对号。四层意思全在，放大看每一层都对，缩小看会糊成一团。' },
+  { id:'2', name:'直柄', draw: () => scene({ withInf:true, wHandle:false }),
+    why:'保留 ∞（右环镜片、左环接柄），把 W 收成直柄。W 这一层没了，但 ∞ 和放大镜都还认得出。' },
+  { id:'3', name:'只留镜与勾', draw: () => scene({ withInf:false, wHandle:false, hx:0 }),
+    why:'放弃 ∞ 和 W，只留放大镜 + 对号。最不像“WooGood”，但唯一能在 24px 活下来的。' }
+];
+
+document.getElementById('grid').innerHTML = ITEMS.map(k => {
+  const strip = [48,32,24,16].map(s => `<figure style="width:${s}px">
+      <div style="width:${s}px;height:${s}px;border-radius:${Math.round(s*0.23)}px;overflow:hidden">${svg(k.draw())}</div>
+      <figcaption>${s}</figcaption></figure>`).join('');
+  return `<section class="card">
+    <div class="tag">${k.id}</div>
+    <h3>${k.name}</h3>
+    <p class="wy">${k.why}</p>
+    <div class="tile" style="width:100%;aspect-ratio:1">${svg(k.draw())}</div>
+    <div class="strip">${strip}</div>
+  </section>`;
+}).join('');
+
+const WAYS = [
+  { id:'1', name:'金环 · 紫柄 · 白勾', ring:'#E8B34B', handle:'#7554F2', check:'#ECEAF5',
+    why:'现在的方案。金色同时用在环和“对”上，力量被分了两半。' },
+  { id:'2', name:'白环 · 紫柄 · 金勾', ring:'#ECEAF5', handle:'#7554F2', check:'#E8B34B',
+    why:'三种颜色各干一件事：白 = 玻璃，紫 = Woo 的柄，金 = 对。层次最清楚。' },
+  { id:'3', name:'紫环 · 浅紫柄 · 白勾', ring:'#7554F2', handle:'#A78BFF', check:'#ECEAF5',
+    why:'全紫，最“WooGood”。但紫环和紫柄同族，放大镜的轮廓会糊在一起。' },
+  { id:'4', name:'金环 · 白柄 · 白勾', ring:'#E8B34B', handle:'#ECEAF5', check:'#ECEAF5',
+    why:'去掉紫色，只留金 + 白。最干净，但也最不像你这个 App。' }
+];
+
+document.getElementById('ways').innerHTML = WAYS.map(w => {
+  const draw = () => scene({ ringColor:w.ring, handleColor:w.handle, checkColor:w.check });
+  const strip = [48,32,24,16].map(s => `<figure style="width:${s}px">
+      <div style="width:${s}px;height:${s}px;border-radius:${Math.round(s*0.23)}px;overflow:hidden">${svg(draw())}</div>
+      <figcaption>${s}</figcaption></figure>`).join('');
+  return `<section class="card">
+    <div class="tag">${w.id}</div>
+    <h3 style="font-size:13.5px">${w.name}</h3>
+    <p class="wy">${w.why}</p>
+    <div class="tile" style="width:100%;aspect-ratio:1">${svg(draw())}</div>
+    <div class="strip">${strip}</div>
+  </section>`;
+}).join('');
+</script>
+</body>
+</html>
