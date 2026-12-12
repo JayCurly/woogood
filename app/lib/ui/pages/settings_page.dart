@@ -8,6 +8,7 @@ import '../widgets/nav_order_card.dart';
 import '../widgets/push_settings_card.dart';
 import '../widgets/review_keys_card.dart';
 import '../widgets/theme_picker_card.dart';
+import '../widgets/update_card.dart';
 import 'settings_study_page.dart';
 
 /// 设置首页：按类别进入子页，避免所有选项堆在一页。
@@ -104,6 +105,8 @@ class SettingsPage extends StatelessWidget {
                 ListView(
                   padding: const EdgeInsets.all(AppSpacing.page),
                   children: const [
+                    UpdateCard(),
+                    SizedBox(height: AppSpacing.section),
                     Card(
                       child: Padding(
                         padding: EdgeInsets.all(AppSpacing.card),
