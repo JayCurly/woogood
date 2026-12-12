@@ -4,7 +4,7 @@ import '../../app_controller.dart';
 import '../../services/icon_switch.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_theme.dart';
-import 'theme_mark.dart';
+import 'face_icon.dart';
 
 /// 设置页里的「应用图标」区块：四套预设，手动选，不跟主题走。
 class IconPickerCard extends StatelessWidget {
@@ -104,7 +104,7 @@ class _IconTile extends StatelessWidget {
         ),
         child: Column(
           children: [
-            ThemeMark(palette: palette, size: 44),
+            FaceIcon(iconId: iconId, size: 56),
             const SizedBox(height: 8),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,

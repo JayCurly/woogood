@@ -55,6 +55,25 @@
 
 ## 最近会话记录
 
+### 2026-12-13（应用图标定稿：四张脸）
+
+- 四个桌面图标的图形定稿，语法各不相同（不只是换配色）：
+  - **温**：铜发 + 圆瞳 + 细弧嘴（描线感）
+  - **故**：松绿墨印（眼盘实心、瞳孔挖白）+ 绿框老花镜 + 砖红抿嘴
+  - **Woo**：紫发 + 一弯一圆（眨眼）+ 青色小圆嘴
+  - **Good**：金发 + 双弯眼 + 珊瑚色大张口
+- `tool/generate_icons.py` 是唯一的图形来源：改 `ICONS` 表后重跑，会同时重写
+  四个矢量图、四个自适应图标、manifest 里的 alias 块。
+- 应用图标改成 `@mipmap/ic_launcher_gu`（原来是 Flutter 默认 PNG），
+  这样即使桌面残留旧条目，回落到应用图标也是我们的一张，不会露出 Flutter 的图。
+- 默认启用的 alias 改成「故」，与默认主题一致。
+- `Windows`：`tool/make_windows_icon.py` 生成 `app_icon.ico`（16–256 七档），
+  同时覆盖快捷方式用的 `%APPDATA%\com.wy.kaoyan\kaoyan_english_app\icons\wengu-open.ico`。
+- 设置页「应用图标」四格改成真实图形（`ui/widgets/face_icon.dart` 用 CustomPainter
+  按同一套 100 网格画），不再用「温 / W」字母徽章。
+- 已知：覆盖安装后桌面上指向旧 `MainActivity` 的条目会显示默认图标，
+  需要重启桌面或删掉图标重新拖一个。
+
 ### 2026-12-13（v1.2.1：更新检查兜底）
 
 - 手机端「检查更新」报「GitHub 访问受限」：GitHub 未登录 API 限额 60 次/小时/IP，
