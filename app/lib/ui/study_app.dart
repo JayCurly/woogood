@@ -1,10 +1,7 @@
-import 'dart:async';
-
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../app_controller.dart';
-import '../services/icon_switch.dart';
 import '../services/window_theme.dart';
 import 'home_shell.dart';
 import 'theme/app_theme.dart';
@@ -21,8 +18,6 @@ class StudyApp extends StatelessWidget {
       builder: (context, _) {
         final palette = AppPalette.byId(controller.themeId);
         WindowTheme.sync(palette);
-        // 桌面图标跟着主题走：温/故/Woo/Good 各有一张
-        unawaited(IconSwitch.syncWithPalette(palette.id));
         return MaterialApp(
           title: '温故',
           debugShowCheckedModeBanner: false,

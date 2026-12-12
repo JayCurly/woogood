@@ -20,6 +20,7 @@ import 'data/writing_repository.dart';
 import 'services/ai_config.dart';
 import 'services/display_preferences.dart';
 import 'services/exam_level.dart';
+import 'services/icon_switch.dart';
 import 'services/nav_preferences.dart';
 import 'services/notification_service.dart';
 import 'services/pronunciation_service.dart';
@@ -111,6 +112,15 @@ class AppController extends ChangeNotifier {
   int get aiUsageToday => _aiUsageToday;
   int get aiWritingUsageToday => _aiWritingUsageToday;
   String get themeId => _themeId;
+
+  /// 桌面图标：`wen` / `gu` / `woo` / `good`，与主题独立。
+  String get iconId => IconSwitch.current;
+
+  Future<void> setAppIcon(String id) async {
+    if (IconSwitch.current == id) return;
+    await IconSwitch.select(id);
+    notifyListeners();
+  }
 
   /// 进入新单词时是否自动发音（仅本机）。
   bool get autoSpeak => _autoSpeak;
@@ -307,6 +317,7 @@ class AppController extends ChangeNotifier {
   }
 
   /// 切换主题：温故（浅）或 WooGood（深），立即生效并记住选择。
+  /// 注意：主题不再影响桌面图标。
   Future<void> setTheme(String id) async {
     if (_themeId == id) return;
     _themeId = id;

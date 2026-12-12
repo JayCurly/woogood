@@ -5,6 +5,7 @@ import '../onboarding_page.dart';
 import '../theme/app_spacing.dart';
 import '../widgets/ai_settings_card.dart';
 import '../widgets/cloud_sync_card.dart';
+import '../widgets/icon_picker_card.dart';
 import '../widgets/nav_order_card.dart';
 import '../widgets/push_settings_card.dart';
 import '../widgets/review_keys_card.dart';
@@ -52,7 +53,7 @@ class SettingsPage extends StatelessWidget {
             _CategoryTile(
               icon: Icons.palette_outlined,
               title: '外观与导航',
-              subtitle: '四套主题、字体大小、导航顺序',
+              subtitle: '四套主题、应用图标、字体大小、导航顺序',
               onTap: () => _open(
                 context,
                 '外观与导航',
@@ -60,6 +61,8 @@ class SettingsPage extends StatelessWidget {
                   padding: const EdgeInsets.all(AppSpacing.page),
                   children: [
                     ThemePickerCard(controller: controller),
+                    const SizedBox(height: AppSpacing.section),
+                    IconPickerCard(controller: controller),
                     const SizedBox(height: AppSpacing.section),
                     NavOrderCard(controller: controller),
                   ],
