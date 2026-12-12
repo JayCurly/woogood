@@ -137,7 +137,7 @@ object IconSwitcher {
         val pkg = context.packageName
         val info = context.packageManager.getPackageInfo(
             pkg,
-            PackageManager.GET_ACTIVITIES,
+            PackageManager.GET_ACTIVITIES or PackageManager.MATCH_DISABLED_COMPONENTS,
         )
         return info.activities.orEmpty()
             .map { it.name }

@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/annotations_repository.dart';
@@ -61,6 +62,8 @@ class _AnnotatedTextState extends State<AnnotatedText> {
               onSelectionChanged: (value, cause) {
                 setState(() => _selection = value);
               },
+              // 关闭系统自带的选中浮窗，只保留我们自己的图标栏。
+              contextMenuBuilder: (context, state) => const SizedBox.shrink(),
             ),
             if (selection != null)
               _buildToolbar(
@@ -198,6 +201,15 @@ class _AnnotatedTextState extends State<AnnotatedText> {
                     selected,
                     AnnotationStyle.underline,
                   );
+                },
+              ),
+              _barButton(
+                context,
+                icon: Icons.copy,
+                tooltip: '??',
+                onTap: () {
+                  Clipboard.setData(ClipboardData(text: selected));
+                  _hideToolbar();
                 },
               ),
               _barButton(

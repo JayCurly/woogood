@@ -75,11 +75,6 @@ class _FavoritesPageState extends State<FavoritesPage> {
                         '我的收藏',
                         style: Theme.of(context).textTheme.titleLarge,
                       ),
-                      const SizedBox(width: 10),
-                      Text(
-                        '共 ${all.length} 条',
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
                       const Spacer(),
                       Text(
                         '收藏内容已存在本机，可随云同步到手机',
@@ -92,18 +87,22 @@ class _FavoritesPageState extends State<FavoritesPage> {
                   padding: const EdgeInsets.symmetric(
                     horizontal: AppSpacing.page,
                   ),
-                  child: Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final filter in _FavoriteFilter.values)
-                        _FilterChip(
-                          label: filter.label,
-                          count: all.where(filter.matches).length,
-                          selected: _filter == filter,
-                          onTap: () => setState(() => _filter = filter),
-                        ),
-                    ],
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        for (final filter in _FavoriteFilter.values)
+                          Padding(
+                            padding: const EdgeInsets.only(right: 8),
+                            child: _FilterChip(
+                              label: filter.label,
+                              count: all.where(filter.matches).length,
+                              selected: _filter == filter,
+                              onTap: () => setState(() => _filter = filter),
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
                 ),
                 const SizedBox(height: 12),

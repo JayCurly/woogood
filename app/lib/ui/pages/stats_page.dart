@@ -49,7 +49,7 @@ class StatsPage extends StatelessWidget {
                           width: width,
                           child: _Metric(
                             label: '正确率',
-                            value: '${(stats.accuracy * 100).round()}',
+                            value: (stats.accuracy * 100).toStringAsFixed(1),
                             unit: '%',
                             icon: Icons.verified_outlined,
                           ),
@@ -277,6 +277,8 @@ class _ReviewBarChart extends StatelessWidget {
           borderData: FlBorderData(show: false),
           barTouchData: BarTouchData(
             touchTooltipData: BarTouchTooltipData(
+              fitInsideHorizontally: true,
+              fitInsideVertically: true,
               getTooltipItem: (group, groupIndex, rod, rodIndex) {
                 final day = days[group.x];
                 return BarTooltipItem(

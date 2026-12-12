@@ -111,7 +111,7 @@ class _HomeShellState extends State<HomeShell> {
                       : GestureDetector(
                           onHorizontalDragEnd: (details) {
                             final velocity = details.primaryVelocity ?? 0;
-                            if (velocity.abs() < 260) return;
+                            if (velocity.abs() < 80) return;
                             _swipePages(velocity < 0 ? 1 : -1);
                           },
                           child: IndexedStack(

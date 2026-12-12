@@ -35,6 +35,7 @@ class _ReviewPageState extends State<ReviewPage> {
   String? _cardId;
   String? _spokenCardId;
   var _revealed = false;
+  var _verticalRatings = false;
 
   @override
   void initState() {
@@ -147,6 +148,9 @@ class _ReviewPageState extends State<ReviewPage> {
               accent: accent,
               wide: wide,
               showShortcuts: showShortcuts,
+              ratingVertical: _verticalRatings,
+              onToggleRatings: () =>
+                  setState(() => _verticalRatings = !_verticalRatings),
               keys: widget.controller.reviewKeys,
               onReveal: _reveal,
               favorite: FavoriteButton(
@@ -180,6 +184,9 @@ class _ReviewPageState extends State<ReviewPage> {
               card: card,
               summary: widget.controller.summary,
               showShortcuts: showShortcuts,
+              ratingVertical: _verticalRatings,
+              onToggleRatings: () =>
+                  setState(() => _verticalRatings = !_verticalRatings),
               keys: widget.controller.reviewKeys,
             );
 
@@ -196,7 +203,11 @@ class _ReviewPageState extends State<ReviewPage> {
               );
             } else {
               content = Column(
-                children: [wordPanel, const SizedBox(height: 16), infoPanel],
+                children: [
+                  _MobileProgress(summary: widget.controller.summary),
+                  const SizedBox(height: 10),
+                  wordPanel,
+                ],
               );
             }
 
@@ -278,6 +289,8 @@ class _WordPanel extends StatelessWidget {
     required this.accent,
     required this.wide,
     required this.showShortcuts,
+    required this.ratingVertical,
+    required this.onToggleRatings,
     required this.keys,
     required this.onReveal,
     required this.favorite,
@@ -291,6 +304,8 @@ class _WordPanel extends StatelessWidget {
   final String accent;
   final bool wide;
   final bool showShortcuts;
+  final bool ratingVertical;
+  final VoidCallback onToggleRatings;
   final ReviewKeys keys;
   final VoidCallback onReveal;
   final Widget favorite;
@@ -337,6 +352,16 @@ class _WordPanel extends StatelessWidget {
         children: [
           _ReviewStatusChip(isNew: card.isNew),
           const Spacer(),
+          IconButton(
+            tooltip: ratingVertical ? '????' : '????',
+            onPressed: onToggleRatings,
+            icon: Icon(
+              ratingVertical
+                  ? Icons.view_column_outlined
+                  : Icons.view_stream_outlined,
+              size: 20,
+            ),
+          ),
           favorite,
         ],
       ),
@@ -496,6 +521,7 @@ class _WordPanel extends StatelessWidget {
         onRating: onRating,
         keys: keys,
         showShortcuts: showShortcuts,
+        vertical: ratingVertical,
       ),
     );
     return children;
@@ -528,17 +554,55 @@ class _ReviewStatusChip extends StatelessWidget {
   }
 }
 
+class _MobileProgress extends StatelessWidget {
+  const _MobileProgress({required this.summary});
+
+  final TodaySummary? summary;
+
+  @override
+  Widget build(BuildContext context) {
+    final reviewed = summary?.reviewedToday ?? 0;
+    final remaining = summary?.plannedWords ?? 0;
+    final total = reviewed + remaining;
+    final value = total == 0 ? 1.0 : reviewed / total;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(4),
+          child: LinearProgressIndicator(
+            value: value.clamp(0.0, 1.0),
+            minHeight: 6,
+            backgroundColor: Theme.of(context)
+                .colorScheme
+                .surfaceContainerHighest,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          '????? $reviewed ? ??? $remaining',
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+      ],
+    );
+  }
+}
+
 class _InfoPanel extends StatelessWidget {
   const _InfoPanel({
     required this.card,
     required this.summary,
     required this.showShortcuts,
+    required this.ratingVertical,
+    required this.onToggleRatings,
     required this.keys,
   });
 
   final ReviewCardData card;
   final TodaySummary? summary;
   final bool showShortcuts;
+  final bool ratingVertical;
+  final VoidCallback onToggleRatings;
   final ReviewKeys keys;
 
   @override
@@ -746,56 +810,71 @@ class _RatingButtons extends StatelessWidget {
     required this.onRating,
     required this.keys,
     required this.showShortcuts,
+    required this.vertical,
   });
 
   final bool enabled;
   final ValueChanged<fsrs.Rating> onRating;
   final ReviewKeys keys;
   final bool showShortcuts;
+  final bool vertical;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
     return LayoutBuilder(
       builder: (context, constraints) {
-        // 三个按钮尽量排成一行；屏幕太窄时自动缩小，而不是换行。
-        final width = ((constraints.maxWidth - 16) / 3).clamp(96.0, 170.0);
+        final width = vertical
+            ? constraints.maxWidth
+            : ((constraints.maxWidth - 16) / 3).clamp(96.0, 170.0);
+        final buttons = [
+          _RatingButton(
+            width: width,
+            label: '???',
+            hint: '??????',
+            shortcut: keys.labelFor(keys.again),
+            showShortcut: showShortcuts,
+            enabled: enabled,
+            color: colors.danger,
+            onTap: () => onRating(fsrs.Rating.again),
+          ),
+          _RatingButton(
+            width: width,
+            label: '??',
+            hint: '???????',
+            shortcut: keys.labelFor(keys.hard),
+            showShortcut: showShortcuts,
+            enabled: enabled,
+            color: colors.warning,
+            onTap: () => onRating(fsrs.Rating.hard),
+          ),
+          _RatingButton(
+            width: width,
+            label: '??',
+            hint: '?????',
+            shortcut: keys.labelFor(keys.good),
+            showShortcut: showShortcuts,
+            enabled: enabled,
+            color: colors.success,
+            onTap: () => onRating(fsrs.Rating.good),
+          ),
+        ];
+        if (vertical) {
+          return Column(
+            children: [
+              for (final button in buttons)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: button,
+                ),
+            ],
+          );
+        }
         return Wrap(
           spacing: 8,
           runSpacing: 8,
           alignment: WrapAlignment.center,
-          children: [
-            _RatingButton(
-              width: width,
-              label: '不认识',
-              hint: '完全想不起来',
-              shortcut: keys.labelFor(keys.again),
-              showShortcut: showShortcuts,
-              enabled: enabled,
-              color: colors.danger,
-              onTap: () => onRating(fsrs.Rating.again),
-            ),
-            _RatingButton(
-              width: width,
-              label: '模糊',
-              hint: '有印象但不确定',
-              shortcut: keys.labelFor(keys.hard),
-              showShortcut: showShortcuts,
-              enabled: enabled,
-              color: colors.warning,
-              onTap: () => onRating(fsrs.Rating.hard),
-            ),
-            _RatingButton(
-              width: width,
-              label: '认识',
-              hint: '能回忆出来',
-              shortcut: keys.labelFor(keys.good),
-              showShortcut: showShortcuts,
-              enabled: enabled,
-              color: colors.success,
-              onTap: () => onRating(fsrs.Rating.good),
-            ),
-          ],
+          children: buttons,
         );
       },
     );
@@ -825,66 +904,63 @@ class _RatingButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final hintColor = Theme.of(context).textTheme.bodySmall?.color;
-    return Material(
-      color: color.withValues(alpha: enabled ? 0.10 : 0.04),
-      borderRadius: BorderRadius.circular(12),
-      child: InkWell(
-        onTap: enabled ? onTap : null,
+    return Semantics(
+      button: true,
+      label: hint,
+      child: Material(
+        color: color.withValues(alpha: enabled ? 0.10 : 0.04),
         borderRadius: BorderRadius.circular(12),
-        child: Container(
-          width: width,
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: color.withValues(alpha: enabled ? 0.45 : 0.15),
+        child: InkWell(
+          onTap: enabled ? onTap : null,
+          borderRadius: BorderRadius.circular(12),
+          child: Container(
+            width: width,
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: color.withValues(alpha: enabled ? 0.45 : 0.15),
+              ),
             ),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    label,
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                      color: color,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      label,
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: color,
+                      ),
                     ),
-                  ),
-                  if (showShortcut) ...[
-                    const SizedBox(width: 6),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 5,
-                        vertical: 1,
-                      ),
-                      decoration: BoxDecoration(
-                        color: color.withValues(alpha: 0.14),
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      child: Text(
-                        shortcut,
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w600,
-                          color: color,
+                    if (showShortcut) ...[
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 5,
+                          vertical: 1,
+                        ),
+                        decoration: BoxDecoration(
+                          color: color.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: Text(
+                          shortcut,
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w600,
+                            color: color,
+                          ),
                         ),
                       ),
-                    ),
+                    ],
                   ],
-                ],
-              ),
-              const SizedBox(height: 3),
-              Text(
-                hint,
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 11, color: hintColor),
-              ),
-            ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
