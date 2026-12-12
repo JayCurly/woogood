@@ -10,7 +10,7 @@
 - 已构建发布包：`app/build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk`（22.6 MB，versionCode 1004）
 - 签名：发布密钥 `CN=Wengu, OU=Personal, O=Wengu, L=Beijing, ST=Beijing, C=CN`
 - GitHub 仓库：<https://github.com/JayCurly/woogood>（已推送，`main` 跟踪 `origin/main`）
-- Release：<https://github.com/JayCurly/woogood/releases/tag/v1.2.0>（Latest，含两个 APK，未标 prerelease）
+- Release：<https://github.com/JayCurly/woogood/releases/tag/v1.2.1>（Latest，含两个 APK，未标 prerelease）
 
 ## 已完成
 
