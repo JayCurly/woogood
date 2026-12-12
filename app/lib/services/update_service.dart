@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -17,6 +18,14 @@ class UpdateException implements Exception {
 
   @override
   String toString() => message;
+}
+
+/// GitHub 接口返回 403/429（未登录 60 次/小时，好多人共用一个出口 IP 时很容易用完）。
+/// 这种错误可以改走网页跳转，不直接抛给用户。
+class _RateLimited implements Exception {
+  _RateLimited(this.message);
+
+  final String message;
 }
 
 /// 一个可安装的新版本。
@@ -79,10 +88,18 @@ class UpdateService {
       throw UpdateException('尚未配置更新地址');
     }
     final current = await currentVersion();
-    final latest = UpdateConfig.githubRepo.trim().isNotEmpty
-        ? await _fromGitHub()
-        : await _fromManifest();
-    return compareVersions(latest.version, current) > 0 ? latest : null;
+    try {
+      final latest = UpdateConfig.githubRepo.trim().isNotEmpty
+          ? await _fromGitHub()
+          : await _fromManifest();
+      return compareVersions(latest.version, current) > 0 ? latest : null;
+    } on SocketException {
+      throw UpdateException('连不上 GitHub，请检查网络后重试');
+    } on TimeoutException {
+      throw UpdateException('连接 GitHub 超时，请检查网络后重试');
+    } on HandshakeException {
+      throw UpdateException('和 GitHub 建立安全连接失败，请检查网络或代理');
+    }
   }
 
   /// 下载安装包到缓存目录，返回本地文件。带 sha256 时会校验。
@@ -177,6 +194,22 @@ class UpdateService {
 
   Future<AppUpdate> _fromGitHub() async {
     final repo = UpdateConfig.githubRepo.trim();
+    try {
+      return await _fromGitHubApi(repo);
+    } on _RateLimited catch (error) {
+      // 接口限额用完时改走网页跳转（不消耗 API 配额），别让用户卡在“访问受限”。
+      try {
+        return await _fromGitHubWeb(repo);
+      } catch (_) {
+        throw UpdateException(
+          '${error.message}；也可以自己在浏览器打开发布页下载：'
+          'https://github.com/$repo/releases/latest',
+        );
+      }
+    }
+  }
+
+  Future<AppUpdate> _fromGitHubApi(String repo) async {
     final uri = Uri.parse('https://api.github.com/repos/$repo/releases/latest');
     final response = await http
         .get(
@@ -191,8 +224,8 @@ class UpdateService {
     if (response.statusCode == 404) {
       throw UpdateException('找不到仓库 $repo 的最新 Release');
     }
-    if (response.statusCode == 403) {
-      throw UpdateException('GitHub 访问受限，请稍后再试');
+    if (response.statusCode == 403 || response.statusCode == 429) {
+      throw _RateLimited(_rateLimitMessage(response));
     }
     if (response.statusCode != 200) {
       throw UpdateException(
@@ -251,6 +284,69 @@ class UpdateService {
       notes: notes,
       sizeBytes: size,
     );
+  }
+
+  /// 从 GitHub 的网页跳转里读最新 tag，不调用 API，也就不吃 60 次/小时 的限额。
+  Future<AppUpdate> _fromGitHubWeb(String repo) async {
+    final client = http.Client();
+    try {
+      final request = http.Request(
+        'GET',
+        Uri.parse('https://github.com/$repo/releases/latest'),
+      )..followRedirects = false;
+      request.headers['User-Agent'] = _userAgent;
+      final response = await client
+          .send(request)
+          .timeout(const Duration(seconds: 20));
+
+      final rawLocation = response.headers['location'] ?? '';
+      if (rawLocation.isEmpty) {
+        throw UpdateException('GitHub 发布页没有返回跳转地址');
+      }
+      final page = Uri.parse(
+        rawLocation.startsWith('http')
+            ? rawLocation
+            : 'https://github.com$rawLocation',
+      );
+      final segments = page.pathSegments;
+      final tagIndex = segments.indexOf('tag');
+      final tag = tagIndex >= 0 && tagIndex + 1 < segments.length
+          ? segments[tagIndex + 1]
+          : '';
+      final version = tag.replaceFirst(RegExp(r'^[vV]'), '');
+      if (version.isEmpty) {
+        throw UpdateException('没能从发布页解析出版本号');
+      }
+
+      if (!Platform.isAndroid) {
+        return AppUpdate(version: version, downloadUrl: page, pageUrl: page);
+      }
+
+      final abi = await _currentAbi();
+      final name = UpdateConfig.apkNames[abi];
+      if (name == null) {
+        throw UpdateException('这个版本没有适用于当前设备的安装包');
+      }
+      return AppUpdate(
+        version: version,
+        downloadUrl: Uri.parse(
+          'https://github.com/$repo/releases/download/'
+          '${Uri.encodeComponent(tag)}/$name',
+        ),
+        pageUrl: page,
+      );
+    } finally {
+      client.close();
+    }
+  }
+
+  String _rateLimitMessage(http.Response response) {
+    final reset = int.tryParse(response.headers['x-ratelimit-reset'] ?? '');
+    if (reset == null) return 'GitHub 接口访问受限';
+    final at = DateTime.fromMillisecondsSinceEpoch(reset * 1000).toLocal();
+    final minutes = at.difference(DateTime.now()).inMinutes;
+    if (minutes <= 0) return 'GitHub 接口限额刚恢复，请再试一次';
+    return 'GitHub 接口限额已用完，约 $minutes 分钟后恢复';
   }
 
   Future<AppUpdate> _fromManifest() async {

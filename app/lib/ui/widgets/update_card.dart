@@ -151,6 +151,18 @@ class _UpdateCardState extends State<UpdateCard> {
         .showSnackBar(const SnackBar(content: Text('下载链接已复制')));
   }
 
+  /// 检查失败时给个兜底：把发布页地址复制到剪贴板，用户自己用浏览器打开。
+  Future<void> _copyReleasesPage() async {
+    final repo = UpdateConfig.githubRepo.trim();
+    if (repo.isEmpty) return;
+    await Clipboard.setData(
+      ClipboardData(text: 'https://github.com/$repo/releases/latest'),
+    );
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('发布页地址已复制，粘贴到浏览器打开即可')));
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -242,6 +254,12 @@ class _UpdateCardState extends State<UpdateCard> {
                     onPressed: _copyLink,
                     icon: const Icon(Icons.link, size: 18),
                     label: const Text('复制下载链接'),
+                  ),
+                if (update == null && _error != null)
+                  OutlinedButton.icon(
+                    onPressed: _copyReleasesPage,
+                    icon: const Icon(Icons.open_in_browser, size: 18),
+                    label: const Text('复制发布页地址'),
                   ),
               ],
             ),

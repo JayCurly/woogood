@@ -62,8 +62,12 @@ static const githubRepo = String.fromEnvironment(
 
 ### 注意
 
-- 未登录的 GitHub API 限额是每小时 60 次（按 IP），个人使用绰绰有余。
-  超限时 App 会提示「GitHub 访问受限」。
+- 未登录的 GitHub API 限额是每小时 60 次（按 IP）。手机流量和校园网常常是很多人
+  共用同一个出口 IP，很容易被限流；同学多的时候尤其明显。
+- 被限流（403/429）时 App 会自动改走网页跳转 `github.com/{owner}/{repo}/releases/latest`，
+  从跳转地址里读 tag，再按固定文件名拼出 APK 下载地址，不消耗 API 配额。
+  这条兜底依赖「APK 文件名不能改」的约定（见 AGENTS.md）。
+- 两条路都不通时会提示具体原因，并给一个「复制发布页地址」按钮，可以自己用浏览器下载。
 - 私有仓库需要 token，当前实现不支持。
 - Release 正文会作为更新说明显示在卡片里。
 

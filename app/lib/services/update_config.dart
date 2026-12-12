@@ -29,4 +29,11 @@ abstract final class UpdateConfig {
 
   static bool get hasSource =>
       githubRepo.trim().isNotEmpty || manifestUrl.trim().isNotEmpty;
+
+  /// Release 里两个 APK 的固定文件名（发布时不能改名，见 AGENTS.md）。
+  /// GitHub 接口被限流时，靠这两个名字直接拼下载地址。
+  static const apkNames = <String, String>{
+    'arm64-v8a': 'app-arm64-v8a-release.apk',
+    'armeabi-v7a': 'app-armeabi-v7a-release.apk',
+  };
 }
