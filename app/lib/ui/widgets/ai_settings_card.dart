@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app_controller.dart';
 import '../../services/ai_config.dart';
+import '../../services/exam_level.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_theme.dart';
 
@@ -135,6 +136,24 @@ class _AiSettingsCardState extends State<AiSettingsCard> {
                   ],
                 ),
                 const SizedBox(height: 12),
+                DropdownButtonFormField<ExamLevel>(
+                  initialValue: widget.controller.examLevel,
+                  decoration: const InputDecoration(
+                    labelText: '???? / ??',
+                    border: OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                  items: [
+                    for (final level in ExamLevel.values)
+                      DropdownMenuItem(
+                        value: level,
+                        child: Text('${level.label} ? ${level.examName}'),
+                      ),
+                  ],
+                  onChanged: (value) {
+                    if (value != null) widget.controller.setExamLevel(value);
+                  },
+                ),
                 // 两个开关互相独立：可以只开阅读、只开写作，或都开。
                 Row(
                   children: [

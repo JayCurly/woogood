@@ -19,6 +19,7 @@ import 'data/study_repository.dart';
 import 'data/writing_repository.dart';
 import 'services/ai_config.dart';
 import 'services/display_preferences.dart';
+import 'services/exam_level.dart';
 import 'services/nav_preferences.dart';
 import 'services/notification_service.dart';
 import 'services/pronunciation_service.dart';
@@ -80,6 +81,7 @@ class AppController extends ChangeNotifier {
   List<NavSection> _navOrder = NavSection.defaultOrder;
   double _textScale = 1.0;
   ReviewKeys _reviewKeys = ReviewKeys.defaults;
+  ExamLevel _examLevel = ExamLevel.english1;
   PushSettings _pushSettings = PushSettings.defaults;
   String? _reminderMessage;
   bool _checkingPush = false;
@@ -119,6 +121,15 @@ class AppController extends ChangeNotifier {
   double get textScale => _textScale;
 
   ReviewKeys get reviewKeys => _reviewKeys;
+
+  ExamLevel get examLevel => _examLevel;
+
+  Future<void> setExamLevel(ExamLevel level) async {
+    if (_examLevel == level) return;
+    _examLevel = level;
+    notifyListeners();
+    await ExamLevelPreferences.save(level);
+  }
 
   PushSettings get pushSettings => _pushSettings;
   String? get reminderMessage => _reminderMessage;
@@ -345,6 +356,7 @@ class AppController extends ChangeNotifier {
       _navOrder = await NavPreferences.load();
       _textScale = await DisplayPreferences.loadTextScale();
       _reviewKeys = await ReviewKeyPreferences.load();
+      _examLevel = await ExamLevelPreferences.load();
       _pushSettings = await PushPreferences.load();
       await _applyNotificationSchedule(_pushSettings);
       await refresh();
@@ -516,7 +528,11 @@ class AppController extends ChangeNotifier {
     _generatingWriting = true;
     notifyListeners();
     try {
-      final generator = WritingGenerator(repository: _writing, config: config);
+      final generator = WritingGenerator(
+        repository: _writing,
+        config: config,
+        level: _examLevel,
+      );
       final lesson = await generator.generate();
       await _refreshReading();
       return lesson;
@@ -548,6 +564,7 @@ class AppController extends ChangeNotifier {
         repository: _reading,
         config: config,
         type: type,
+        level: _examLevel,
       );
       final article = await generator.generate();
       _article = article;

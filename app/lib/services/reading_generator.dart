@@ -9,6 +9,7 @@ import 'package:uuid/uuid.dart';
 
 import '../data/app_database.dart';
 import '../data/reading_repository.dart';
+import 'exam_level.dart';
 import 'ai_config.dart';
 
 class GenerationException implements Exception {
@@ -29,17 +30,20 @@ class ReadingGenerator {
     required ReadingRepository repository,
     required AiConfig config,
     required ExerciseType type,
+    ExamLevel level = ExamLevel.english1,
     Uuid? uuid,
   }) : _db = database,
        _repository = repository,
        _config = config,
        _type = type,
+       _level = level,
        _uuid = uuid ?? const Uuid();
 
   final AppDatabase _db;
   final ReadingRepository _repository;
   final AiConfig _config;
   final ExerciseType _type;
+  final ExamLevel _level;
   final Uuid _uuid;
 
   static const _commonRules = '''
@@ -126,14 +130,16 @@ JSON 格式：
   }
 
   String get _systemPrompt {
-    switch (_type) {
-      case ExerciseType.reading:
-        return '$_readingPrompt\n$_commonRules';
-      case ExerciseType.cloze:
-        return '$_clozePrompt\n$_commonRules';
-      case ExerciseType.newType:
-        return '$_newTypePrompt\n$_commonRules';
-    }
+    final base = switch (_type) {
+      ExerciseType.reading => _readingPrompt.replaceFirst(
+        '380-460',
+        _level.readingWords,
+      ),
+      ExerciseType.cloze => _clozePrompt,
+      ExerciseType.newType => _newTypePrompt,
+    };
+    final tuned = base.replaceAll('?????', _level.examName);
+    return '?????${_level.examName}?\n$tuned\n$_commonRules';
   }
 
   Future<String> _request(String systemPrompt) async {

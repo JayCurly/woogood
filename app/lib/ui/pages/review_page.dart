@@ -580,7 +580,7 @@ class _MobileProgress extends StatelessWidget {
         ),
         const SizedBox(height: 4),
         Text(
-          '????? $reviewed ? ??? $remaining',
+          '今日已复习 $reviewed · 剩余约 $remaining',
           style: Theme.of(context).textTheme.bodySmall,
         ),
       ],

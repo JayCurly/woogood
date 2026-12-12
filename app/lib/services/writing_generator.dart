@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import '../data/writing_repository.dart';
+import 'exam_level.dart';
 import 'ai_config.dart';
 import 'reading_generator.dart' show GenerationException;
 
@@ -14,13 +15,20 @@ class WritingGenerator {
   WritingGenerator({
     required WritingRepository repository,
     required AiConfig config,
+    ExamLevel level = ExamLevel.english1,
   }) : _repository = repository,
-       _config = config;
+       _config = config,
+       _level = level;
 
   final WritingRepository _repository;
   final AiConfig _config;
+  final ExamLevel _level;
 
-  static const _systemPrompt = '''
+  String get _systemPrompt => _basePrompt
+      .replaceAll('?????', _level.examName)
+      .replaceAll('160-200', _level.writingWords);
+
+  static const _basePrompt = '''
 你是一位考研英语一写作辅导老师。请为今天设计一份写作练习，包含主题、题目、范文、好词好句和写作提示。
 
 要求：
