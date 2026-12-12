@@ -4,6 +4,7 @@ import '../../app_controller.dart';
 import '../../data/reading_repository.dart';
 import '../../data/study_models.dart';
 import '../../data/writing_repository.dart';
+import '../../services/onboarding.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_theme.dart';
 
@@ -39,6 +40,7 @@ class TodayPage extends StatelessWidget {
             child: ListView(
               padding: const EdgeInsets.all(AppSpacing.page),
               children: [
+                _OnboardingChecklist(controller: controller),
                 _PlanCard(summary: summary, onStartReview: onStartReview),
                 const SizedBox(height: AppSpacing.section),
                 _MetricsGrid(summary: summary),
@@ -61,6 +63,97 @@ class TodayPage extends StatelessWidget {
                   onOpen: onOpenWriting,
                 ),
               ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _OnboardingChecklist extends StatelessWidget {
+  const _OnboardingChecklist({required this.controller});
+
+  final AppController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<bool>(
+      valueListenable: OnboardingStore.checklistHidden,
+      builder: (context, hidden, _) {
+        if (hidden) return const SizedBox.shrink();
+        final summary = controller.summary;
+        final items = <(String, bool)>[
+          ('导入错词，或等一次云同步', (summary?.totalWords ?? 0) > 0),
+          ('完成第一次单词复习', (controller.statistics?.totalReviews ?? 0) > 0),
+          (
+            '有一篇阅读或写作素材',
+            controller.article != null || controller.writingLesson != null,
+          ),
+          ('收藏一个单词或句子', controller.favorites.isNotEmpty),
+        ];
+        final done = items.where((item) => item.$2).length;
+        if (done == items.length) return const SizedBox.shrink();
+        final colors = Theme.of(context).colorScheme;
+        return Padding(
+          padding: const EdgeInsets.only(bottom: AppSpacing.section),
+          child: Card(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.card,
+                12,
+                AppSpacing.card,
+                AppSpacing.small,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(Icons.waving_hand_outlined, color: colors.primary),
+                      const SizedBox(width: 8),
+                      Text(
+                        '上手清单 $done/${items.length}',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const Spacer(),
+                      IconButton(
+                        tooltip: '不再显示',
+                        visualDensity: VisualDensity.compact,
+                        onPressed: OnboardingStore.hideChecklist,
+                        icon: const Icon(Icons.close, size: 18),
+                      ),
+                    ],
+                  ),
+                  for (final item in items)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 3),
+                      child: Row(
+                        children: [
+                          Icon(
+                            item.$2
+                                ? Icons.check_circle
+                                : Icons.radio_button_unchecked,
+                            size: 18,
+                            color: item.$2 ? colors.primary : colors.outline,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              item.$1,
+                              style: TextStyle(
+                                decoration: item.$2
+                                    ? TextDecoration.lineThrough
+                                    : null,
+                                color: item.$2 ? colors.outline : null,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
             ),
           ),
         );

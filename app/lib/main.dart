@@ -12,6 +12,7 @@ import 'data/shanbay_definitions.dart';
 import 'data/study_repository.dart';
 import 'data/writing_repository.dart';
 import 'services/cloud_config.dart';
+import 'services/onboarding.dart';
 import 'services/sync_service.dart';
 import 'ui/study_app.dart';
 
@@ -64,6 +65,7 @@ Future<void> main() async {
 
     // 云同步配置只读本机，不联网，因此不会拖慢启动。
     final cloudConfigured = await CloudConfig.loadConfig();
+    await OnboardingStore.load();
 
     final controller = AppController(
       repository: repository,

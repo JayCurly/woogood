@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../app_controller.dart';
+import '../onboarding_page.dart';
 import '../theme/app_spacing.dart';
 import '../widgets/ai_settings_card.dart';
 import '../widgets/cloud_sync_card.dart';
@@ -104,10 +105,27 @@ class SettingsPage extends StatelessWidget {
                 '数据与关于',
                 ListView(
                   padding: const EdgeInsets.all(AppSpacing.page),
-                  children: const [
-                    UpdateCard(),
-                    SizedBox(height: AppSpacing.section),
+                  children: [
+                    const UpdateCard(),
+                    const SizedBox(height: AppSpacing.section),
                     Card(
+                      child: ListTile(
+                        leading: const Icon(Icons.waving_hand_outlined),
+                        title: const Text('重新查看新手引导'),
+                        subtitle: const Text('云同步、学习目标、AI 只在本机'),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (context) => OnboardingPage(
+                              controller: controller,
+                              firstRun: false,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.section),
+                    const Card(
                       child: Padding(
                         padding: EdgeInsets.all(AppSpacing.card),
                         child: Column(

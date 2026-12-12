@@ -353,7 +353,7 @@ class _WordPanel extends StatelessWidget {
           _ReviewStatusChip(isNew: card.isNew),
           const Spacer(),
           IconButton(
-            tooltip: ratingVertical ? '????' : '????',
+            tooltip: ratingVertical ? '改为横排' : '改为竖排',
             onPressed: onToggleRatings,
             icon: Icon(
               ratingVertical
@@ -830,8 +830,8 @@ class _RatingButtons extends StatelessWidget {
         final buttons = [
           _RatingButton(
             width: width,
-            label: '???',
-            hint: '??????',
+            label: '不认识',
+            hint: '完全想不起来',
             shortcut: keys.labelFor(keys.again),
             showShortcut: showShortcuts,
             enabled: enabled,
@@ -840,8 +840,8 @@ class _RatingButtons extends StatelessWidget {
           ),
           _RatingButton(
             width: width,
-            label: '??',
-            hint: '???????',
+            label: '模糊',
+            hint: '只想起一部分',
             shortcut: keys.labelFor(keys.hard),
             showShortcut: showShortcuts,
             enabled: enabled,
@@ -850,8 +850,8 @@ class _RatingButtons extends StatelessWidget {
           ),
           _RatingButton(
             width: width,
-            label: '??',
-            hint: '?????',
+            label: '认识',
+            hint: '记得很清楚',
             shortcut: keys.labelFor(keys.good),
             showShortcut: showShortcuts,
             enabled: enabled,

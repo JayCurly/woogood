@@ -44,7 +44,7 @@ class AiConfig {
   /// 写作素材是否可用，与阅读开关互不影响。
   bool get isWritingUsable => writingEnabled && isConfigured;
 
-  /// ??????????????????? AI??
+  /// 是否允许用 AI 补全词典里缺失的音标和释义。
   bool get isEnrichUsable => enrichEnabled && isConfigured;
 
   /// 请求头。

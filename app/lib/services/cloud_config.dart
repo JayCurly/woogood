@@ -9,6 +9,11 @@ class CloudConfig {
   static const _urlKey = 'supabase_url';
   static const _anonKey = 'supabase_key';
 
+  /// 内置的公共服务器。publishable key 设计上就是公开的，
+  /// 数据安全靠数据库的 RLS 按账号隔离；AI Key 仍然只存本机。
+  static const defaultUrl = 'https://gqiyfwmjseurkdwahfbh.supabase.co';
+  static const defaultKey = 'sb_publishable_P7VRgFDQnkPTzjmY48GerQ_iUxDxafz';
+
   static String? url;
   static String? anonKey;
 
@@ -18,19 +23,14 @@ class CloudConfig {
 
   /// 只读取本机配置，不联网、不初始化客户端。
   ///
+  /// 没有任何记录时回落到内置服务器，同学不用手填地址和 key。
   /// 启动时调用，必须立刻返回，否则会拖慢甚至卡住整个 App。
   static Future<bool> loadConfig() async {
     final prefs = await SharedPreferences.getInstance();
     final storedUrl = prefs.getString(_urlKey)?.trim();
     final storedKey = prefs.getString(_anonKey)?.trim();
-    if (storedUrl == null ||
-        storedKey == null ||
-        storedUrl.isEmpty ||
-        storedKey.isEmpty) {
-      return false;
-    }
-    url = storedUrl;
-    anonKey = storedKey;
+    url = (storedUrl == null || storedUrl.isEmpty) ? defaultUrl : storedUrl;
+    anonKey = (storedKey == null || storedKey.isEmpty) ? defaultKey : storedKey;
     return true;
   }
 
@@ -66,8 +66,9 @@ class CloudConfig {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_urlKey);
     await prefs.remove(_anonKey);
-    url = null;
-    anonKey = null;
+    // 清空后回到内置服务器，而不是变成“未配置”。
+    url = defaultUrl;
+    anonKey = defaultKey;
   }
 
   /// 规范化用户粘贴的地址：去掉结尾的 /rest/v1/ 等多余部分。

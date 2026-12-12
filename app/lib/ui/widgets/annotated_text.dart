@@ -206,7 +206,7 @@ class _AnnotatedTextState extends State<AnnotatedText> {
               _barButton(
                 context,
                 icon: Icons.copy,
-                tooltip: '??',
+                tooltip: '复制',
                 onTap: () {
                   Clipboard.setData(ClipboardData(text: selected));
                   _hideToolbar();

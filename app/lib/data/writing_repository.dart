@@ -39,7 +39,7 @@ class WritingLesson {
   int get wordCount => RegExp(r"[A-Za-z][A-Za-z'-]*").allMatches(essay).length;
 }
 
-/// ???????????
+/// 写作素材的读写。
 class WritingRepository {
   WritingRepository({required AppDatabase database, Uuid? uuid})
     : _db = database,

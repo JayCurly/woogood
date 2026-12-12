@@ -138,8 +138,8 @@ JSON 格式：
       ExerciseType.cloze => _clozePrompt,
       ExerciseType.newType => _newTypePrompt,
     };
-    final tuned = base.replaceAll('?????', _level.examName);
-    return '?????${_level.examName}?\n$tuned\n$_commonRules';
+    final tuned = '$base\n$_commonRules'.replaceAll('考研英语一', _level.examName);
+    return '难度对标：${_level.examName}。\n$tuned';
   }
 
   Future<String> _request(String systemPrompt) async {

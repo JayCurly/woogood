@@ -37,6 +37,11 @@ void main() {
 
     expect(find.text('今日学习'), findsOneWidget);
     expect(find.text('错词总数'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('学习数据'),
+      240,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('学习数据'), findsOneWidget);
 
     await database.close();

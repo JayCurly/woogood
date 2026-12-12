@@ -54,7 +54,9 @@
 
 - 绝对不要提交：`keys-backup/`、`app/android/key.properties`、
   `app/android/keystore/`、`dist/`、`shanbay-sync/data/`、`shanbay-sync/logs/`。
-- Supabase 地址/key、AI key 只存本机 `shared_preferences`，不写进代码。
+- AI key 只存本机 `shared_preferences`，不写进代码。Supabase 的 publishable key 是例外：
+  作为内置默认服务器写在 `app/lib/services/cloud_config.dart`（`defaultUrl` / `defaultKey`），
+  它设计上可公开，数据安全靠 RLS 按账号隔离；用户自定义值仍存本机并优先使用。
 - 根目录 `.gitignore` 已排除以上内容；`app/.gitignore` 排除 Flutter 产物。
 
 ## 常用命令

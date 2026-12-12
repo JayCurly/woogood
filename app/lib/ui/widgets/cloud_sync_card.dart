@@ -15,8 +15,12 @@ class CloudSyncCard extends StatefulWidget {
 }
 
 class _CloudSyncCardState extends State<CloudSyncCard> {
-  final _urlController = TextEditingController(text: CloudConfig.url ?? '');
-  final _keyController = TextEditingController(text: CloudConfig.anonKey ?? '');
+  final _urlController = TextEditingController(
+    text: CloudConfig.url ?? CloudConfig.defaultUrl,
+  );
+  final _keyController = TextEditingController(
+    text: CloudConfig.anonKey ?? CloudConfig.defaultKey,
+  );
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   var _obscure = true;
@@ -69,7 +73,7 @@ class _CloudSyncCardState extends State<CloudSyncCard> {
                 Text(
                   configured
                       ? '手机和电脑共用同一份学习记录。修改设置后会自动同步。'
-                      : '填入 Supabase 项目地址和 Publishable key 后即可启用。',
+                      : '服务器地址和密钥已经内置，保存后就能注册自己的账号。',
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
                 const SizedBox(height: 16),
@@ -114,6 +118,11 @@ class _CloudSyncCardState extends State<CloudSyncCard> {
                 if (configured && !signedIn) ...[
                   const Divider(height: 28),
                   Text('登录账号', style: Theme.of(context).textTheme.titleSmall),
+                  const SizedBox(height: 4),
+                  Text(
+                    '用自己的邮箱注册；账号之间数据互相隔离。',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
                   const SizedBox(height: 10),
                   TextField(
                     controller: _emailController,

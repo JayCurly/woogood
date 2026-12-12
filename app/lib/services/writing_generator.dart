@@ -25,7 +25,7 @@ class WritingGenerator {
   final ExamLevel _level;
 
   String get _systemPrompt => _basePrompt
-      .replaceAll('?????', _level.examName)
+      .replaceAll('考研英语一', _level.examName)
       .replaceAll('160-200', _level.writingWords);
 
   static const _basePrompt = '''

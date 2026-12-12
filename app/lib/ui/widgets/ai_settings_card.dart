@@ -139,7 +139,7 @@ class _AiSettingsCardState extends State<AiSettingsCard> {
                 DropdownButtonFormField<ExamLevel>(
                   initialValue: widget.controller.examLevel,
                   decoration: const InputDecoration(
-                    labelText: '???? / ??',
+                    labelText: '学习目标 / 难度',
                     border: OutlineInputBorder(),
                     isDense: true,
                   ),

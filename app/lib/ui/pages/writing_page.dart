@@ -410,7 +410,7 @@ class _EssayCardState extends State<_EssayCard> {
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('??????/??')));
+          .showSnackBar(const SnackBar(content: Text('已收藏句子/段落')));
       return;
     }
 
@@ -419,9 +419,8 @@ class _EssayCardState extends State<_EssayCard> {
       sourceTitle: widget.lesson.topic,
     );
     if (!mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text('??????????${word?.word ?? text}')));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text('已加入生词本：${word?.word ?? text}')));
   }
 
   @override

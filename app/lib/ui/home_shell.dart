@@ -4,7 +4,9 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 
 import '../app_controller.dart';
+import '../services/onboarding.dart';
 import 'navigation/nav_section.dart';
+import 'onboarding_page.dart';
 import 'pages/favorites_page.dart';
 import 'pages/reading_page.dart';
 import 'pages/settings_page.dart';
@@ -35,6 +37,14 @@ class _HomeShellState extends State<HomeShell> {
     if (Platform.environment['FLUTTER_TEST'] == 'true') return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       widget.controller.checkDailyPush();
+      if (!OnboardingStore.done && mounted) {
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (context) =>
+                OnboardingPage(controller: widget.controller, firstRun: true),
+          ),
+        );
+      }
     });
     _pushTimer = Timer.periodic(const Duration(minutes: 1), (_) {
       widget.controller.checkDailyPush();
