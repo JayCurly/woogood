@@ -8,6 +8,7 @@
 - 用途：个人自用的考研英语学习应用（Android + Windows），Flutter。
 - 代码根目录：`app/`
 - 公开仓库：<https://github.com/JayCurly/woogood>
+- 许可：MIT（见 `LICENSE`）
 - 更新说明：`docs/update-guide.md`
 - 云同步建库脚本：`docs/supabase-schema.sql`
 
