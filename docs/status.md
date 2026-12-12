@@ -9,7 +9,7 @@
 - 已构建发布包：`app/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk`（24.5 MB）
 - 已构建发布包：`app/build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk`（22.4 MB）
 - 签名：发布密钥 `CN=Wengu, OU=Personal, O=Wengu, L=Beijing, ST=Beijing, C=CN`
-- GitHub 仓库：<https://github.com/JayCurly/woogood>（已初始化 git，**尚未推送**）
+- GitHub 仓库：<https://github.com/JayCurly/woogood>（已推送，`main` 跟踪 `origin/main`）
 
 ## 已完成
 
@@ -26,17 +26,16 @@
 - 文档体系：`README.md`、`docs/*`、`CONTRIBUTING.md`、`SECURITY.md`、`AGENTS.md`。
 - MIT `LICENSE` 已添加。
 - 根 `.gitignore`：排除签名、发布产物和个人数据。
-- 首个 git 提交已完成（本地，尚未推送）。
+- 已推送到 GitHub，`main` 跟踪 `origin/main`。
 
 ## 待办（按优先级）
 
-1. [ ] 推送到 GitHub：`git push -u origin main`（仓库当前为空）。
-2. [ ] 在 GitHub 发布 `v1.0.1` Release，上传两个 `*-release.apk`，必须是正式发布。
-3. [ ] 手机手动安装一次 1.0.1（旧版没有更新代码，这步无法跳过）。
-4. [ ] 用 `1.0.2+3` 发一版测试包，验证「设置 → 软件更新」能发现并安装更新。
-5. [ ] 给仓库补 description 和 topics（考研英语 / Flutter / FSRS / 单词）。
-6. [ ] 可选：加 GitHub Actions，打 tag 时自动构建并上传 APK。
-7. [ ] 可选：Windows 端自动替换（下载 zip + 退出后脚本覆盖），目前只提供「复制下载链接」。
+1. [ ] 在 GitHub 发布 `v1.0.1` Release，上传两个 `*-release.apk`，必须是正式发布。
+2. [ ] 手机手动安装一次 1.0.1（旧版没有更新代码，这步无法跳过）。
+3. [ ] 用 `1.0.2+3` 发一版测试包，验证「设置 → 数据与关于 → 软件更新」能发现并安装更新。
+4. [ ] 给仓库补 description 和 topics（考研英语 / Flutter / FSRS / 单词）。
+5. [ ] 可选：加 GitHub Actions，打 tag 时自动构建并上传 APK。
+6. [ ] 可选：Windows 端自动替换（下载 zip + 退出后脚本覆盖），目前只提供「复制下载链接」。
 
 ## 已知问题与限制
 
@@ -62,4 +61,5 @@
 - 补齐项目文档与文档索引。
 - 移除误入库的个人错词文件，Gradle wrapper 改回公共镜像地址。
 - 设置页重构成分类入口后，把「软件更新」接回「数据与关于」页。
-- 下一步卡在：推送仓库 → 发布 Release → 手机手动装一次。
+- 已推送到 GitHub（`a0b99ab`），远端 `main` 就绪。
+- 下一步：创建 `v1.0.1` Release → 手机手动装一次。
