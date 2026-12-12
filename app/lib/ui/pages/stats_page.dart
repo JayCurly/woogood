@@ -279,12 +279,17 @@ class _ReviewBarChart extends StatelessWidget {
             touchTooltipData: BarTouchTooltipData(
               fitInsideHorizontally: true,
               fitInsideVertically: true,
+              getTooltipColor: (group) =>
+                  Theme.of(context).colorScheme.inverseSurface,
               getTooltipItem: (group, groupIndex, rod, rodIndex) {
                 final day = days[group.x];
                 return BarTooltipItem(
                   '${day.day.month}/${day.day.day}\n'
                   '认识 ${day.good} · 模糊 ${day.hard} · 不认识 ${day.again}',
-                  const TextStyle(color: Colors.white, fontSize: 12),
+                  TextStyle(
+                    color: Theme.of(context).colorScheme.onInverseSurface,
+                    fontSize: 12,
+                  ),
                 );
               },
             ),
@@ -403,6 +408,24 @@ class _AccuracyLineChart extends StatelessWidget {
             horizontalInterval: 25,
           ),
           borderData: FlBorderData(show: false),
+          lineTouchData: LineTouchData(
+            touchTooltipData: LineTouchTooltipData(
+              fitInsideHorizontally: true,
+              fitInsideVertically: true,
+              getTooltipColor: (spot) =>
+                  Theme.of(context).colorScheme.inverseSurface,
+              getTooltipItems: (touchedSpots) => [
+                for (final spot in touchedSpots)
+                  LineTooltipItem(
+                    _tooltipText(spot),
+                    TextStyle(
+                      color: Theme.of(context).colorScheme.onInverseSurface,
+                      fontSize: 12,
+                    ),
+                  ),
+              ],
+            ),
+          ),
           titlesData: FlTitlesData(
             rightTitles: const AxisTitles(
               sideTitles: SideTitles(showTitles: false),
@@ -460,6 +483,13 @@ class _AccuracyLineChart extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  /// 提示框只保留一位小数，并带日期，避免手机上溢出一长串数字。
+  String _tooltipText(LineBarSpot spot) {
+    final index = spot.x.round().clamp(0, days.length - 1);
+    final day = days[index].day;
+    return '${day.month}/${day.day}\n正确率 ${spot.y.toStringAsFixed(1)}%';
   }
 }
 
