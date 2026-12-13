@@ -5,7 +5,7 @@
 
 ## 当前版本
 
-- 源码版本：`1.4.4+16`（`app/pubspec.yaml`，已发布）
+- 源码版本：`1.4.5+17`（`app/pubspec.yaml`，TTS/翻译/额度修复，未发版）
 - 已构建发布包：`app/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk`（24.6 MB，versionCode 2004）
 - 已构建发布包：`app/build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk`（22.6 MB，versionCode 1004）
 - 签名：发布密钥 `CN=Wengu, OU=Personal, O=Wengu, L=Beijing, ST=Beijing, C=CN`
@@ -80,6 +80,14 @@
 - 修复免费额度报「发布者还没有把 AI 配置同步到云端」：Supabase 新建表缺少
   `service_role` 授权，已补 grant（见 `docs/supabase-migration-9-daily-content.sql`）。
 - 版本 `1.4.4+16`，已发布 `v1.4.4`。
+
+### 2026-12-13（v1.4.5：TTS、翻译、额度）
+
+- 免费额度被绕过：表授权缺失时计数返回空被当成 0；函数改为查不到即报错，
+  并清空当日记录。发布者账号之外的一个账号当天刷了 47 篇阅读 + 11 篇写作。
+- TTS 优先选 Google 引擎，检查 en-US/en-GB，朗读失败给明确提示。
+- 翻译改为「翻译全文」按钮 + 每段右侧小按钮只译本段，取消长按。
+- 版本 `1.4.5+17`，仅本地构建，未发 Release（改为攒批发布）。
 
 ### 2026-12-13（v1.3.4：历史状态与补翻译）
 
