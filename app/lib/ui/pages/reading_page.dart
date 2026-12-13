@@ -882,7 +882,7 @@ class _ArticlePaneState extends State<_ArticlePane> {
             const SizedBox(height: 10),
             Text(
               _showTranslation && extras.translations.isNotEmpty
-                  ? '右上角可切回英文；每段右侧的小按钮只翻译这一段。'
+                  ? '右上角可切回英文。'
                   : '选中文字后可以高亮、划线，或加入生词本。',
               style: Theme.of(context).textTheme.bodySmall,
             ),

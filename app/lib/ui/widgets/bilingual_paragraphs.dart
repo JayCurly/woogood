@@ -1,8 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
-/// 逐段对照：点右上角「翻译全文」整篇切中文；
-/// 否则每段右侧有一个小按钮，只翻译这一段。
-class BilingualParagraphs extends StatefulWidget {
+/// 整篇对照：translateAll 为 true 时显示中文，否则显示英文。
+///
+/// 分段小按钮暂时下线（部分文章的译文段数对不上，容易错位），
+/// 只保留右上角的「翻译全文 / 看英文」切换。
+class BilingualParagraphs extends StatelessWidget {
   const BilingualParagraphs({
     super.key,
     required this.paragraphs,
@@ -19,64 +21,28 @@ class BilingualParagraphs extends StatefulWidget {
   final double height;
 
   @override
-  State<BilingualParagraphs> createState() => _BilingualParagraphsState();
-}
-
-class _BilingualParagraphsState extends State<BilingualParagraphs> {
-  final _translated = <int>{};
-
-  @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final count = widget.paragraphs.length < widget.translations.length
-        ? widget.paragraphs.length
-        : widget.translations.length;
+    final count = translateAll
+        ? (paragraphs.length < translations.length
+              ? paragraphs.length
+              : translations.length)
+        : paragraphs.length;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (var index = 0; index < count; index++)
           Padding(
-            padding: const EdgeInsets.only(bottom: 6),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Text(
-                    widget.translateAll || _translated.contains(index)
-                        ? widget.translations[index]
-                        : widget.paragraphs[index],
-                    style: TextStyle(
-                      fontSize: widget.fontSize,
-                      height: widget.height,
-                      color: scheme.onSurface,
-                    ),
-                  ),
-                ),
-                if (!widget.translateAll)
-                  IconButton(
-                    tooltip: _translated.contains(index) ? '看英文' : '翻译本段',
-                    visualDensity: VisualDensity.compact,
-                    padding: const EdgeInsets.only(left: 6),
-                    constraints: const BoxConstraints(
-                      minWidth: 32,
-                      minHeight: 32,
-                    ),
-                    onPressed: () => setState(() {
-                      if (!_translated.add(index)) _translated.remove(index);
-                    }),
-                    icon: Icon(
-                      _translated.contains(index)
-                          ? Icons.translate
-                          : Icons.translate_outlined,
-                      size: 16,
-                      color: scheme.primary,
-                    ),
-                  ),
-              ],
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Text(
+              translateAll ? translations[index] : paragraphs[index],
+              style: TextStyle(
+                fontSize: fontSize,
+                height: height,
+                color: scheme.onSurface,
+              ),
             ),
           ),
-        if (widget.translations.length < widget.paragraphs.length)
-          Text('其余段落暂无译文。', style: Theme.of(context).textTheme.bodySmall),
       ],
     );
   }

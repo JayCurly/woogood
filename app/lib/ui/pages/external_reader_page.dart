@@ -234,9 +234,7 @@ class _ExternalReaderPageState extends State<ExternalReaderPage> {
                 ),
               const SizedBox(height: 24),
               Text(
-                _showChinese
-                    ? '右上角可切回英文；每段右侧的小按钮只翻译这一段。'
-                    : '选中文字可高亮、划线、复制或收藏；选中单词可查离线词典。',
+                _showChinese ? '右上角可切回英文。' : '选中文字可高亮、划线、复制或收藏；选中单词可查离线词典。',
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ],
