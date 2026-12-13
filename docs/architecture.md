@@ -83,7 +83,7 @@
 | `AiConfig` | 保存 AI 地址、Key、模型、开关与每日限额 |
 | `PronunciationService` | 播放扇贝音频，失败时回退系统 TTS |
 | `NotificationService` | 通过平台通道安排每日通知 |
-| `IconSwitch` | 通过平台通道切换桌面图标别名（手动选择，不跟主题） |
+| `SplashGate` | 开屏动画：按当前主题画对应的脸 + 名字，1.5 秒后淡出 |
 | 各 `*Preferences` | 用 `shared_preferences` 保存本机偏好 |
 
 ## 主要数据流

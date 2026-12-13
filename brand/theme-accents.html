@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>主题配色点缀 · 四套</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;padding:32px 28px 56px;background:#E7E4DC;
+    font:13px/1.55 -apple-system,"Segoe UI","Microsoft YaHei",system-ui,sans-serif;color:#232A26}
+  h1{font-size:20px;font-weight:650;margin:0 0 6px}
+  .sub{color:#4E554F;margin:0 0 22px;max-width:88ch;font-size:12.5px}
+  .sub b{color:#20261F}
+  .theme{border-radius:16px;padding:20px 22px;margin-bottom:16px;border:1px solid rgba(0,0,0,.10)}
+  .head{display:flex;align-items:baseline;gap:10px;margin-bottom:14px}
+  .head b{font-size:15px}
+  .head span{font:10.5px ui-monospace,Consolas,monospace;opacity:.62}
+  .cards{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}
+  .card{border-radius:14px;padding:13px 14px;display:flex;align-items:center;gap:11px;border:1px solid}
+  .sq{width:34px;height:34px;border-radius:9px;display:flex;align-items:center;justify-content:center;
+    font-size:15px;flex:0 0 auto}
+  .num{font-size:19px;font-weight:600;line-height:1.1}
+  .lbl{font-size:11px;opacity:.66;margin-top:2px}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+  .chip{font-size:11.5px;padding:5px 10px;border-radius:7px}
+  .roles{display:flex;gap:10px;flex-wrap:wrap}
+  .hdr{display:flex;align-items:center;gap:8px;font-size:13.5px;margin-top:4px}
+  .hi{font-size:17px;line-height:1}
+  .hdr span:last-child{margin-left:auto}
+  .role{text-align:center;font:9.5px/1.4 ui-monospace,Consolas,monospace;opacity:.8}
+  .role i{display:block;width:58px;height:26px;border-radius:6px;margin-bottom:4px;border:1px solid rgba(0,0,0,.12)}
+  .role .soft{margin-top:-4px;height:14px;opacity:.9}
+  footer{color:#5B6259;font-size:11.5px;max-width:88ch;margin-top:6px}
+</style>
+</head>
+<body>
+<h1>主题配色点缀 · 四套</h1>
+<p class="sub">规则只有一条：<b>主色负责"操作和选中"，强调色负责"点缀"，成功/警告/危险只用在有语义的地方</b>。
+所有带色的底都是 <b>淡色（浅 10% / 深 18%）</b>，实色只出现在图标、小圆点和必要的数字上——这样既有了颜色，又不会在白天刺眼、在夜里发光。</p>
+<div id="app"></div>
+<footer>淡底比例是按主题明暗定的：米白上超过 12% 会发脏；近黑上低于 15% 看不出"有颜色"。所以浅色 10%、深色 18%。</footer>
+
+<script>
+const T = [
+  { name:'温 · 暖光', id:'wen', bg:'#FBF6E8', surface:'#FFFFFF', divider:'#EADFC6',
+    text:'#2B2116', muted:'#7C6A54', primary:'#9E5228', accent:'#BF7420',
+    success:'#2F7D5B', warning:'#C08A3E', danger:'#B23A38', dark:false },
+  { name:'故 · 宣纸墨绿', id:'wengu', bg:'#FAF7F1', surface:'#FFFFFF', divider:'#E6E1D6',
+    text:'#232A26', muted:'#6B7268', primary:'#2F5D50', accent:'#B4453A',
+    success:'#2F7D5B', warning:'#C08A3E', danger:'#B23A38', dark:false },
+  { name:'Woo · 石墨电紫', id:'woogood', bg:'#14161C', surface:'#1D2027', divider:'#2C313C',
+    text:'#ECEAF5', muted:'#9AA0AE', primary:'#7C5CFF', accent:'#22D3EE',
+    success:'#34C77B', warning:'#E0A24A', danger:'#FF6B6B', dark:true },
+  { name:'Good · 金耀', id:'good', bg:'#16120C', surface:'#241A12', divider:'#2E2619',
+    text:'#F5EEE2', muted:'#A69680', primary:'#E8B34B', accent:'#F0724E',
+    success:'#34C77B', warning:'#E0A24A', danger:'#FF6B6B', dark:true }
+];
+
+const soft = (t, c) => c + (t.dark ? '2E' : '1A');   // 18% / 10%
+
+const CARDS = [
+  ['错词总数', '1 284', '书', t => t.primary],
+  ['今日已复习', '36', '✓', t => t.success],
+  ['已到期', '12', '⏱', t => t.warning],
+  ['尚未开始', '8', '✦', t => t.accent]
+];
+
+const CHIPS = [['考研词', 'primary'], ['已掌握', 'success'], ['待复习', 'warning'], ['今日新词', 'accent']];
+
+document.getElementById('app').innerHTML = T.map(t => {
+  const cards = CARDS.map(([label, num, glyph, pick]) => {
+    const c = pick(t);
+    return `<div class="card" style="background:${t.surface};border-color:${t.divider}">
+      <div class="sq" style="background:${soft(t, c)};color:${c}">${glyph}</div>
+      <div><div class="num" style="color:${t.text}">${num}</div>
+      <div class="lbl" style="color:${t.muted}">${label}</div></div>
+    </div>`;
+  }).join('');
+
+  const chips = CHIPS.map(([label, key]) => {
+    const c = t[key];
+    return `<span class="chip" style="background:${soft(t, c)};color:${t.text}">${label}</span>`;
+  }).join('');
+
+  const badges = [
+    ['已到期', 'danger'], ['今天', 'warning'], ['3 天后', 'primary'], ['12/24', 'muted']
+  ].map(([label, key]) => {
+    const c = t[key];
+    return `<span class="chip" style="background:${soft(t, c)};color:${c};font-weight:600">${label}</span>`;
+  }).join('');
+
+  const headerRow = `<div class="hdr"><span class="hi" style="color:${t.accent}">▤</span>
+      <span style="color:${t.text};font-weight:600">学习数据</span>
+      <span style="color:${t.accent};opacity:.85;font-size:11.5px">查看全部</span></div>`;
+
+  const roles = ['primary','accent','success','warning','danger'].map(k =>
+    `<div class="role"><i style="background:${t[k]}"></i>${k}<br>${t[k].slice(1)}<div class="soft" style="background:${soft(t,t[k])};border-radius:0 0 6px 6px"></div></div>`
+  ).join('');
+
+  return `<section class="theme" style="background:${t.bg};border-color:${t.divider}">
+    <div class="head"><b style="color:${t.text}">${t.name}</b>
+      <span style="color:${t.muted}">bg ${t.bg.slice(1)} · surface ${t.surface.slice(1)} · primary ${t.primary.slice(1)} · accent ${t.accent.slice(1)}</span></div>
+    <div class="cards">${cards}</div>
+    ${headerRow}
+    <div class="chips" style="margin-top:8px">${chips}</div>
+    <div class="chips">${badges}</div>
+    <div class="roles">${roles}</div>
+  </section>`;
+}).join('');
+</script>
+</body>
+</html>

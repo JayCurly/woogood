@@ -1,5 +1,21 @@
 ﻿import 'package:material_ui/material_ui.dart';
 
+/// 主题 id → 开屏用的那张脸。
+String faceIdForPalette(String paletteId) => switch (paletteId) {
+  'wen' => 'wen',
+  'woogood' => 'woo',
+  'good' => 'good',
+  _ => 'gu',
+};
+
+/// 主题 id → 开屏下面写的名字。
+String faceLabelForPalette(String paletteId) => switch (paletteId) {
+  'wen' => '温',
+  'woogood' => 'Woo',
+  'good' => 'Good',
+  _ => '故',
+};
+
 /// 四个桌面图标的预览画法。
 ///
 /// 几何和 Android 那边的矢量图（`tool/generate_icons.py` 生成）逐点一致，

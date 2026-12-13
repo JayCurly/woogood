@@ -5,6 +5,7 @@ import '../app_controller.dart';
 import '../services/window_theme.dart';
 import 'home_shell.dart';
 import 'theme/app_theme.dart';
+import 'widgets/splash_screen.dart';
 
 class StudyApp extends StatelessWidget {
   const StudyApp({super.key, required this.controller});
@@ -28,7 +29,12 @@ class StudyApp extends StatelessWidget {
               data: media.copyWith(
                 textScaler: TextScaler.linear(controller.textScale),
               ),
-              child: child ?? const SizedBox.shrink(),
+              child: SplashGate(
+                paletteId: palette.id,
+                background: palette.background,
+                ink: palette.text,
+                child: child ?? const SizedBox.shrink(),
+              ),
             );
           },
           home: HomeShell(controller: controller),

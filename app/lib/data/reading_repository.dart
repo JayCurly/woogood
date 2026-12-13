@@ -6,10 +6,17 @@ import 'package:uuid/uuid.dart';
 import 'app_database.dart';
 
 /// 客观题类型。
+///
+/// 与考试对应关系（见 `docs/reading-types.md`）：
+/// - 四六级：仔细阅读（reading）、选词填空（bankedCloze）、长篇阅读（matching）
+/// - 考研一：阅读理解（reading）、完形填空（cloze）、七选五（newType）
+/// - 考研二：阅读理解（reading）、完形填空（cloze）、多项对应（newType）
 enum ExerciseType {
   reading('reading', '阅读理解'),
   cloze('cloze', '完形填空'),
-  newType('newtype', '七选五');
+  bankedCloze('banked', '选词填空'),
+  matching('matching', '长篇阅读'),
+  newType('newtype', '新题型');
 
   const ExerciseType(this.id, this.label);
 
@@ -22,6 +29,92 @@ enum ExerciseType {
       orElse: () => ExerciseType.reading,
     );
   }
+}
+
+/// 选词填空的词库存在正文末尾，用这个标记分隔，避免改数据库结构。
+const wordBankMarker = '\n\n[[BANK]]';
+
+/// 全文翻译也存在正文末尾，答完题后才展示。
+const translationMarker = '\n\n[[ZH]]';
+
+/// 拆开正文、词库和翻译。
+class ArticleBody {
+  const ArticleBody({
+    required this.body,
+    this.bank = const {},
+    this.translations = const [],
+  });
+
+  final String body;
+  final Map<String, String> bank;
+  final List<String> translations;
+}
+
+ArticleBody parseArticleBody(String raw) {
+  var rest = raw;
+  var bank = const <String, String>{};
+  var translations = const <String>[];
+
+  final zhIndex = rest.indexOf(translationMarker);
+  if (zhIndex >= 0) {
+    final payload = rest.substring(zhIndex + translationMarker.length).trim();
+    rest = rest.substring(0, zhIndex);
+    translations = _decodeTranslations(payload);
+  }
+
+  final bankIndex = rest.indexOf(wordBankMarker);
+  if (bankIndex >= 0) {
+    final payload = rest.substring(bankIndex + wordBankMarker.length).trim();
+    rest = rest.substring(0, bankIndex);
+    bank = _decodeBank(payload);
+  }
+
+  return ArticleBody(body: rest, bank: bank, translations: translations);
+}
+
+Map<String, String> _decodeBank(String payload) {
+  try {
+    final decoded = jsonDecode(payload);
+    if (decoded is Map) {
+      final bank = <String, String>{};
+      for (final entry in decoded.entries) {
+        bank[entry.key.toString()] = entry.value.toString();
+      }
+      return bank;
+    }
+  } on FormatException {
+    // 词库坏了就当没有，正文照常显示。
+  }
+  return const {};
+}
+
+List<String> _decodeTranslations(String payload) {
+  try {
+    final decoded = jsonDecode(payload);
+    if (decoded is List) {
+      return [
+        for (final item in decoded)
+          if (item is String && item.trim().isNotEmpty) item.trim(),
+      ];
+    }
+  } on FormatException {
+    // 翻译坏了就当作没有。
+  }
+  return const [];
+}
+
+/// 按空行切段；模型偶尔只用一个换行分段，这时退化为按行切。
+List<String> splitParagraphs(String body) {
+  List<String> split(RegExp pattern) => body
+      .split(pattern)
+      .map((part) => part.trim())
+      .where((part) => part.isNotEmpty)
+      .toList();
+
+  final paragraphs = split(RegExp(r'\n\s*\n'));
+  if (paragraphs.length > 1) return paragraphs;
+  final lines = split(RegExp(r'\n'));
+  return lines.length > 1 ? lines : paragraphs;
 }
 
 class ReadingQuestion {

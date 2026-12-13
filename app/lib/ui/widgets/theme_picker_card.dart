@@ -150,6 +150,8 @@ class _PaletteTile extends StatelessWidget {
                     children: [
                       Text(
                         palette.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color: palette.text,
                           fontWeight: FontWeight.w700,
@@ -157,13 +159,24 @@ class _PaletteTile extends StatelessWidget {
                       ),
                       Text(
                         palette.subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(color: palette.muted, fontSize: 11),
                       ),
                     ],
                   ),
                 ),
-                if (selected)
-                  Icon(Icons.check_circle, size: 18, color: palette.primary),
+                // 固定预留勾的位置，选中与否都不改变文字宽度，避免某个主题多出一行。
+                SizedBox(
+                  width: 18,
+                  child: selected
+                      ? Icon(
+                          Icons.check_circle,
+                          size: 18,
+                          color: palette.primary,
+                        )
+                      : null,
+                ),
               ],
             ),
             const SizedBox(height: 12),

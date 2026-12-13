@@ -5,7 +5,9 @@ import '../services/exam_level.dart';
 import '../services/onboarding.dart';
 import 'theme/app_spacing.dart';
 
-/// 首次启动的 4 屏引导。设置里也可以重新打开。
+/// 首次启动的引导。设置里也可以重新打开。
+///
+/// 先选目标，再讲清楚「怎么用」和「什么在电脑上」，不去堆功能介绍。
 class OnboardingPage extends StatefulWidget {
   const OnboardingPage({
     super.key,
@@ -35,19 +37,32 @@ class _OnboardingPageState extends State<OnboardingPage> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final scheme = Theme.of(context).colorScheme;
     return Scaffold(
       body: SafeArea(
         child: Column(
           children: [
-            Align(
-              alignment: Alignment.centerRight,
-              child: Padding(
-                padding: const EdgeInsets.only(right: 8, top: 4),
-                child: TextButton(
-                  onPressed: _finish,
-                  child: Text(widget.firstRun ? '跳过' : '关闭'),
-                ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 8, 0),
+              child: Row(
+                children: [
+                  Text(
+                    '温故',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: scheme.primary,
+                    ),
+                  ),
+                  const Spacer(),
+                  if (_index < _lastIndex)
+                    TextButton(
+                      onPressed: _finish,
+                      child: Text(widget.firstRun ? '跳过' : '关闭'),
+                    )
+                  else
+                    const SizedBox(height: 40),
+                ],
               ),
             ),
             Expanded(
@@ -55,75 +70,54 @@ class _OnboardingPageState extends State<OnboardingPage> {
                 controller: _pages,
                 onPageChanged: (value) => setState(() => _index = value),
                 children: [
-                  _Slide(
-                    icon: Icons.auto_stories_outlined,
-                    title: '欢迎使用温故',
-                    body: '背单词、做阅读、练写作，再加上收藏与批注，一个 App 就够了。',
-                    bullets: const [
-                      '单词按遗忘曲线安排复习',
-                      '阅读和写作由 AI 生成，每天一篇',
-                      '选中的句子和单词随手收藏',
-                    ],
-                  ),
-                  _Slide(
-                    icon: Icons.phone_android_outlined,
-                    title: '先本地用，不登录也行',
-                    body:
-                        '不登录也能背单词，记录先存在这台设备上。'
-                        '等你想在手机和电脑之间同步，再注册账号。',
-                    bullets: const ['不联网也能复习', '数据只保存在本机', '想同步时随时登录'],
-                  ),
-                  _Slide(
-                    icon: Icons.cloud_outlined,
-                    title: '云同步：两台设备一份记录',
-                    body:
-                        '服务器地址和密钥已经填好，你只需要注册自己的账号。'
-                        '每个人的账号互相看不到对方的数据。',
-                    bullets: const [
-                      '手机和电脑用同一个账号登录',
-                      '注册时如果要求验证邮箱，去邮箱点确认链接再回来登录',
-                    ],
-                  ),
-                  _LevelSlide(
+                  _GoalSlide(
                     level: _level,
                     onChanged: (value) => setState(() => _level = value),
                   ),
+                  const _LoopSlide(),
+                  const _SyncSlide(),
+                  const _AiSlide(),
                 ],
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.page,
-                8,
-                AppSpacing.page,
-                20,
-              ),
+              padding: const EdgeInsets.fromLTRB(20, 6, 20, 20),
               child: Column(
                 children: [
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       for (var i = 0; i <= _lastIndex; i++)
-                        Container(
-                          width: i == _index ? 18 : 6,
+                        AnimatedContainer(
+                          duration: const Duration(milliseconds: 180),
+                          width: i == _index ? 20 : 6,
                           height: 6,
                           margin: const EdgeInsets.symmetric(horizontal: 3),
                           decoration: BoxDecoration(
                             color: i == _index
-                                ? colors.primary
-                                : colors.outlineVariant,
+                                ? scheme.primary
+                                : scheme.outlineVariant,
                             borderRadius: BorderRadius.circular(3),
                           ),
                         ),
                     ],
                   ),
                   const SizedBox(height: 16),
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton(
-                      onPressed: _index == _lastIndex ? _finish : _next,
-                      child: Text(_index == _lastIndex ? '开始使用' : '下一步'),
-                    ),
+                  Row(
+                    children: [
+                      if (_index > 0)
+                        OutlinedButton(
+                          onPressed: _back,
+                          child: const Text('上一步'),
+                        ),
+                      if (_index > 0) const SizedBox(width: 12),
+                      Expanded(
+                        child: FilledButton(
+                          onPressed: _index == _lastIndex ? _finish : _next,
+                          child: Text(_index == _lastIndex ? '开始使用' : '下一步'),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -141,6 +135,13 @@ class _OnboardingPageState extends State<OnboardingPage> {
     );
   }
 
+  void _back() {
+    _pages.previousPage(
+      duration: const Duration(milliseconds: 260),
+      curve: Curves.easeOut,
+    );
+  }
+
   Future<void> _finish() async {
     await widget.controller.setExamLevel(_level);
     await OnboardingStore.complete();
@@ -149,75 +150,54 @@ class _OnboardingPageState extends State<OnboardingPage> {
   }
 }
 
-class _Slide extends StatelessWidget {
-  const _Slide({
+/// 每一屏共用的骨架：图标、标题、正文、内容区。
+class _SlideScaffold extends StatelessWidget {
+  const _SlideScaffold({
     required this.icon,
     required this.title,
-    required this.body,
-    this.bullets = const [],
+    required this.subtitle,
+    this.child,
   });
 
   final IconData icon;
   final String title;
-  final String body;
-  final List<String> bullets;
+  final String subtitle;
+  final Widget? child;
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final scheme = Theme.of(context).colorScheme;
     return Center(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 32),
+        padding: const EdgeInsets.symmetric(horizontal: 28),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 460),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Container(
-                width: 88,
-                height: 88,
+                width: 64,
+                height: 64,
                 decoration: BoxDecoration(
-                  color: colors.primary.withValues(alpha: 0.10),
+                  color: scheme.primary.withValues(alpha: 0.10),
                   shape: BoxShape.circle,
                 ),
-                child: Icon(icon, size: 42, color: colors.primary),
+                child: Icon(icon, size: 30, color: scheme.primary),
               ),
-              const SizedBox(height: 28),
+              const SizedBox(height: 20),
               Text(
                 title,
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.headlineSmall,
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
               Text(
-                body,
+                subtitle,
                 textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodyLarge,
+                style: Theme.of(context).textTheme.bodyMedium
+                    ?.copyWith(color: scheme.onSurfaceVariant, height: 1.5),
               ),
-              if (bullets.isNotEmpty) ...[
-                const SizedBox(height: 24),
-                for (final bullet in bullets)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Icon(
-                          Icons.check_circle_outline,
-                          size: 18,
-                          color: colors.primary,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            bullet,
-                            style: Theme.of(context).textTheme.bodyMedium,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-              ],
+              if (child != null) ...[const SizedBox(height: 24), child!],
             ],
           ),
         ),
@@ -226,96 +206,243 @@ class _Slide extends StatelessWidget {
   }
 }
 
-class _LevelSlide extends StatelessWidget {
-  const _LevelSlide({required this.level, required this.onChanged});
+class _GoalSlide extends StatelessWidget {
+  const _GoalSlide({required this.level, required this.onChanged});
 
   final ExamLevel level;
   final ValueChanged<ExamLevel> onChanged;
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 32),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 460),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 88,
-                height: 88,
-                decoration: BoxDecoration(
-                  color: colors.primary.withValues(alpha: 0.10),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  Icons.flag_outlined,
-                  size: 42,
-                  color: colors.primary,
-                ),
-              ),
-              const SizedBox(height: 28),
-              Text(
-                '选择你的考试目标',
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.headlineSmall,
-              ),
-              const SizedBox(height: 12),
-              Text(
-                '阅读的篇幅、写作的字数和题目难度会按目标调整，之后可以在设置里改。',
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodyLarge,
-              ),
-              const SizedBox(height: 24),
-              Wrap(
-                spacing: 10,
-                runSpacing: 10,
-                alignment: WrapAlignment.center,
-                children: [
-                  for (final item in ExamLevel.values)
-                    ChoiceChip(
-                      label: Text(item.label),
-                      selected: item == level,
-                      onSelected: (_) => onChanged(item),
+    final scheme = Theme.of(context).colorScheme;
+    return _SlideScaffold(
+      icon: Icons.flag_outlined,
+      title: '先选你的目标',
+      subtitle: '阅读篇幅、作文词数和题目难度都按它来，之后可以在设置里改。',
+      child: Column(
+        children: [
+          for (final item in ExamLevel.values)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: InkWell(
+                onTap: () => onChanged(item),
+                borderRadius: BorderRadius.circular(AppSpacing.buttonRadius),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
+                  decoration: BoxDecoration(
+                    color: item == level
+                        ? scheme.primary.withValues(alpha: 0.08)
+                        : null,
+                    borderRadius: BorderRadius.circular(
+                      AppSpacing.buttonRadius,
                     ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Text(
-                '当前：${level.examName} · 阅读约 ${level.readingWords} 词 · 作文约 ${level.writingWords} 词',
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-              const SizedBox(height: 28),
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: colors.surfaceContainerHighest.withValues(alpha: 0.5),
-                  borderRadius: BorderRadius.circular(AppSpacing.radius),
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(
-                      Icons.computer_outlined,
-                      size: 20,
-                      color: colors.primary,
+                    border: Border.all(
+                      color: item == level
+                          ? scheme.primary
+                          : scheme.outlineVariant,
+                      width: item == level ? 1.6 : 1,
                     ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        'AI 生成需要一台填了 Key 的电脑；手机只读取同步过来的文章和范文。',
-                        style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        item == level
+                            ? Icons.check_circle
+                            : Icons.circle_outlined,
+                        size: 20,
+                        color: item == level ? scheme.primary : scheme.outline,
                       ),
-                    ),
-                  ],
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              item.examName,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              '阅读约 ${item.readingWords} 词 · 作文约 ${item.writingWords} 词',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ],
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LoopSlide extends StatelessWidget {
+  const _LoopSlide();
+
+  @override
+  Widget build(BuildContext context) {
+    return const _SlideScaffold(
+      icon: Icons.today_outlined,
+      title: '每天三步：背、读、写',
+      subtitle: '不用自己安排，首页会给一份当天的计划。',
+      child: Column(
+        children: [
+          _MiniRow(
+            icon: Icons.checklist_rounded,
+            title: '今日计划',
+            detail: '按剩余时间排好要背的词，做完就结束',
           ),
-        ),
+          _MiniRow(
+            icon: Icons.school_outlined,
+            title: '单词复习',
+            detail: '三档自评：不认识 / 模糊 / 认识',
+          ),
+          _MiniRow(
+            icon: Icons.menu_book_outlined,
+            title: '阅读与写作',
+            detail: '每天一篇，答完题可以看逐段中文翻译',
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SyncSlide extends StatelessWidget {
+  const _SyncSlide();
+
+  @override
+  Widget build(BuildContext context) {
+    return const _SlideScaffold(
+      icon: Icons.devices_outlined,
+      title: '记录跟着你走',
+      subtitle: '手机和电脑用同一个账号，背到哪同步到哪。',
+      child: Column(
+        children: [
+          _MiniRow(
+            icon: Icons.offline_bolt_outlined,
+            title: '不登录也能用',
+            detail: '先存在本机，之后随时登录同步',
+          ),
+          _MiniRow(
+            icon: Icons.person_outline,
+            title: '注册自己的账号',
+            detail: '服务器已内置，填邮箱密码即可；账号之间互不可见',
+          ),
+          _MiniRow(
+            icon: Icons.lock_outline,
+            title: 'AI Key 不在云端',
+            detail: '只留在你自己的电脑上，不会同步给别人',
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AiSlide extends StatelessWidget {
+  const _AiSlide();
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return _SlideScaffold(
+      icon: Icons.computer_outlined,
+      title: '电脑生成，手机来学',
+      subtitle: 'AI 出题需要 Key，Key 只填在一台电脑上。',
+      child: Column(
+        children: [
+          const _MiniRow(
+            icon: Icons.laptop_mac_outlined,
+            title: '电脑负责生成',
+            detail: '设置 → AI 与云同步，填 Base URL、Key 和模型名',
+          ),
+          const _MiniRow(
+            icon: Icons.phone_android_outlined,
+            title: '手机只读取',
+            detail: '同步过来的文章、范文照样能做题和收藏',
+          ),
+          const _MiniRow(
+            icon: Icons.sync_alt,
+            title: '扇贝 Key 可选',
+            detail: '想自动拉取今日错词，再到「数据与关于 → 扇贝同步」填',
+          ),
+          const SizedBox(height: 12),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: scheme.surfaceContainerHighest.withValues(alpha: 0.5),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Text(
+              '没配 AI 也不影响背单词；所有 AI 开关默认关闭，不启用不产生费用。',
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MiniRow extends StatelessWidget {
+  const _MiniRow({
+    required this.icon,
+    required this.title,
+    required this.detail,
+  });
+
+  final IconData icon;
+  final String title;
+  final String detail;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: scheme.primary.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(icon, size: 19, color: scheme.primary),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  detail,
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(height: 1.45),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

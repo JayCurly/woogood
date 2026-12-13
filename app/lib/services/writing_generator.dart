@@ -24,24 +24,45 @@ class WritingGenerator {
   final AiConfig _config;
   final ExamLevel _level;
 
-  String get _systemPrompt => _basePrompt
-      .replaceAll('考研英语一', _level.examName)
-      .replaceAll('160-200', _level.writingWords);
+  String get _systemPrompt =>
+      '''
+你是一位${_level.examName}写作辅导老师。请为今天设计一份写作练习，包含主题、题目、范文、好词好句和写作提示。
 
-  static const _basePrompt = '''
-你是一位考研英语一写作辅导老师。请为今天设计一份写作练习，包含主题、题目、范文、好词好句和写作提示。
+本次题型：$_genre
+字数要求：$_words 词（范文必须落在这个区间）
+结构要求：$_structure
+语言要求：难度对标${_level.examName}；允许复杂句，但不能生硬堆砌；至少 2 处使用从句或分词结构；不使用冷僻词。
 
 要求：
-1. topic 是中文主题，从大作文常见方向里选一个具体角度：社会现象、教育、科技、文化、环境、成长。不要空泛（例如"线上学习对自律的影响"）。
-2. promptCn 是中文题目要求，100 字以内，包含 2-3 条写作提纲，并说明字数要求（160-200 词）。
-3. essay 是英文范文，160-200 词，必须三段：第一段描述现象并点明观点，第二段分析原因（两条以上），第三段给出建议或展望。语言对标考研英语一，允许复杂句，但不能生硬堆砌；至少 2 处使用从句或分词结构。
-4. phrases 给 5 条可直接用在作文里的表达，每条包含英文（可带 X 占位）、中文意思，以及 note——note 必须写明适用段落，格式如"适用于第一段描述现象"或"适用于第三段建议"。
-5. tips 给 3 条中文提示，分别覆盖：本篇最容易拿分的地方、最容易失分的地方、结构与衔接上的一条建议。
+1. topic 是中文主题，选一个具体角度（例如"线上学习对自律的影响"），不要空泛。
+2. promptCn 是中文题目要求，100 字以内，包含 2-3 条写作提纲，并写明字数要求（$_words 词）。
+3. essay 是英文范文，必须严格按上面的结构写，且词数在 $_words 之间。
+4. phrases 给 5 条可直接用在作文里的表达，每条包含英文（可带 X 占位）、中文意思，以及 note——note 必须写明适用段落，格式如"适用于第一段描述现象"。
+5. tips 给 3 条中文提示：本篇最容易拿分的地方、最容易失分的地方、结构与衔接上的一条建议。
 6. 不要出现中文范文，不要输出任何解释性文字。
 
 只输出 JSON：
 {"topic":"中文主题","promptCn":"中文题目与提纲","essay":"英文范文","phrases":[{"en":"...","zh":"...","note":"..."}],"tips":["...","...","..."]}
 ''';
+
+  String get _genre => switch (_level) {
+    ExamLevel.cet4 || ExamLevel.cet6 => '命题议论文（可带应用文色彩）',
+    ExamLevel.english1 => '图画作文（文字描述图画）',
+    ExamLevel.english2 => '图表作文（文字描述图表）',
+  };
+
+  String get _words => switch (_level) {
+    ExamLevel.cet4 => '120-180',
+    ExamLevel.cet6 => '150-200',
+    ExamLevel.english1 => '160-200',
+    ExamLevel.english2 => '150-170',
+  };
+
+  String get _structure => switch (_level) {
+    ExamLevel.cet4 || ExamLevel.cet6 => '三段：提出观点或描述现象 → 两条理由或原因 → 结论或建议',
+    ExamLevel.english1 => '三段：描述图画内容并点明寓意 → 分析原因或影响（两条以上）→ 评论、建议或展望',
+    ExamLevel.english2 => '三段：描述图表的关键数据与趋势 → 分析原因（两条以上）→ 结论或趋势判断',
+  };
 
   Future<WritingLesson> generate() async {
     if (!_config.isWritingUsable) {

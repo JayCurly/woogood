@@ -12,8 +12,8 @@ import 'data/shanbay_definitions.dart';
 import 'data/study_repository.dart';
 import 'data/writing_repository.dart';
 import 'services/cloud_config.dart';
-import 'services/icon_switch.dart';
 import 'services/onboarding.dart';
+import 'services/shanbay_api.dart';
 import 'services/sync_service.dart';
 import 'ui/study_app.dart';
 
@@ -67,7 +67,6 @@ Future<void> main() async {
     // 云同步配置只读本机，不联网，因此不会拖慢启动。
     final cloudConfigured = await CloudConfig.loadConfig();
     await OnboardingStore.load();
-    await IconSwitch.load();
 
     final controller = AppController(
       repository: repository,
@@ -101,8 +100,16 @@ Future<void> main() async {
 
     runApp(StudyApp(controller: controller));
 
-    // 图标是手动选择的，启动时对齐一次，防止系统里残留旧选择。
-    unawaited(IconSwitch.apply());
+    // 开了「启动时自动拉取」才联网，没填 Key 时直接跳过。
+    unawaited(() async {
+      try {
+        if (!await ShanbayApi.autoFetchEnabled()) return;
+        if ((await ShanbayApi.loadKey()).isEmpty) return;
+        await controller.fetchShanbayToday();
+      } catch (error) {
+        debugPrint('扇贝自动拉取失败：$error');
+      }
+    }());
 
     // 界面已经显示，再在后台初始化云同步；失败只记录日志，不影响使用。
     if (cloudConfigured) {

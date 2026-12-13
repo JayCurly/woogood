@@ -20,7 +20,6 @@ import 'data/writing_repository.dart';
 import 'services/ai_config.dart';
 import 'services/display_preferences.dart';
 import 'services/exam_level.dart';
-import 'services/icon_switch.dart';
 import 'services/nav_preferences.dart';
 import 'services/notification_service.dart';
 import 'services/pronunciation_service.dart';
@@ -28,6 +27,7 @@ import 'services/push_preferences.dart';
 import 'services/reading_generator.dart';
 import 'services/review_key_preferences.dart';
 import 'services/review_preferences.dart';
+import 'services/shanbay_api.dart';
 import 'services/sync_service.dart';
 import 'services/word_enricher.dart';
 import 'services/writing_generator.dart';
@@ -112,15 +112,6 @@ class AppController extends ChangeNotifier {
   int get aiUsageToday => _aiUsageToday;
   int get aiWritingUsageToday => _aiWritingUsageToday;
   String get themeId => _themeId;
-
-  /// 桌面图标：`wen` / `gu` / `woo` / `good`，与主题独立。
-  String get iconId => IconSwitch.current;
-
-  Future<void> setAppIcon(String id) async {
-    if (IconSwitch.current == id) return;
-    await IconSwitch.select(id);
-    notifyListeners();
-  }
 
   /// 进入新单词时是否自动发音（仅本机）。
   bool get autoSpeak => _autoSpeak;
@@ -642,6 +633,32 @@ class AppController extends ChangeNotifier {
     return Future.value(_repository.previewShanbayCsv(bytes, fileName));
   }
 
+  /// 用扇贝 API 拉取今天的错词，直接写库，不用再导出 CSV。
+  Future<ShanbayImportOutcome> fetchShanbayToday() async {
+    final key = await ShanbayApi.loadKey();
+    if (key.isEmpty) {
+      throw ShanbayException('还没有填写扇贝 API Key');
+    }
+    final snapshot = await ShanbayApi.fetchToday(key);
+    if (snapshot.unknownWords == 0) {
+      return ShanbayImportOutcome(snapshot: snapshot);
+    }
+    final result = await _runBusy(() async {
+      final preview = _repository.previewShanbayCsv(
+        utf8.encode(snapshot.csv),
+        '扇贝 API',
+      );
+      if (!preview.isValid) {
+        throw ShanbayException(
+          preview.errors.isEmpty ? '没有可导入的词' : preview.errors.first,
+        );
+      }
+      return _repository.importPreview(preview);
+    });
+    await refresh();
+    return ShanbayImportOutcome(snapshot: snapshot, result: result);
+  }
+
   /// 选择扇贝释义 JSON 并解析，不写库。
   Future<DefinitionImport?> pickDefinitions() async {
     final picked = await FilePicker.pickFile(
@@ -785,4 +802,12 @@ class AppController extends ChangeNotifier {
     pronunciation.dispose();
     super.dispose();
   }
+}
+
+/// 扇贝 API 拉取的结果：快照信息 + 实际写库的统计（没有错词时 result 为 null）。
+class ShanbayImportOutcome {
+  const ShanbayImportOutcome({required this.snapshot, this.result});
+
+  final ShanbaySnapshot snapshot;
+  final ImportResult? result;
 }

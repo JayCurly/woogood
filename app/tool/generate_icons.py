@@ -45,60 +45,25 @@ HAIR = "M22,14 L36,38 L50,14 L64,38 L78,14"
 BIG_ARC = "M50,61 Q64,47 78,61"
 SMALL_ARC = "M22,62 Q31,52 40,62"
 
-# 四个图标：字体色 = 主题 primary，嘴 = accent，深色主题的瞳孔 = background
-ICONS = [
-    dict(
-        id="wen", alias="Wen", bg="#FBF5E8",
-        paths=lambda: [
-            stroke(HAIR, "#9E5228", 8),
-            fill(circle(64, 58, 15.5), "#E0CBA8"),
-            fill(circle(66, 60, 5.7), "#2B2116"),
-            fill(circle(31, 60, 10), "#E0CBA8"),
-            fill(circle(31, 62, 3.7), "#2B2116"),
-            stroke("M44,77 Q49,82 54,77", "#BF7420", 5.2),
-        ],
-    ),
-    dict(
-        id="gu", alias="Gu", bg="#FAF7F1",
-        paths=lambda: [
-            stroke(HAIR, "#2F5D50", 8),
-            # 墨印：眼盘实心，瞳孔用底色"挖白"
-            fill(circle(64, 58, 15.5), "#2F5D50"),
-            fill(circle(65, 59, 5.6), "#FAF7F1"),
-            fill(circle(31, 60, 10), "#2F5D50"),
-            fill(circle(31, 61, 3.8), "#FAF7F1"),
-            # 老花镜：横梁 + 两条镜腿
-            stroke("M41,59 L48.5,59", "#2F5D50", 4.5),
-            stroke("M21,59 L15,59", "#2F5D50", 4),
-            stroke("M79.5,59 L85.5,59", "#2F5D50", 4),
-            # 抿嘴：一条横线，砖红
-            stroke("M42,78.5 L56,78.5", "#B4453A", 5.5),
-        ],
-    ),
-    dict(
-        id="woo", alias="Woo", bg="#14161C",
-        paths=lambda: [
-            stroke(HAIR, "#7554F2", 8),
-            stroke(BIG_ARC, "#ECEAF5", 6.5),      # 弯眼（眨的那只）
-            fill(circle(31, 60, 10), "#ECEAF5"),
-            fill(circle(31, 61, 3.7), "#14161C"),
-            fill(circle(49, 79.5, 4.6), "#22D3EE"),  # 小圆嘴
-        ],
-    ),
-    dict(
-        id="good", alias="Good", bg="#16120C",
-        paths=lambda: [
-            stroke(HAIR, "#E8B34B", 8),
-            stroke(BIG_ARC, "#F5EEE2", 6.5),
-            stroke(SMALL_ARC, "#F5EEE2", 6.5),
-            fill("M37,75 L61,75 Q61,87 49,87 Q37,87 37,75 Z", "#F0724E"),  # 大张口
-        ],
-    ),
-]
+# 只保留一个桌面图标：全象牙白（单色 + 挖白），跟着 exe 走，不再运行时切换。
+# 四个主题的脸放在开屏动画里，见 lib/ui/widgets/splash_screen.dart。
+APP_ICON = {
+    "id": "ivory",
+    "bg": "#14161C",
+    "paths": [
+        stroke(HAIR, "#ECEAF5", 8),
+        # 眼盘象牙白，瞳孔挖成底色 —— 单色木刻的逻辑
+        fill(circle(64, 58, 15.5), "#ECEAF5"),
+        fill(circle(66, 60, 5.7), "#14161C"),
+        fill(circle(31, 60, 10), "#ECEAF5"),
+        fill(circle(31, 62, 3.7), "#14161C"),
+        stroke("M44,77 Q49,82 54,77", "#ECEAF5", 5.2),
+    ],
+}
 
 
 def vector(icon):
-    body = "\n".join(icon["paths"]())
+    body = "\n".join(icon["paths"])
     return f'''<?xml version="1.0" encoding="utf-8"?>
 <!-- 由 tool/generate_icons.py 生成，不要手改 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
@@ -151,25 +116,25 @@ def alias(icon, enabled):
 
 
 def main():
+    icon = APP_ICON
     (RES / "drawable").mkdir(parents=True, exist_ok=True)
     (RES / "mipmap-anydpi-v26").mkdir(parents=True, exist_ok=True)
 
-    for icon in ICONS:
-        (RES / "drawable" / f"ic_launcher_bg_{icon['id']}.xml").write_text(
-            bg_drawable(icon), encoding="utf-8")
-        (RES / "drawable" / f"ic_face_{icon['id']}_fg.xml").write_text(
-            vector(icon), encoding="utf-8")
-        (RES / "mipmap-anydpi-v26" / f"ic_launcher_{icon['id']}.xml").write_text(
-            adaptive(icon), encoding="utf-8")
+    (RES / "drawable" / f"ic_launcher_bg_{icon['id']}.xml").write_text(
+        bg_drawable(icon), encoding="utf-8")
+    (RES / "drawable" / f"ic_face_{icon['id']}_fg.xml").write_text(
+        vector(icon), encoding="utf-8")
+    (RES / "mipmap-anydpi-v26" / f"ic_launcher_{icon['id']}.xml").write_text(
+        adaptive(icon), encoding="utf-8")
 
-    blocks = [alias(icon, icon["id"] == "gu") for icon in ICONS]
     src = MANIFEST.read_text(encoding="utf-8")
     pattern = re.compile(r"(<!-- ICON_ALIASES_START -->).*?(<!-- ICON_ALIASES_END -->)", re.S)
     if not pattern.search(src):
         raise SystemExit("AndroidManifest.xml 里找不到 ICON_ALIASES_START / END 标记")
-    src = pattern.sub(lambda m: f'{m.group(1)}\n' + "\n".join(blocks) + f'\n        {m.group(2)}', src)
+    # 不再需要 activity-alias：桌面图标只有一张
+    src = pattern.sub(lambda m: f'{m.group(1)}\n        <!-- 桌面图标固定为全象牙白，不再切换 -->\n        {m.group(2)}', src)
     MANIFEST.write_text(src, encoding="utf-8")
-    print(f"生成 {len(ICONS)} 套图标：{', '.join(i['id'] for i in ICONS)}")
+    print(f"生成桌面图标：{icon['id']}")
 
 
 if __name__ == "__main__":

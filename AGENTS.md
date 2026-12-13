@@ -21,6 +21,7 @@
 | `docs/development.md` | 环境、命令、约定、常见坑 |
 | `docs/architecture.md` | 分层、数据流、关键决策 |
 | `docs/database.md` | 本地表、云端表、迁移与同步 |
+| `docs/reading-types.md` | 各考试题型、篇幅、出题规则、翻译存储 |
 | `docs/update-guide.md` | 应用内更新与发版 |
 | `CONTRIBUTING.md` / `SECURITY.md` | 贡献与安全 |
 

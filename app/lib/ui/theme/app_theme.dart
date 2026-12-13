@@ -141,6 +141,14 @@ class AppColors extends ThemeExtension<AppColors> {
   Color get accent => palette.accent;
   Color get muted => palette.muted;
 
+  /// 语义色的淡底。
+  ///
+  /// 浅色主题（温、故）在米白上用 10%——再高就发脏；
+  /// 深色主题（Woo、Good）在近黑上用 18%，否则看不出是"有颜色"的。
+  Color soft(Color color, {double? alpha}) => color.withValues(
+    alpha: alpha ?? (palette.brightness == Brightness.dark ? 0.18 : 0.10),
+  );
+
   @override
   AppColors copyWith({AppPalette? palette}) {
     return AppColors(palette: palette ?? this.palette);
@@ -154,7 +162,11 @@ class AppColors extends ThemeExtension<AppColors> {
 }
 
 extension AppColorsContext on BuildContext {
-  AppColors get appColors => Theme.of(this).extension<AppColors>()!;
+  /// 没挂 AppColors 扩展的主题（例如测试里的裸 MaterialApp）回落到默认配色，
+  /// 避免一处 null 把整页打崩。
+  AppColors get appColors =>
+      Theme.of(this).extension<AppColors>() ??
+      const AppColors(palette: AppPalette.wengu);
 }
 
 ThemeData buildTheme(AppPalette palette) {
@@ -276,7 +288,11 @@ ThemeData buildTheme(AppPalette palette) {
       style: TextButton.styleFrom(foregroundColor: palette.primary),
     ),
     chipTheme: ChipThemeData(
-      backgroundColor: palette.primary.withValues(alpha: 0.08),
+      // 标签用强调色而不是主色：主色留给"操作"，强调色专门做点缀，
+      // 这样每套主题的第二个颜色才有地方出现。
+      backgroundColor: palette.accent.withValues(
+        alpha: palette.brightness == Brightness.dark ? 0.18 : 0.10,
+      ),
       labelStyle: TextStyle(color: palette.text, fontSize: 12),
       side: BorderSide.none,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),

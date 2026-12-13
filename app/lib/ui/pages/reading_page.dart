@@ -8,6 +8,8 @@ import '../theme/app_spacing.dart';
 import '../theme/app_theme.dart';
 import '../widgets/annotated_text.dart';
 import '../widgets/favorite_button.dart';
+import '../../services/exam_level.dart';
+import '../../services/reading_types.dart';
 
 class ReadingPage extends StatefulWidget {
   const ReadingPage({super.key, required this.controller});
@@ -33,6 +35,16 @@ class _ReadingPageState extends State<ReadingPage> {
     super.dispose();
   }
 
+  /// 按考试大纲给题型：四六级是仔细阅读/选词填空/长篇阅读，考研是阅读/完形/新题型。
+  List<ReadingTypeSpec> get _availableTypes =>
+      readingTypesFor(widget.controller.examLevel);
+
+  ExerciseType? get _effectivePendingType {
+    if (_pendingType == null) return null;
+    final types = _availableTypes.map((spec) => spec.type);
+    return types.contains(_pendingType) ? _pendingType : ExerciseType.reading;
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -42,12 +54,16 @@ class _ReadingPageState extends State<ReadingPage> {
         final article = controller.article;
         final config = controller.aiConfig;
         final enabled = config?.isReadingUsable ?? false;
+        final types = _availableTypes;
+        final pendingType = _effectivePendingType;
 
         if (article == null) {
           return _EmptyState(
             enabled: enabled,
             generating: controller.generatingArticle,
-            selectedType: _pendingType,
+            level: controller.examLevel,
+            selectedType: pendingType,
+            availableTypes: types,
             onSelectType: (type) => setState(() => _pendingType = type),
             onGenerate: _generate,
             error: _error,
@@ -71,6 +87,7 @@ class _ReadingPageState extends State<ReadingPage> {
             final articlePane = _ArticlePane(
               article: article,
               controller: widget.controller,
+              showTranslation: _result != null,
             );
             final questionPane = _QuestionPane(
               article: article,
@@ -85,65 +102,93 @@ class _ReadingPageState extends State<ReadingPage> {
               generating: controller.generatingArticle,
               error: _error,
             );
+            final toolbar = _Toolbar(
+              article: article,
+              articleCount: controller.recentArticles.length,
+              level: controller.examLevel,
+              selectedType: pendingType,
+              availableTypes: types,
+              onSelectType: (type) => setState(() => _pendingType = type),
+              onOpenHistory: _showHistory,
+              onGenerate: enabled ? _generate : null,
+              generating: controller.generatingArticle,
+            );
 
-            return SingleChildScrollView(
-              padding: const EdgeInsets.all(AppSpacing.page),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 1400),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      _Toolbar(
-                        article: article,
-                        articleCount: controller.recentArticles.length,
-                        onOpenHistory: _showHistory,
-                        onGenerate: enabled ? _generate : null,
-                        generating: controller.generatingArticle,
-                      ),
-                      const SizedBox(height: 16),
-                      wide
-                          ? Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Expanded(flex: 5, child: articlePane),
-                                const SizedBox(width: 24),
-                                Expanded(flex: 4, child: questionPane),
-                              ],
-                            )
-                          : Column(
-                              children: [
-                                SegmentedButton<int>(
-                                  segments: const [
-                                    ButtonSegment(
-                                      value: 0,
-                                      label: Text('原文'),
-                                      icon: Icon(
-                                        Icons.article_outlined,
-                                        size: 16,
-                                      ),
-                                    ),
-                                    ButtonSegment(
-                                      value: 1,
-                                      label: Text('题目'),
-                                      icon: Icon(Icons.quiz_outlined, size: 16),
-                                    ),
-                                  ],
-                                  selected: {_mobilePane},
-                                  onSelectionChanged: (selection) {
-                                    setState(
-                                      () => _mobilePane = selection.first,
-                                    );
-                                  },
-                                ),
-                                const SizedBox(height: 12),
-                                if (_mobilePane == 0)
-                                  articlePane
-                                else
-                                  questionPane,
-                              ],
+            // 宽屏：左右两栏各自滚动，滑原文不会带走题目。
+            if (wide) {
+              return Padding(
+                padding: const EdgeInsets.all(AppSpacing.page),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 1400),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        toolbar,
+                        const SizedBox(height: 16),
+                        Expanded(
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                flex: 5,
+                                child: _ScrollPane(child: articlePane),
+                              ),
+                              const SizedBox(width: 24),
+                              Expanded(
+                                flex: 4,
+                                child: _ScrollPane(child: questionPane),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            }
+
+            // 窄屏：原文和题目分成两页，用分段按钮切换；左右滑动也能切。
+            return GestureDetector(
+              onHorizontalDragEnd: (details) {
+                final velocity = details.primaryVelocity ?? 0;
+                if (velocity.abs() < 80) return;
+                final next = velocity < 0 ? 1 : 0;
+                if (next != _mobilePane) setState(() => _mobilePane = next);
+              },
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(AppSpacing.page),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 1400),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        toolbar,
+                        const SizedBox(height: 16),
+                        SegmentedButton<int>(
+                          segments: const [
+                            ButtonSegment(
+                              value: 0,
+                              label: Text('原文'),
+                              icon: Icon(Icons.article_outlined, size: 16),
                             ),
-                    ],
+                            ButtonSegment(
+                              value: 1,
+                              label: Text('题目'),
+                              icon: Icon(Icons.quiz_outlined, size: 16),
+                            ),
+                          ],
+                          selected: {_mobilePane},
+                          onSelectionChanged: (selection) {
+                            setState(() => _mobilePane = selection.first);
+                          },
+                        ),
+                        const SizedBox(height: 12),
+                        if (_mobilePane == 0) articlePane else questionPane,
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -155,7 +200,7 @@ class _ReadingPageState extends State<ReadingPage> {
   }
 
   Future<void> _generate() async {
-    final type = _pendingType ?? _randomType();
+    final type = _effectivePendingType ?? _randomType();
     setState(() => _error = null);
     try {
       await widget.controller.generateArticle(type);
@@ -166,8 +211,8 @@ class _ReadingPageState extends State<ReadingPage> {
   }
 
   ExerciseType _randomType() {
-    final types = ExerciseType.values;
-    return types[DateTime.now().millisecond % types.length];
+    final types = _availableTypes;
+    return types[DateTime.now().millisecond % types.length].type;
   }
 
   Future<void> _submit() async {
@@ -216,7 +261,7 @@ class _ReadingPageState extends State<ReadingPage> {
                       overflow: TextOverflow.ellipsis,
                     ),
                     subtitle: Text(
-                      '${article.exerciseType.label} · '
+                      '${readingTypeLabel(widget.controller.examLevel, article.exerciseType)} · '
                       '${local.month}月${local.day}日 · '
                       '${article.questions.length} 题',
                     ),
@@ -239,6 +284,10 @@ class _Toolbar extends StatelessWidget {
   const _Toolbar({
     required this.article,
     required this.articleCount,
+    required this.level,
+    required this.selectedType,
+    required this.availableTypes,
+    required this.onSelectType,
     required this.onOpenHistory,
     required this.onGenerate,
     required this.generating,
@@ -246,18 +295,31 @@ class _Toolbar extends StatelessWidget {
 
   final ReadingArticle article;
   final int articleCount;
+  final ExamLevel level;
+  final ExerciseType? selectedType;
+  final List<ReadingTypeSpec> availableTypes;
+  final ValueChanged<ExerciseType?> onSelectType;
   final VoidCallback onOpenHistory;
   final Future<void> Function()? onGenerate;
   final bool generating;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
+    return Wrap(
+      spacing: 10,
+      runSpacing: 8,
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         Text('每日练习', style: Theme.of(context).textTheme.titleLarge),
-        const SizedBox(width: 10),
-        Chip(label: Text(article.exerciseType.label)),
-        const Spacer(),
+        Chip(
+          label: Text(readingTypeLabel(level, article.exerciseType)),
+          visualDensity: VisualDensity.compact,
+        ),
+        _TypeMenu(
+          value: selectedType,
+          types: availableTypes,
+          onChanged: onSelectType,
+        ),
         if (articleCount > 1)
           TextButton.icon(
             onPressed: onOpenHistory,
@@ -275,11 +337,102 @@ class _Toolbar extends StatelessWidget {
   }
 }
 
+/// 选「换一篇」时生成的题型。当前文章的类型由左边的 Chip 显示。
+class _TypeMenu extends StatelessWidget {
+  const _TypeMenu({
+    required this.value,
+    required this.types,
+    required this.onChanged,
+  });
+
+  final ExerciseType? value;
+  final List<ReadingTypeSpec> types;
+  final ValueChanged<ExerciseType?> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Tooltip(
+      message: '选择「换一篇」时生成的题型',
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+        decoration: BoxDecoration(
+          border: Border.all(color: Theme.of(context).dividerColor),
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.tune, size: 15, color: scheme.primary),
+            const SizedBox(width: 6),
+            DropdownButtonHideUnderline(
+              child: DropdownButton<ExerciseType?>(
+                value: value,
+                isDense: true,
+                borderRadius: BorderRadius.circular(14),
+                style: TextStyle(fontSize: 13, color: scheme.onSurface),
+                icon: const Icon(Icons.expand_more, size: 18),
+                hint: const Text('随机', style: TextStyle(fontSize: 13)),
+                items: [
+                  const DropdownMenuItem<ExerciseType?>(
+                    value: null,
+                    child: Text('随机'),
+                  ),
+                  for (final spec in types)
+                    DropdownMenuItem<ExerciseType?>(
+                      value: spec.type,
+                      child: Text(spec.label),
+                    ),
+                ],
+                onChanged: onChanged,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 左右分栏时每栏自己的滚动区，互不影响。
+class _ScrollPane extends StatefulWidget {
+  const _ScrollPane({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_ScrollPane> createState() => _ScrollPaneState();
+}
+
+class _ScrollPaneState extends State<_ScrollPane> {
+  final _controller = ScrollController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scrollbar(
+      controller: _controller,
+      child: SingleChildScrollView(
+        controller: _controller,
+        padding: const EdgeInsets.only(bottom: 24, right: 4),
+        child: widget.child,
+      ),
+    );
+  }
+}
+
 class _EmptyState extends StatelessWidget {
   const _EmptyState({
     required this.enabled,
     required this.generating,
+    required this.level,
     required this.selectedType,
+    required this.availableTypes,
     required this.onSelectType,
     required this.onGenerate,
     required this.error,
@@ -287,7 +440,9 @@ class _EmptyState extends StatelessWidget {
 
   final bool enabled;
   final bool generating;
+  final ExamLevel level;
   final ExerciseType? selectedType;
+  final List<ReadingTypeSpec> availableTypes;
   final ValueChanged<ExerciseType?> onSelectType;
   final Future<void> Function() onGenerate;
   final String? error;
@@ -314,7 +469,7 @@ class _EmptyState extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               Text(
-                enabled ? '阅读 40 分、完形 10 分、七选五 10 分，三种客观题都可以练。选「随机」则由系统挑一种。' : '到「设置 → AI 出题」确认「阅读题」已开启，并填好 Base URL、API Key 和模型名。此功能默认关闭，不启用不产生费用。',
+                enabled ? '按学习目标提供题型（七选五只出现在考研英语里）；选「随机」则由系统挑一种。' : '到「设置 → AI 出题」确认「阅读题」已开启，并填好 Base URL、API Key 和模型名。此功能默认关闭，不启用不产生费用。',
                 textAlign: TextAlign.center,
               ),
               if (enabled) ...[
@@ -324,11 +479,11 @@ class _EmptyState extends StatelessWidget {
                   runSpacing: 10,
                   alignment: WrapAlignment.center,
                   children: [
-                    for (final type in ExerciseType.values)
+                    for (final spec in availableTypes)
                       _TypeChip(
-                        label: type.label,
-                        selected: selectedType == type,
-                        onTap: () => onSelectType(type),
+                        label: spec.label,
+                        selected: selectedType == spec.type,
+                        onTap: () => onSelectType(spec.type),
                       ),
                     _TypeChip(
                       label: '随机',
@@ -348,7 +503,9 @@ class _EmptyState extends StatelessWidget {
                         )
                       : const Icon(Icons.auto_awesome),
                   label: Text(
-                    generating ? '生成中…' : '生成${selectedType?.label ?? '随机'}练习',
+                    generating
+                        ? '生成中…'
+                        : '生成${selectedType == null ? '随机' : readingTypeLabel(level, selectedType!)}练习',
                   ),
                 ),
               ],
@@ -440,10 +597,15 @@ class _ErrorBanner extends StatelessWidget {
 }
 
 class _ArticlePane extends StatefulWidget {
-  const _ArticlePane({required this.article, required this.controller});
+  const _ArticlePane({
+    required this.article,
+    required this.controller,
+    this.showTranslation = false,
+  });
 
   final ReadingArticle article;
   final AppController controller;
+  final bool showTranslation;
 
   @override
   State<_ArticlePane> createState() => _ArticlePaneState();
@@ -531,6 +693,12 @@ class _ArticlePaneState extends State<_ArticlePane> {
   Widget build(BuildContext context) {
     final article = widget.article;
     final controller = widget.controller;
+    final extras = parseArticleBody(article.body);
+    final displayBody = extras.body;
+    final typeLabel = readingTypeLabel(
+      controller.examLevel,
+      article.exerciseType,
+    );
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.cardLarge),
@@ -553,9 +721,8 @@ class _ArticlePaneState extends State<_ArticlePane> {
                     kind: FavoriteKind.article,
                     refId: article.id,
                     title: article.title,
-                    subtitle:
-                        '${article.exerciseType.label} · ${article.wordCount} 词',
-                    content: article.body,
+                    subtitle: '$typeLabel · ${article.wordCount} 词',
+                    content: displayBody,
                     extra: {
                       'source': 'reading',
                       'instructions': article.instructions,
@@ -566,7 +733,7 @@ class _ArticlePaneState extends State<_ArticlePane> {
             ),
             const SizedBox(height: 6),
             Text(
-              '${article.exerciseType.label} · ${article.wordCount} 词 · '
+              '$typeLabel · ${article.wordCount} 词 · '
               '${article.createdAt.toLocal().month}月${article.createdAt.toLocal().day}日生成',
               style: Theme.of(context).textTheme.bodySmall,
             ),
@@ -579,7 +746,7 @@ class _ArticlePaneState extends State<_ArticlePane> {
             ],
             const Divider(height: 24),
             AnnotatedText(
-              text: article.body,
+              text: displayBody,
               annotations: _annotations,
               fontSize: 16,
               height: 1.85,
@@ -591,6 +758,120 @@ class _ArticlePaneState extends State<_ArticlePane> {
             Text(
               '选中文字后可以高亮、划线，或加入生词本。',
               style: Theme.of(context).textTheme.bodySmall,
+            ),
+            if (widget.showTranslation && extras.translations.isNotEmpty) ...[
+              const Divider(height: 32),
+              _TranslationList(
+                paragraphs: splitParagraphs(displayBody),
+                translations: extras.translations,
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 答完题后的对照翻译：一段英文对应一段中文，长按看中文，松手还原。
+class _TranslationList extends StatelessWidget {
+  const _TranslationList({
+    required this.paragraphs,
+    required this.translations,
+  });
+
+  final List<String> paragraphs;
+  final List<String> translations;
+
+  @override
+  Widget build(BuildContext context) {
+    final count = paragraphs.length < translations.length
+        ? paragraphs.length
+        : translations.length;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Icon(
+              Icons.translate,
+              size: 18,
+              color: Theme.of(context).colorScheme.primary,
+            ),
+            const SizedBox(width: 6),
+            Text('对照翻译', style: Theme.of(context).textTheme.titleSmall),
+            const Spacer(),
+            Text('长按段落看中文', style: Theme.of(context).textTheme.bodySmall),
+          ],
+        ),
+        const SizedBox(height: 10),
+        for (var index = 0; index < count; index++)
+          _TranslationParagraph(
+            english: paragraphs[index],
+            chinese: translations[index],
+            index: index + 1,
+          ),
+      ],
+    );
+  }
+}
+
+class _TranslationParagraph extends StatefulWidget {
+  const _TranslationParagraph({
+    required this.english,
+    required this.chinese,
+    required this.index,
+  });
+
+  final String english;
+  final String chinese;
+  final int index;
+
+  @override
+  State<_TranslationParagraph> createState() => _TranslationParagraphState();
+}
+
+class _TranslationParagraphState extends State<_TranslationParagraph> {
+  var _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onLongPressStart: (_) => setState(() => _pressed = true),
+      onLongPressEnd: (_) => setState(() => _pressed = false),
+      onLongPressCancel: () => setState(() => _pressed = false),
+      child: Container(
+        width: double.infinity,
+        margin: const EdgeInsets.only(bottom: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: _pressed
+              ? scheme.primary.withValues(alpha: 0.08)
+              : scheme.surfaceContainerHighest.withValues(alpha: 0.35),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            color: _pressed
+                ? scheme.primary.withValues(alpha: 0.35)
+                : Colors.transparent,
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '第 ${widget.index} 段',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              _pressed ? widget.chinese : widget.english,
+              style: TextStyle(
+                fontSize: 14,
+                height: 1.6,
+                color: _pressed ? scheme.onSurface : scheme.onSurfaceVariant,
+              ),
             ),
           ],
         ),
@@ -625,6 +906,11 @@ class _QuestionPane extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final finished = result != null;
+    final bank = parseArticleBody(article.body).bank;
+    final compactOptions =
+        article.exerciseType == ExerciseType.cloze ||
+        article.exerciseType == ExerciseType.bankedCloze ||
+        article.exerciseType == ExerciseType.matching;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.cardLarge),
@@ -646,6 +932,10 @@ class _QuestionPane extends StatelessWidget {
                   ),
               ],
             ),
+            if (bank.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              _WordBankBlock(bank: bank),
+            ],
             const SizedBox(height: 8),
             if (article.exerciseType == ExerciseType.newType)
               _NewTypeQuestions(
@@ -664,7 +954,7 @@ class _QuestionPane extends StatelessWidget {
                   question: article.questions[index],
                   selected: answers[index],
                   submitted: finished,
-                  compact: article.exerciseType == ExerciseType.cloze,
+                  compact: compactOptions,
                   onSelect: (value) => onSelect(index, value),
                 ),
             const SizedBox(height: 8),
@@ -829,6 +1119,45 @@ class _NewTypeQuestions extends StatelessWidget {
         if (submitted) const SizedBox(height: 4),
         if (submitted) Text('', style: TextStyle(color: primary)),
       ],
+    );
+  }
+}
+
+class _WordBankBlock extends StatelessWidget {
+  const _WordBankBlock({required this.bank});
+
+  final Map<String, String> bank;
+
+  @override
+  Widget build(BuildContext context) {
+    final entries = bank.entries.toList()
+      ..sort((a, b) => a.key.compareTo(b.key));
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surfaceContainerHighest
+            .withValues(alpha: 0.55),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('词库（15 选 10）', style: Theme.of(context).textTheme.bodySmall),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 12,
+            runSpacing: 6,
+            children: [
+              for (final entry in entries)
+                Text(
+                  '${entry.key}. ${entry.value}',
+                  style: const TextStyle(fontSize: 13, height: 1.4),
+                ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }
@@ -1023,7 +1352,11 @@ class _CompactOption extends StatelessWidget {
                 : Theme.of(context).dividerColor,
           ),
         ),
-        child: Text('$label. $text', style: const TextStyle(fontSize: 13)),
+        child: Text(
+          // 选词填空/段落匹配的选项就是字母本身，不再重复成「A. A」。
+          text.isEmpty || text == label ? label : '$label. $text',
+          style: const TextStyle(fontSize: 13),
+        ),
       ),
     );
   }

@@ -11,6 +11,17 @@ class StatsPage extends StatelessWidget {
 
   final AppController controller;
 
+  /// 去掉开头连续没有复习记录的日子；如果全是空的，就保留原样显示空图。
+  static List<DailyReviewStat> _trimLeadingEmpty(List<DailyReviewStat> days) {
+    var start = 0;
+    while (start < days.length - 1 && days[start].reviewed == 0) {
+      start++;
+    }
+    // 全都没有记录时保留完整区间，避免图表只剩一天。
+    if (days[start].reviewed == 0) return days;
+    return start == 0 ? days : days.sublist(start);
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -20,6 +31,8 @@ class StatsPage extends StatelessWidget {
         if (stats == null) {
           return const Center(child: CircularProgressIndicator());
         }
+        // 图表从第一次有记录的那天开始画，不要留一大段空白在左边。
+        final chartDays = _trimLeadingEmpty(stats.days);
 
         return Center(
           child: ConstrainedBox(
@@ -81,24 +94,24 @@ class StatsPage extends StatelessWidget {
                 const SizedBox(height: 16),
                 _ChartCard(
                   title: '近 14 天复习量',
-                  subtitle: '绿=认识，橙=模糊，红=不认识',
+                  subtitle: '从有记录的第一天开始排，最多 14 天',
                   legend: [
                     _Legend(color: context.appColors.success, text: '认识'),
                     _Legend(color: context.appColors.warning, text: '模糊'),
                     _Legend(color: context.appColors.danger, text: '不认识'),
                   ],
-                  child: _ReviewBarChart(days: stats.days),
+                  child: _ReviewBarChart(days: chartDays),
                 ),
                 const SizedBox(height: 16),
                 _ChartCard(
                   title: '正确率趋势',
                   subtitle: '认识次数 ÷ 当天复习次数；模糊不计为正确',
-                  child: _AccuracyLineChart(days: stats.days),
+                  child: _AccuracyLineChart(days: chartDays),
                 ),
                 const SizedBox(height: 16),
                 _ChartCard(
                   title: '高频错词',
-                  subtitle: '按 App 内错误次数与扇贝不认识次数排序',
+                  subtitle: '可切换按 App 错误次数或扇贝不认识次数排序',
                   child: _TopWordBars(words: stats.topWords),
                 ),
                 if (stats.isEmpty) ...[
@@ -493,14 +506,38 @@ class _AccuracyLineChart extends StatelessWidget {
   }
 }
 
-class _TopWordBars extends StatelessWidget {
+enum _WordSort {
+  total('综合'),
+  app('App'),
+  shanbay('扇贝');
+
+  const _WordSort(this.label);
+
+  final String label;
+
+  int valueOf(TopWordStat word) => switch (this) {
+    _WordSort.total => word.weight,
+    _WordSort.app => word.appWrong,
+    _WordSort.shanbay => word.shanbayUnknown,
+  };
+}
+
+class _TopWordBars extends StatefulWidget {
   const _TopWordBars({required this.words});
 
   final List<TopWordStat> words;
 
   @override
+  State<_TopWordBars> createState() => _TopWordBarsState();
+}
+
+class _TopWordBarsState extends State<_TopWordBars> {
+  var _sort = _WordSort.total;
+
+  @override
   Widget build(BuildContext context) {
-    final visible = words.where((word) => word.weight > 0).toList();
+    final visible = widget.words.where((word) => word.weight > 0).toList()
+      ..sort((a, b) => _sort.valueOf(b).compareTo(_sort.valueOf(a)));
     if (visible.isEmpty) {
       return const Padding(
         padding: EdgeInsets.symmetric(vertical: 24),
@@ -508,9 +545,25 @@ class _TopWordBars extends StatelessWidget {
       );
     }
 
-    final maxWeight = visible.first.weight.toDouble();
+    final maxValue = _sort.valueOf(visible.first).toDouble();
+    final primary = Theme.of(context).colorScheme.primary;
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        Wrap(
+          spacing: 8,
+          runSpacing: 6,
+          children: [
+            for (final mode in _WordSort.values)
+              ChoiceChip(
+                label: Text('按${mode.label}'),
+                selected: _sort == mode,
+                visualDensity: VisualDensity.compact,
+                onSelected: (_) => setState(() => _sort = mode),
+              ),
+          ],
+        ),
+        const SizedBox(height: 14),
         for (final word in visible.take(6))
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
@@ -527,9 +580,8 @@ class _TopWordBars extends StatelessWidget {
                 Expanded(
                   child: LayoutBuilder(
                     builder: (context, constraints) {
-                      final ratio = maxWeight == 0
-                          ? 0.0
-                          : word.weight / maxWeight;
+                      final value = _sort.valueOf(word);
+                      final ratio = maxValue == 0 ? 0.0 : value / maxValue;
                       return Stack(
                         children: [
                           Container(
@@ -546,7 +598,7 @@ class _TopWordBars extends StatelessWidget {
                             width:
                                 constraints.maxWidth * ratio.clamp(0.02, 1.0),
                             decoration: BoxDecoration(
-                              color: Theme.of(context).colorScheme.primary,
+                              color: primary,
                               borderRadius: BorderRadius.circular(4),
                             ),
                           ),
@@ -557,9 +609,11 @@ class _TopWordBars extends StatelessWidget {
                 ),
                 const SizedBox(width: 10),
                 SizedBox(
-                  width: 92,
+                  width: 96,
                   child: Text(
-                    'App ${word.appWrong} / 扇贝 ${word.shanbayUnknown}',
+                    _sort == _WordSort.total
+                        ? 'App ${word.appWrong} / 扇贝 ${word.shanbayUnknown}'
+                        : '${_sort.label} ${_sort.valueOf(word)} 次',
                     style: const TextStyle(fontSize: 10),
                   ),
                 ),
@@ -671,7 +725,7 @@ class _Metric extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         child: Row(
           children: [
-            Icon(icon, color: Theme.of(context).colorScheme.primary),
+            Icon(icon, color: context.appColors.accent),
             const SizedBox(width: 12),
             Expanded(
               child: Column(

@@ -122,6 +122,7 @@ class _StudyPlanSettingsState extends State<StudyPlanSettings> {
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: const Text('启用单词复习'),
+                  subtitle: const Text('关闭后今日计划不再安排单词，阅读/写作仍可使用'),
                   value: _reviewEnabled,
                   onChanged: (value) {
                     setState(() => _reviewEnabled = value);

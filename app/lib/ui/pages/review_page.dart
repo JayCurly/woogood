@@ -357,8 +357,8 @@ class _WordPanel extends StatelessWidget {
             onPressed: onToggleRatings,
             icon: Icon(
               ratingVertical
-                  ? Icons.view_column_outlined
-                  : Icons.view_stream_outlined,
+                  ? Icons.view_stream_outlined
+                  : Icons.view_column_outlined,
               size: 20,
             ),
           ),
@@ -830,6 +830,8 @@ class _RatingButtons extends StatelessWidget {
         final buttons = [
           _RatingButton(
             width: width,
+            stacked: vertical,
+            icon: Icons.close_rounded,
             label: '不认识',
             hint: '完全想不起来',
             shortcut: keys.labelFor(keys.again),
@@ -840,6 +842,8 @@ class _RatingButtons extends StatelessWidget {
           ),
           _RatingButton(
             width: width,
+            stacked: vertical,
+            icon: Icons.help_outline_rounded,
             label: '模糊',
             hint: '只想起一部分',
             shortcut: keys.labelFor(keys.hard),
@@ -850,6 +854,8 @@ class _RatingButtons extends StatelessWidget {
           ),
           _RatingButton(
             width: width,
+            stacked: vertical,
+            icon: Icons.check_rounded,
             label: '认识',
             hint: '记得很清楚',
             shortcut: keys.labelFor(keys.good),
@@ -885,82 +891,107 @@ class _RatingButton extends StatelessWidget {
   const _RatingButton({
     required this.label,
     required this.hint,
+    required this.icon,
     required this.shortcut,
     required this.showShortcut,
     required this.enabled,
     required this.color,
     required this.onTap,
+    this.stacked = false,
     this.width = 150,
   });
 
   final String label;
   final String hint;
+  final IconData icon;
   final String shortcut;
   final bool showShortcut;
   final bool enabled;
   final Color color;
   final VoidCallback onTap;
+  final bool stacked;
   final double width;
 
   @override
   Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(14);
+    final badge = Container(
+      width: 26,
+      height: 26,
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: enabled ? 0.18 : 0.08),
+        shape: BoxShape.circle,
+      ),
+      child: Icon(icon, size: 16, color: color),
+    );
+    final labelWidget = Text(
+      label,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: color),
+    );
+    final shortcutWidget = showShortcut
+        ? Container(
+            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(4),
+            ),
+            child: Text(
+              shortcut,
+              style: TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w600,
+                color: color,
+              ),
+            ),
+          )
+        : null;
+
     return Semantics(
       button: true,
       label: hint,
       child: Material(
-        color: color.withValues(alpha: enabled ? 0.10 : 0.04),
-        borderRadius: BorderRadius.circular(12),
+        color: Colors.transparent,
         child: InkWell(
           onTap: enabled ? onTap : null,
-          borderRadius: BorderRadius.circular(12),
-          child: Container(
+          borderRadius: radius,
+          child: Ink(
             width: width,
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: radius,
+              color: color.withValues(alpha: enabled ? 0.10 : 0.04),
               border: Border.all(
-                color: color.withValues(alpha: enabled ? 0.45 : 0.15),
+                color: color.withValues(alpha: enabled ? 0.28 : 0.12),
               ),
             ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      label,
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        color: color,
-                      ),
-                    ),
-                    if (showShortcut) ...[
-                      const SizedBox(width: 6),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 5,
-                          vertical: 1,
-                        ),
-                        decoration: BoxDecoration(
-                          color: color.withValues(alpha: 0.14),
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: Text(
-                          shortcut,
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w600,
-                            color: color,
-                          ),
-                        ),
-                      ),
+            child: stacked
+                // 竖排：一行一个，横向铺开更像按钮。
+                ? Row(
+                    children: [
+                      badge,
+                      const SizedBox(width: 10),
+                      Expanded(child: labelWidget),
+                      if (shortcutWidget != null) ...[
+                        const SizedBox(width: 6),
+                        shortcutWidget,
+                      ],
                     ],
-                  ],
-                ),
-              ],
-            ),
+                  )
+                // 横排：三个并排，图标在上、文字在下，窄屏也不挤。
+                : Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      badge,
+                      const SizedBox(height: 6),
+                      labelWidget,
+                      if (shortcutWidget != null) ...[
+                        const SizedBox(height: 4),
+                        shortcutWidget,
+                      ],
+                    ],
+                  ),
           ),
         ),
       ),

@@ -3,12 +3,13 @@ import 'package:material_ui/material_ui.dart';
 import '../../app_controller.dart';
 import '../onboarding_page.dart';
 import '../theme/app_spacing.dart';
+import '../theme/app_theme.dart';
 import '../widgets/ai_settings_card.dart';
 import '../widgets/cloud_sync_card.dart';
-import '../widgets/icon_picker_card.dart';
 import '../widgets/nav_order_card.dart';
 import '../widgets/push_settings_card.dart';
 import '../widgets/review_keys_card.dart';
+import '../widgets/shanbay_card.dart';
 import '../widgets/theme_picker_card.dart';
 import '../widgets/update_card.dart';
 import 'settings_study_page.dart';
@@ -53,7 +54,7 @@ class SettingsPage extends StatelessWidget {
             _CategoryTile(
               icon: Icons.palette_outlined,
               title: '外观与导航',
-              subtitle: '四套主题、应用图标、字体大小、导航顺序',
+              subtitle: '四套主题、字体大小、导航顺序',
               onTap: () => _open(
                 context,
                 '外观与导航',
@@ -61,8 +62,6 @@ class SettingsPage extends StatelessWidget {
                   padding: const EdgeInsets.all(AppSpacing.page),
                   children: [
                     ThemePickerCard(controller: controller),
-                    const SizedBox(height: AppSpacing.section),
-                    IconPickerCard(controller: controller),
                     const SizedBox(height: AppSpacing.section),
                     NavOrderCard(controller: controller),
                   ],
@@ -110,6 +109,8 @@ class SettingsPage extends StatelessWidget {
                   padding: const EdgeInsets.all(AppSpacing.page),
                   children: [
                     const UpdateCard(),
+                    const SizedBox(height: AppSpacing.section),
+                    ShanbayCard(controller: controller),
                     const SizedBox(height: AppSpacing.section),
                     Card(
                       child: ListTile(
@@ -199,11 +200,11 @@ class _CategoryTile extends StatelessWidget {
             width: 40,
             height: 40,
             decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.primary
-                  .withValues(alpha: 0.10),
+              // 设置项是"入口"不是"操作"，用强调色做点缀，主色留给按钮和选中态
+              color: context.appColors.soft(context.appColors.accent),
               borderRadius: BorderRadius.circular(10),
             ),
-            child: Icon(icon, color: Theme.of(context).colorScheme.primary),
+            child: Icon(icon, color: context.appColors.accent),
           ),
           title: Text(
             title,

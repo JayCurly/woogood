@@ -110,7 +110,10 @@ class _OnboardingChecklist extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      Icon(Icons.waving_hand_outlined, color: colors.primary),
+                      Icon(
+                        Icons.waving_hand_outlined,
+                        color: context.appColors.accent,
+                      ),
                       const SizedBox(width: 8),
                       Text(
                         '上手清单 $done/${items.length}',
@@ -183,6 +186,7 @@ class _MetricsGrid extends StatelessWidget {
                 title: '错词总数',
                 value: '${summary.totalWords}',
                 icon: Icons.menu_book,
+                color: Theme.of(context).colorScheme.primary,
               ),
             ),
             SizedBox(
@@ -191,6 +195,7 @@ class _MetricsGrid extends StatelessWidget {
                 title: '今日已复习',
                 value: '${summary.reviewedToday}',
                 icon: Icons.check_circle_outline,
+                color: context.appColors.success,
               ),
             ),
             SizedBox(
@@ -199,6 +204,7 @@ class _MetricsGrid extends StatelessWidget {
                 title: '已到期',
                 value: '${summary.dueWords}',
                 icon: Icons.schedule,
+                color: context.appColors.warning,
               ),
             ),
             SizedBox(
@@ -207,6 +213,7 @@ class _MetricsGrid extends StatelessWidget {
                 title: '尚未开始',
                 value: '${summary.newWords}',
                 icon: Icons.fiber_new,
+                color: context.appColors.accent,
               ),
             ),
           ],
@@ -239,10 +246,7 @@ class _StatsCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                Icon(
-                  Icons.insights_outlined,
-                  color: Theme.of(context).colorScheme.primary,
-                ),
+                Icon(Icons.insights_outlined, color: context.appColors.accent),
                 const SizedBox(width: 8),
                 Text('学习数据', style: Theme.of(context).textTheme.titleMedium),
                 const Spacer(),
@@ -568,20 +572,33 @@ class _MetricCard extends StatelessWidget {
     required this.title,
     required this.value,
     required this.icon,
+    required this.color,
   });
 
   final String title;
   final String value;
   final IconData icon;
 
+  /// 语义色：总览 = 主色，已完成 = 成功，待办 = 警告，新内容 = 强调。
+  final Color color;
+
   @override
   Widget build(BuildContext context) {
+    final colors = context.appColors;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Row(
           children: [
-            Icon(icon, color: Theme.of(context).colorScheme.primary),
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: colors.soft(color),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(icon, size: 19, color: color),
+            ),
             const SizedBox(width: 12),
             Expanded(
               child: Column(

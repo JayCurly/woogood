@@ -404,7 +404,8 @@ class _DueBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
+        // 用统一的淡底函数：深色主题自动提高透明度，夜里才看得见
+        color: context.appColors.soft(color),
         borderRadius: BorderRadius.circular(6),
       ),
       child: Text(

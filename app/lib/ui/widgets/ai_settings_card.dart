@@ -147,7 +147,7 @@ class _AiSettingsCardState extends State<AiSettingsCard> {
                     for (final level in ExamLevel.values)
                       DropdownMenuItem(
                         value: level,
-                        child: Text('${level.label} ? ${level.examName}'),
+                        child: Text('${level.label} · ${level.examName}'),
                       ),
                   ],
                   onChanged: (value) {

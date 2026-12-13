@@ -1,4 +1,4 @@
-package com.wy.kaoyan.kaoyan_english_app
+﻿package com.wy.kaoyan.kaoyan_english_app
 
 import android.Manifest
 import android.app.AlarmManager
@@ -7,7 +7,6 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -30,17 +29,6 @@ class MainActivity : FlutterActivity() {
         ) {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1001)
         }
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "wengu/icon")
-            .setMethodCallHandler { call, result ->
-                when (call.method) {
-                    "set" -> {
-                        val id = call.argument<String>("id") ?: ""
-                        result.success(IconSwitcher.apply(this, id))
-                    }
-                    "current" -> result.success(IconSwitcher.current(this))
-                    else -> result.notImplemented()
-                }
-            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "wengu/notifications")
             .setMethodCallHandler { call, result ->
                 val title = call.argument<String>("title") ?: "温故"
@@ -120,62 +108,6 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
-    }
-}
-
-object IconSwitcher {
-    /**
-     * Android 换桌面图标的唯一办法：manifest 里每个图标一个 activity-alias，
-     * 运行时只让其中一个处于启用状态。别名单子由 id 推出来：wen_smile → IconWenSmile。
-     */
-    private fun aliasFor(pkg: String, id: String): String =
-        "Icon" + id.split("_").joinToString("") { part ->
-            part.replaceFirstChar { it.uppercase() }
-        }.let { "$pkg.$it" }
-
-    private fun allAliases(context: Context): List<ComponentName> {
-        val pkg = context.packageName
-        val info = context.packageManager.getPackageInfo(
-            pkg,
-            PackageManager.GET_ACTIVITIES or PackageManager.MATCH_DISABLED_COMPONENTS,
-        )
-        return info.activities.orEmpty()
-            .map { it.name }
-            .filter { it.startsWith("$pkg.Icon") }
-            .map { ComponentName(pkg, it) }
-    }
-
-    fun apply(context: Context, id: String): Boolean {
-        val target = aliasFor(context.packageName, id)
-        val aliases = allAliases(context)
-        if (aliases.none { it.className == target }) return false
-        val pm = context.packageManager
-        // 先打开目标，再关掉其他的：反过来会让桌面先闪一下「应用已移除」
-        pm.setComponentEnabledSetting(
-            ComponentName(context.packageName, target),
-            PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
-            PackageManager.DONT_KILL_APP,
-        )
-        for (alias in aliases) {
-            if (alias.className == target) continue
-            pm.setComponentEnabledSetting(
-                alias,
-                PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
-                PackageManager.DONT_KILL_APP,
-            )
-        }
-        return true
-    }
-
-    fun current(context: Context): String {
-        val pm = context.packageManager
-        val enabled = allAliases(context).firstOrNull {
-            pm.getComponentEnabledSetting(it) ==
-                PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-        } ?: return "wen_smile"
-        val simple = enabled.className.substringAfterLast('.')
-            .removePrefix("Icon")
-        return simple.replace(Regex("([a-z])([A-Z])"), "$1_$2").lowercase()
     }
 }
 
