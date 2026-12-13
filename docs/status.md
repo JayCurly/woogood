@@ -5,12 +5,12 @@
 
 ## 当前版本
 
-- 源码版本：`1.4.2+14`（`app/pubspec.yaml`，外刊报纸版式 + 首页入口，待试用）
+- 源码版本：`1.4.4+16`（`app/pubspec.yaml`，已发布）
 - 已构建发布包：`app/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk`（24.6 MB，versionCode 2004）
 - 已构建发布包：`app/build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk`（22.6 MB，versionCode 1004）
 - 签名：发布密钥 `CN=Wengu, OU=Personal, O=Wengu, L=Beijing, ST=Beijing, C=CN`
 - GitHub 仓库：<https://github.com/JayCurly/woogood>（已推送，`main` 跟踪 `origin/main`）
-- Release：<https://github.com/JayCurly/woogood/releases/tag/v1.4.2>（Latest，含两个 APK，未标 prerelease）
+- Release：<https://github.com/JayCurly/woogood/releases/tag/v1.4.4>（Latest，含两个 APK，未标 prerelease）
 
 ## 已完成
 
@@ -68,6 +68,18 @@
 - 取消个人每日上限；外刊发布不占阅读额度。
 - 外刊页改成报纸版式：报头、头条、新闻栏、故事、往期；「今日」页新增外刊入口卡片。
 - 版本 `1.4.2+14`，已发布 `v1.4.2`（Latest，两个 APK）。
+
+### 2026-12-13（v1.4.4：交互修复与免费额度授权）
+
+- 练习页顶栏精简，题型选择移到「换一篇」弹窗；阅读区域变大。
+- 对照翻译改为段内显示：手机长按、电脑点按。
+- 手机底部导航一行图标，长按拖动换位。
+- 错词库支持按加入时间 / 错误次数正序逆序。
+- 外刊朗读加进度条、喇叭可停止；三档按钮等高；收藏页改为切换导航板块。
+- 「已到期」改为「待复习」。
+- 修复免费额度报「发布者还没有把 AI 配置同步到云端」：Supabase 新建表缺少
+  `service_role` 授权，已补 grant（见 `docs/supabase-migration-9-daily-content.sql`）。
+- 版本 `1.4.4+16`，已发布 `v1.4.4`。
 
 ### 2026-12-13（v1.3.4：历史状态与补翻译）
 
