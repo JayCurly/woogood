@@ -78,10 +78,6 @@ class WritingGenerator {
     if (!_config.isWritingUsable) {
       throw GenerationException('写作素材未启用，或接口配置不完整。请到设置页检查。');
     }
-    if (!await AiConfig.hasQuotaToday(_config.dailyLimit, kind: 'writing')) {
-      throw GenerationException('今天的写作素材额度已用完（上限 ${_config.dailyLimit} 篇）。');
-    }
-
     final content = await _request();
     final payload = _parse(content);
     final lesson = await _persist(payload);

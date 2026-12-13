@@ -82,7 +82,6 @@ class _AiSettingsCardState extends State<AiSettingsCard> {
   var _enabled = false;
   var _writingEnabled = false;
   var _enrichEnabled = false;
-  var _dailyLimit = 1;
   var _obscure = true;
   var _loaded = false;
   var _testing = false;
@@ -114,7 +113,6 @@ class _AiSettingsCardState extends State<AiSettingsCard> {
           _enabled = config.enabled;
           _writingEnabled = config.writingEnabled;
           _enrichEnabled = config.enrichEnabled;
-          _dailyLimit = config.dailyLimit;
         }
 
         return Card(
@@ -270,24 +268,6 @@ class _AiSettingsCardState extends State<AiSettingsCard> {
                   const SizedBox(height: 14),
                   Row(
                     children: [
-                      const Text('每日最多生成'),
-                      const SizedBox(width: 12),
-                      DropdownButton<int>(
-                        value: _dailyLimit,
-                        items: const [
-                          DropdownMenuItem(value: 1, child: Text('1 篇')),
-                          DropdownMenuItem(value: 2, child: Text('2 篇')),
-                          DropdownMenuItem(value: 3, child: Text('3 篇')),
-                          DropdownMenuItem(value: 5, child: Text('5 篇')),
-                        ],
-                        onChanged: (value) {
-                          if (value != null) {
-                            setState(() => _dailyLimit = value);
-                            _persist();
-                          }
-                        },
-                      ),
-                      const Spacer(),
                       Text(
                         '今日 阅读 ${widget.controller.aiUsageToday} · '
                         '写作 ${widget.controller.aiWritingUsageToday}',
@@ -376,7 +356,6 @@ class _AiSettingsCardState extends State<AiSettingsCard> {
       enabled: _enabled,
       writingEnabled: _writingEnabled,
       enrichEnabled: _enrichEnabled,
-      dailyLimit: _dailyLimit,
     );
   }
 

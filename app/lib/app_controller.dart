@@ -207,8 +207,7 @@ class AppController extends ChangeNotifier {
           minutes >= settings.readingMinutes &&
           settings.lastReadingDate != today) {
         final config = _aiConfig ?? await AiConfig.load();
-        if (config.isReadingUsable &&
-            await AiConfig.hasQuotaToday(config.dailyLimit)) {
+        if (config.isReadingUsable) {
           try {
             if (!_createdToday(_article?.createdAt, now)) {
               await generateArticle(ExerciseType.reading);
@@ -226,8 +225,7 @@ class AppController extends ChangeNotifier {
           minutes >= settings.writingMinutes &&
           settings.lastWritingDate != today) {
         final config = _aiConfig ?? await AiConfig.load();
-        if (config.isWritingUsable &&
-            await AiConfig.hasQuotaToday(config.dailyLimit, kind: 'writing')) {
+        if (config.isWritingUsable) {
           try {
             if (!_createdToday(_writingLesson?.createdAt, now)) {
               await generateWriting();
@@ -748,9 +746,6 @@ class AppController extends ChangeNotifier {
     if (!config.isReadingUsable) {
       throw GenerationException('AI 未启用或配置不完整，先到设置里打开「阅读题」。');
     }
-    if (!await AiConfig.hasQuotaToday(config.dailyLimit)) {
-      throw GenerationException('今天的生成额度已用完（上限 ${config.dailyLimit} 篇）。');
-    }
     final extras = parseArticleBody(article.body);
     if (extras.translations.isNotEmpty) return;
 
@@ -834,16 +829,22 @@ class AppController extends ChangeNotifier {
     if (!signedIn) {
       throw GenerationException('发布外刊需要先登录（内容要写到云端）。');
     }
-    if (!await AiConfig.hasQuotaToday(config.dailyLimit)) {
-      throw GenerationException('今天的生成额度已用完。');
-    }
 
+    final day = _day(DateTime.now());
     final generator = DailyPostGenerator(config: config);
     final drafts = <DailyPostDraft>[];
     for (var index = 0; index < 3; index++) {
-      drafts.add(await generator.generate(news: true, index: index));
+      drafts.add(
+        await generator.generate(
+          news: true,
+          index: index,
+          id: '$day-news-$index',
+        ),
+      );
     }
-    drafts.add(await generator.generate(news: false, index: 3));
+    drafts.add(
+      await generator.generate(news: false, index: 3, id: '$day-story-0'),
+    );
 
     await CloudConfig.initializeClient();
     await CloudConfig.client.from('daily_posts').upsert([
@@ -852,7 +853,6 @@ class AppController extends ChangeNotifier {
     await _dailyPosts.upsertRemote([
       for (final draft in drafts) draft.toRemote(),
     ]);
-    await AiConfig.recordUsage();
     _externalPosts = await _dailyPosts.recent();
     notifyListeners();
     return drafts.length;

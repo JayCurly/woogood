@@ -69,6 +69,7 @@ class DailyPostGenerator {
   Future<DailyPostDraft> generate({
     required bool news,
     required int index,
+    String? id,
   }) async {
     final prompt = news ? _newsPrompt(index) : _storyPrompt();
     final content = await _request(prompt);
@@ -97,7 +98,7 @@ class DailyPostGenerator {
         : '$body$translationMarker${jsonEncode(translations)}';
 
     return DailyPostDraft(
-      id: _uuid.v4(),
+      id: id ?? _uuid.v4(),
       day: _today(),
       kind: news ? 'news' : 'story',
       title: title,

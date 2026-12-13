@@ -247,10 +247,6 @@ JSON 格式：
     if (!_config.isReadingUsable) {
       throw GenerationException('阅读类练习未启用，或接口配置不完整。请到设置页检查。');
     }
-    if (!await AiConfig.hasQuotaToday(_config.dailyLimit)) {
-      throw GenerationException('今天的生成额度已用完（上限 ${_config.dailyLimit} 篇）。');
-    }
-
     final content = await _request(_systemPrompt);
     await AiConfig.recordUsage();
     final payload = _parse(content);
