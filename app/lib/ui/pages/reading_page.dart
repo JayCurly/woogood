@@ -822,7 +822,7 @@ class _ArticlePaneState extends State<_ArticlePane> {
                     },
                   ),
                 ),
-                if (widget.showTranslation && extras.translations.isNotEmpty)
+                if (extras.translations.isNotEmpty)
                   IconButton(
                     tooltip: _showTranslation ? '看英文' : '对照翻译',
                     onPressed: () =>
@@ -832,6 +832,18 @@ class _ArticlePaneState extends State<_ArticlePane> {
                           ? Icons.translate
                           : Icons.translate_outlined,
                     ),
+                  )
+                else
+                  IconButton(
+                    tooltip: '生成译文',
+                    onPressed: _translating ? null : _generateTranslation,
+                    icon: _translating
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.translate_outlined),
                   ),
               ],
             ),

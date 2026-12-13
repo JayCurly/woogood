@@ -692,7 +692,14 @@ class AppController extends ChangeNotifier {
       _article = article;
       await _refreshReading();
       _article = article;
-      return article;
+      if (parseArticleBody(article.body).translations.isEmpty) {
+        try {
+          await translateArticle(article);
+        } catch (_) {
+          // 自动补译文失败不阻塞文章生成，用户可以稍后手动点「生成翻译」。
+        }
+      }
+      return _article ?? article;
     } catch (error) {
       throw _friendlyFreeError(error);
     } finally {
@@ -805,21 +812,62 @@ class AppController extends ChangeNotifier {
     );
   }
 
-  /// 给旧文章补一份逐段中文翻译（会消耗一次 AI 额度）。
+  /// 给旧文章补一份逐段中文翻译：有自己 Key 用自己的，没有就用免费额度。
   Future<void> translateArticle(ReadingArticle article) async {
-    final config = _aiConfig ?? await AiConfig.load();
-    if (!config.isReadingUsable) {
-      throw GenerationException('AI 未启用或配置不完整，先到设置里打开「阅读题」。');
-    }
     final extras = parseArticleBody(article.body);
     if (extras.translations.isNotEmpty) return;
 
-    final translations = await ArticleTranslator(config: config).translate(
-      title: article.title,
-      body: extras.body,
-      paragraphs: splitParagraphs(extras.body).length,
-    );
+    final config = _aiConfig ?? await AiConfig.load();
+    List<String> translations;
+    if (config.isReadingUsable) {
+      translations = await ArticleTranslator(config: config).translate(
+        title: article.title,
+        body: extras.body,
+        paragraphs: splitParagraphs(extras.body).length,
+      );
+      await AiConfig.recordUsage();
+    } else if (signedIn) {
+      translations = await _freeTranslate(extras.body);
+    } else {
+      throw GenerationException('先在设置里配置 AI，或登录后使用免费额度生成译文。');
+    }
+    await _saveTranslations(article, extras, translations);
+  }
 
+  Future<List<String>> _freeTranslate(String body) async {
+    final paragraphs = splitParagraphs(body).length;
+    final system =
+        '你是英译中译者。把下面的英文逐段翻译成中文，严格保持 $paragraphs 段，'
+        '输出 JSON：{"translations":["第 1 段中文","第 2 段中文"]}。'
+        '只输出 JSON，不要解释，不要输出原文。';
+    final content = await _invokeFree('enrich', system, body);
+    return _parseTranslations(content);
+  }
+
+  List<String> _parseTranslations(String raw) {
+    final start = raw.indexOf('{');
+    final end = raw.lastIndexOf('}');
+    if (start < 0 || end <= start) return const [];
+    try {
+      final decoded = jsonDecode(raw.substring(start, end + 1));
+      if (decoded is Map && decoded['translations'] is List) {
+        return [
+          for (final item in decoded['translations'] as List)
+            if (item is String && item.trim().isNotEmpty) item.trim(),
+        ];
+      }
+    } catch (_) {}
+    return const [];
+  }
+
+  Future<void> _saveTranslations(
+    ReadingArticle article,
+    ArticleBody extras,
+    List<String> translations,
+  ) async {
+    if (translations.isEmpty) {
+      throw GenerationException('没有拿到译文，请重试。');
+    }
     final buffer = StringBuffer(extras.body);
     if (extras.bank.isNotEmpty) {
       buffer
@@ -831,7 +879,6 @@ class AppController extends ChangeNotifier {
       ..write(jsonEncode(translations));
 
     await _reading.updateBody(article.id, buffer.toString());
-    await AiConfig.recordUsage();
     final updated = await _reading.articleById(article.id);
     _article = updated;
     await _refreshReading();
