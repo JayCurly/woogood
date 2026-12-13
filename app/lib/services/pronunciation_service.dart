@@ -1,7 +1,10 @@
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 
-/// 单词发音：优先播放扇贝真人音，失败时回退到系统 TTS。
+/// 单词发音：优先播放词典真人音，失败时回退到系统 TTS。
+///
+/// 安卓上会优先挑 Google 语音服务；找不到时用系统默认引擎，
+/// 并检查 en-US / en-GB 是否可用，避免「有 TTS 组件却不出声」。
 class PronunciationService {
   PronunciationService();
 
@@ -10,6 +13,62 @@ class PronunciationService {
 
   bool _ttsConfigured = false;
   String _configuredLanguage = '';
+  bool _engineChecked = false;
+
+  Future<void> _ensureEngine() async {
+    if (_engineChecked) return;
+    _engineChecked = true;
+    try {
+      final engines = await _tts.getEngines;
+      if (engines is! List || engines.isEmpty) return;
+      String? preferred;
+      for (final engine in engines) {
+        if (engine is! Map) continue;
+        final name = (engine['name'] ?? '').toString();
+        final label = (engine['label'] ?? '').toString().toLowerCase();
+        if (name.isEmpty) continue;
+        if (name.toLowerCase().contains('google') || label.contains('google')) {
+          preferred = name;
+          break;
+        }
+      }
+      if (preferred == null) {
+        final first = engines.first;
+        if (first is Map) {
+          final name = (first['name'] ?? '').toString();
+          if (name.isNotEmpty) preferred = name;
+        }
+      }
+      if (preferred != null) await _tts.setEngine(preferred);
+    } catch (_) {
+      // 引擎列表拿不到时继续用系统默认。
+    }
+  }
+
+  /// 设置语言；首选不可用时自动换另一种口音。
+  Future<bool> _configure(String language) async {
+    await _ensureEngine();
+    try {
+      var target = language;
+      if (!await _languageAvailable(target)) {
+        target = target == 'en-GB' ? 'en-US' : 'en-GB';
+        if (!await _languageAvailable(target)) return false;
+      }
+      await _tts.setLanguage(target);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<bool> _languageAvailable(String language) async {
+    try {
+      final result = await _tts.isLanguageAvailable(language);
+      return result == true || result == 1;
+    } catch (_) {
+      return false;
+    }
+  }
 
   /// [url] 为空或播放失败时，用系统语音朗读 [word]。
   /// [accent] 取 'uk' 或 'us'。
@@ -35,7 +94,7 @@ class PronunciationService {
     final language = accent == 'uk' ? 'en-GB' : 'en-US';
     try {
       if (!_ttsConfigured || _configuredLanguage != language) {
-        await _tts.setLanguage(language);
+        if (!await _configure(language)) return;
         await _tts.setSpeechRate(0.42);
         await _tts.setPitch(1.0);
         _configuredLanguage = language;
@@ -49,7 +108,8 @@ class PronunciationService {
   }
 
   /// 朗读整段文字，并用 [onProgress] 回报 0–1 的进度。
-  Future<void> speakText(
+  /// 返回 false 表示系统里没有可用的英文语音。
+  Future<bool> speakText(
     String text, {
     String accent = 'us',
     void Function(double value)? onProgress,
@@ -58,7 +118,7 @@ class PronunciationService {
     try {
       await _player.stop();
       await _tts.stop();
-      await _tts.setLanguage(language);
+      if (!await _configure(language)) return false;
       await _tts.setSpeechRate(0.5);
       await _tts.setPitch(1.0);
       await _tts.awaitSpeakCompletion(true);
@@ -69,9 +129,10 @@ class PronunciationService {
           }
         });
       }
-      await _tts.speak(text);
+      final result = await _tts.speak(text);
+      return result == 1 || result == true;
     } catch (_) {
-      // 没有可用语音引擎时交给调用方提示。
+      return false;
     }
   }
 

@@ -143,13 +143,19 @@ class _ExternalReaderPageState extends State<ExternalReaderPage> {
       _progress = 0;
     });
     final extras = parseArticleBody(_post.body);
-    await widget.controller.pronunciation.speakText(
+    final ok = await widget.controller.pronunciation.speakText(
       extras.body,
       onProgress: (value) {
         if (mounted) setState(() => _progress = value);
       },
     );
-    if (mounted) setState(() => _speaking = false);
+    if (!mounted) return;
+    setState(() => _speaking = false);
+    if (!ok) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('系统没有可用的英文语音，请在系统设置里启用文字转语音并安装英文语音包')),
+      );
+    }
   }
 
   @override
@@ -213,6 +219,7 @@ class _ExternalReaderPageState extends State<ExternalReaderPage> {
                 BilingualParagraphs(
                   paragraphs: splitParagraphs(extras.body),
                   translations: extras.translations,
+                  translateAll: _showChinese,
                 )
               else
                 AnnotatedText(
@@ -228,7 +235,7 @@ class _ExternalReaderPageState extends State<ExternalReaderPage> {
               const SizedBox(height: 24),
               Text(
                 _showChinese
-                    ? '长按某一段显示中文，松手恢复英文；再点右上角回到英文模式。'
+                    ? '右上角可切回英文；每段右侧的小按钮只翻译这一段。'
                     : '选中文字可高亮、划线、复制或收藏；选中单词可查离线词典。',
                 style: Theme.of(context).textTheme.bodySmall,
               ),

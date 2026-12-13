@@ -847,6 +847,7 @@ class _ArticlePaneState extends State<_ArticlePane> {
               BilingualParagraphs(
                 paragraphs: splitParagraphs(displayBody),
                 translations: extras.translations,
+                translateAll: _showTranslation,
                 fontSize: 16,
                 height: 1.85,
               )
@@ -863,7 +864,7 @@ class _ArticlePaneState extends State<_ArticlePane> {
             const SizedBox(height: 10),
             Text(
               _showTranslation && extras.translations.isNotEmpty
-                  ? '长按某一段显示中文，松手恢复英文。'
+                  ? '右上角可切回英文；每段右侧的小按钮只翻译这一段。'
                   : '选中文字后可以高亮、划线，或加入生词本。',
               style: Theme.of(context).textTheme.bodySmall,
             ),

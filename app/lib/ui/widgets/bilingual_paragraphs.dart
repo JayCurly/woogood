@@ -1,19 +1,20 @@
-import 'dart:io';
-
 import 'package:material_ui/material_ui.dart';
 
-/// 逐段对照：默认显示英文，长按某段就地显示中文，松手恢复。
+/// 逐段对照：点右上角「翻译全文」整篇切中文；
+/// 否则每段右侧有一个小按钮，只翻译这一段。
 class BilingualParagraphs extends StatefulWidget {
   const BilingualParagraphs({
     super.key,
     required this.paragraphs,
     required this.translations,
+    this.translateAll = false,
     this.fontSize = 16.5,
     this.height = 1.9,
   });
 
   final List<String> paragraphs;
   final List<String> translations;
+  final bool translateAll;
   final double fontSize;
   final double height;
 
@@ -22,12 +23,7 @@ class BilingualParagraphs extends StatefulWidget {
 }
 
 class _BilingualParagraphsState extends State<BilingualParagraphs> {
-  final _pressed = <int>{};
-  final _locked = <int>{};
-
-  /// 电脑上没有长按习惯，改成点一下切换、再点一下回英文。
-  bool get _tapToToggle =>
-      Platform.isWindows || Platform.isLinux || Platform.isMacOS;
+  final _translated = <int>{};
 
   @override
   Widget build(BuildContext context) {
@@ -39,47 +35,44 @@ class _BilingualParagraphsState extends State<BilingualParagraphs> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (var index = 0; index < count; index++)
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: _tapToToggle
-                ? () => setState(() {
-                    if (!_locked.add(index)) _locked.remove(index);
-                  })
-                : null,
-            onLongPressStart: _tapToToggle
-                ? null
-                : (_) => setState(() => _pressed.add(index)),
-            onLongPressEnd: _tapToToggle
-                ? null
-                : (_) => setState(() => _pressed.remove(index)),
-            onLongPressCancel: _tapToToggle
-                ? null
-                : () => setState(() => _pressed.remove(index)),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 120),
-              margin: const EdgeInsets.only(bottom: 6),
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-              decoration: BoxDecoration(
-                color:
-                    (_tapToToggle
-                        ? _locked.contains(index)
-                        : _pressed.contains(index))
-                    ? scheme.primary.withValues(alpha: 0.07)
-                    : Colors.transparent,
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: Text(
-                (_tapToToggle
-                        ? _locked.contains(index)
-                        : _pressed.contains(index))
-                    ? widget.translations[index]
-                    : widget.paragraphs[index],
-                style: TextStyle(
-                  fontSize: widget.fontSize,
-                  height: widget.height,
-                  color: scheme.onSurface,
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Text(
+                    widget.translateAll || _translated.contains(index)
+                        ? widget.translations[index]
+                        : widget.paragraphs[index],
+                    style: TextStyle(
+                      fontSize: widget.fontSize,
+                      height: widget.height,
+                      color: scheme.onSurface,
+                    ),
+                  ),
                 ),
-              ),
+                if (!widget.translateAll)
+                  IconButton(
+                    tooltip: _translated.contains(index) ? '看英文' : '翻译本段',
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.only(left: 6),
+                    constraints: const BoxConstraints(
+                      minWidth: 32,
+                      minHeight: 32,
+                    ),
+                    onPressed: () => setState(() {
+                      if (!_translated.add(index)) _translated.remove(index);
+                    }),
+                    icon: Icon(
+                      _translated.contains(index)
+                          ? Icons.translate
+                          : Icons.translate_outlined,
+                      size: 16,
+                      color: scheme.primary,
+                    ),
+                  ),
+              ],
             ),
           ),
         if (widget.translations.length < widget.paragraphs.length)
