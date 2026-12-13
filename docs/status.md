@@ -10,7 +10,7 @@
 - 已构建发布包：`app/build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk`（22.6 MB，versionCode 1004）
 - 签名：发布密钥 `CN=Wengu, OU=Personal, O=Wengu, L=Beijing, ST=Beijing, C=CN`
 - GitHub 仓库：<https://github.com/JayCurly/woogood>（已推送，`main` 跟踪 `origin/main`）
-- Release：<https://github.com/JayCurly/woogood/releases/tag/v1.3.5>（Latest，含两个 APK，未标 prerelease）
+- Release：<https://github.com/JayCurly/woogood/releases/tag/v1.4.2>（Latest，含两个 APK，未标 prerelease）
 
 ## 已完成
 
@@ -67,7 +67,7 @@
 - 版本 `1.4.0+12`，待试用后发版。
 - 取消个人每日上限；外刊发布不占阅读额度。
 - 外刊页改成报纸版式：报头、头条、新闻栏、故事、往期；「今日」页新增外刊入口卡片。
-- 版本 `1.4.2+14`，待试用。
+- 版本 `1.4.2+14`，已发布 `v1.4.2`（Latest，两个 APK）。
 
 ### 2026-12-13（v1.3.4：历史状态与补翻译）
 
