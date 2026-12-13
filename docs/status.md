@@ -5,7 +5,7 @@
 
 ## 当前版本
 
-- 源码版本：`1.4.0+12`（`app/pubspec.yaml`，外刊 + 免费额度，待试用）
+- 源码版本：`1.4.2+14`（`app/pubspec.yaml`，外刊报纸版式 + 首页入口，待试用）
 - 已构建发布包：`app/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk`（24.6 MB，versionCode 2004）
 - 已构建发布包：`app/build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk`（22.6 MB，versionCode 1004）
 - 签名：发布密钥 `CN=Wengu, OU=Personal, O=Wengu, L=Beijing, ST=Beijing, C=CN`
@@ -65,6 +65,9 @@
 - 发布者在「AI 与云同步」里点「把 Key 同步到云端」，写入 `app_secrets`（RLS 仅本人可读写）。
 - 本地库 schemaVersion 12 新增 `daily_posts` 缓存；Supabase 新增 `daily_posts`、`free_usage`、`app_secrets`。
 - 版本 `1.4.0+12`，待试用后发版。
+- 取消个人每日上限；外刊发布不占阅读额度。
+- 外刊页改成报纸版式：报头、头条、新闻栏、故事、往期；「今日」页新增外刊入口卡片。
+- 版本 `1.4.2+14`，待试用。
 
 ### 2026-12-13（v1.3.4：历史状态与补翻译）
 

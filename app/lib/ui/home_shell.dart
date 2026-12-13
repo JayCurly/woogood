@@ -286,6 +286,7 @@ class _HomeShellState extends State<HomeShell> {
             _practiceKey.currentState?.selectTab(1);
             _select(NavSection.practice);
           },
+          onOpenExternal: () => _select(NavSection.external),
           onOpenStats: () =>
               wide ? _select(NavSection.stats) : _openStats(context),
         );

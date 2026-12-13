@@ -6,7 +6,7 @@ import '../theme/app_spacing.dart';
 import '../theme/app_theme.dart';
 import 'external_reader_page.dart';
 
-/// 每日外刊：新闻与故事，云端共享，只读。
+/// 每日外刊：按报纸的版式排，头条 + 新闻栏 + 故事 + 往期。
 class ExternalPostsPage extends StatefulWidget {
   const ExternalPostsPage({super.key, required this.controller});
 
@@ -17,7 +17,6 @@ class ExternalPostsPage extends StatefulWidget {
 }
 
 class _ExternalPostsPageState extends State<ExternalPostsPage> {
-  /// 发布者账号：只有这个账号能看到「发布今日外刊」。
   static const _ownerEmail = '1974103524@qq.com';
 
   var _refreshing = false;
@@ -102,119 +101,217 @@ class _ExternalPostsPageState extends State<ExternalPostsPage> {
         final isOwner =
             widget.controller.accountEmail == _ownerEmail &&
             widget.controller.signedIn;
-        final today = _today();
-        final todayCount = posts.where((post) => post.day == today).length;
+        final grouped = <String, List<ExternalPost>>{};
+        for (final post in posts) {
+          grouped.putIfAbsent(post.day, () => []).add(post);
+        }
+        final days = grouped.keys.toList()..sort((a, b) => b.compareTo(a));
 
-        return Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 900),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.page,
-                    AppSpacing.page,
-                    AppSpacing.page,
-                    4,
-                  ),
-                  child: Row(
+        return RefreshIndicator(
+          onRefresh: () => _refresh(),
+          child: ListView(
+            padding: const EdgeInsets.all(AppSpacing.page),
+            children: [
+              Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 920),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              '每日外刊',
-                              style: Theme.of(context).textTheme.titleLarge,
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              '今日 $todayCount 篇 · 新闻与故事，读完可收藏',
-                              style: Theme.of(context).textTheme.bodySmall,
-                            ),
-                          ],
-                        ),
+                      _Masthead(
+                        refreshing: _refreshing,
+                        onRefresh: _refresh,
+                        isOwner: isOwner,
+                        onPublish: _publish,
                       ),
-                      IconButton(
-                        tooltip: '刷新',
-                        onPressed: _refreshing ? null : _refresh,
-                        icon: _refreshing
-                            ? const SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              )
-                            : const Icon(Icons.refresh),
+                      if (posts.isEmpty)
+                        const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 40),
+                          child: Text(
+                            '今天的报纸还没印出来。\n发布者生成后，这里会按报纸的版式排好。',
+                            textAlign: TextAlign.center,
+                          ),
+                        )
+                      else
+                        for (var index = 0; index < days.length; index++)
+                          _DaySection(
+                            day: days[index],
+                            posts: grouped[days[index]]!,
+                            isToday: index == 0,
+                            onOpen: _open,
+                          ),
+                      const SizedBox(height: 12),
+                      Text(
+                        '内容为 AI 改写 · 外刊风格，仅用于阅读练习。',
+                        style: Theme.of(context).textTheme.bodySmall,
+                        textAlign: TextAlign.center,
                       ),
-                      if (isOwner)
-                        IconButton(
-                          tooltip: '发布今日外刊',
-                          onPressed: _publish,
-                          icon: const Icon(Icons.cloud_upload_outlined),
-                        ),
                     ],
                   ),
                 ),
-                Expanded(
-                  child: posts.isEmpty
-                      ? Center(
-                          child: Padding(
-                            padding: const EdgeInsets.all(24),
-                            child: Text(
-                              '还没有外刊。\n联网后会从云端拉取；发布者也可以点右上角上传今日内容。',
-                              textAlign: TextAlign.center,
-                              style: Theme.of(context).textTheme.bodySmall,
-                            ),
-                          ),
-                        )
-                      : ListView.separated(
-                          padding: const EdgeInsets.fromLTRB(
-                            AppSpacing.page,
-                            8,
-                            AppSpacing.page,
-                            AppSpacing.cardLarge,
-                          ),
-                          itemCount: posts.length,
-                          separatorBuilder: (_, _) =>
-                              const SizedBox(height: 10),
-                          itemBuilder: (context, index) => _PostCard(
-                            post: posts[index],
-                            onOpen: () async {
-                              await Navigator.of(context).push(
-                                MaterialPageRoute<void>(
-                                  builder: (context) => ExternalReaderPage(
-                                    post: posts[index],
-                                    controller: widget.controller,
-                                  ),
-                                ),
-                              );
-                              await widget.controller.markExternalRead(
-                                posts[index].id,
-                              );
-                            },
-                          ),
-                        ),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
         );
       },
     );
   }
 
-  static String _today() {
-    final now = DateTime.now();
-    String two(int v) => v.toString().padLeft(2, '0');
-    return '${now.year}-${two(now.month)}-${two(now.day)}';
+  void _open(ExternalPost post) {
+    Navigator.of(context)
+        .push(
+          MaterialPageRoute<void>(
+            builder: (context) =>
+                ExternalReaderPage(post: post, controller: widget.controller),
+          ),
+        )
+        .then((_) => widget.controller.markExternalRead(post.id));
   }
 }
 
-class _PostCard extends StatelessWidget {
-  const _PostCard({required this.post, required this.onOpen});
+class _Masthead extends StatelessWidget {
+  const _Masthead({
+    required this.refreshing,
+    required this.onRefresh,
+    required this.isOwner,
+    required this.onPublish,
+  });
+
+  final bool refreshing;
+  final Future<void> Function() onRefresh;
+  final bool isOwner;
+  final Future<void> Function() onPublish;
+
+  @override
+  Widget build(BuildContext context) {
+    final now = DateTime.now();
+    const weekdays = ['一', '二', '三', '四', '五', '六', '日'];
+    final scheme = Theme.of(context).colorScheme;
+    return Column(
+      children: [
+        Row(
+          children: [
+            Text(
+              '${now.month}月${now.day}日 · 周${weekdays[now.weekday - 1]}',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const Spacer(),
+            IconButton(
+              tooltip: '刷新',
+              onPressed: refreshing ? null : onRefresh,
+              icon: refreshing
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.refresh, size: 20),
+            ),
+            if (isOwner)
+              IconButton(
+                tooltip: '发布今日外刊',
+                onPressed: onPublish,
+                icon: const Icon(Icons.cloud_upload_outlined, size: 20),
+              ),
+          ],
+        ),
+        Text(
+          'DAILY READER',
+          style: TextStyle(
+            fontSize: 10,
+            letterSpacing: 3.2,
+            color: scheme.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          '温故外刊',
+          style: TextStyle(
+            fontSize: 36,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 6,
+            color: scheme.onSurface,
+            fontFamilyFallback: const ['Georgia', 'Times New Roman', 'serif'],
+          ),
+        ),
+        const SizedBox(height: 8),
+        const Divider(height: 1, thickness: 1.2),
+        const SizedBox(height: 3),
+        const Divider(height: 1, thickness: 0.4),
+      ],
+    );
+  }
+}
+
+class _DaySection extends StatelessWidget {
+  const _DaySection({
+    required this.day,
+    required this.posts,
+    required this.isToday,
+    required this.onOpen,
+  });
+
+  final String day;
+  final List<ExternalPost> posts;
+  final bool isToday;
+  final void Function(ExternalPost) onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final sorted = [...posts]
+      ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
+    final lead = sorted.isEmpty ? null : sorted.first;
+    final rest = sorted.skip(1).toList();
+    final scheme = Theme.of(context).colorScheme;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 22),
+        Row(
+          children: [
+            Text(
+              isToday ? '今日' : day,
+              style: TextStyle(
+                fontSize: 11,
+                letterSpacing: 2,
+                fontWeight: FontWeight.w700,
+                color: scheme.primary,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Container(
+                height: 1,
+                color: Theme.of(context).dividerColor,
+              ),
+            ),
+          ],
+        ),
+        if (lead != null) _LeadStory(post: lead, onOpen: () => onOpen(lead)),
+        if (rest.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          for (final post in rest) ...[
+            Divider(height: 1, color: Theme.of(context).dividerColor),
+            _StoryRow(post: post, onOpen: () => onOpen(post)),
+          ],
+        ],
+        const SizedBox(height: 6),
+      ],
+    );
+  }
+}
+
+TextStyle _serifHeadline(BuildContext context, double size) => TextStyle(
+  fontSize: size,
+  fontWeight: FontWeight.w700,
+  height: 1.3,
+  fontFamilyFallback: const ['Georgia', 'Times New Roman', 'serif'],
+  color: Theme.of(context).colorScheme.onSurface,
+);
+
+class _LeadStory extends StatelessWidget {
+  const _LeadStory({required this.post, required this.onOpen});
 
   final ExternalPost post;
   final VoidCallback onOpen;
@@ -222,91 +319,128 @@ class _PostCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final accent = post.isNews ? scheme.primary : context.appColors.accent;
-    return Card(
-      child: InkWell(
-        onTap: onOpen,
-        borderRadius: BorderRadius.circular(12),
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.card),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 4,
-                height: 52,
-                decoration: BoxDecoration(
-                  color: accent,
-                  borderRadius: BorderRadius.circular(2),
+    return InkWell(
+      onTap: onOpen,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                _Kicker(
+                  text: post.isNews ? 'NEWS' : 'STORY',
+                  color: scheme.primary,
                 ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: accent.withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: Text(
-                            post.kindLabel,
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: accent,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          post.day,
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                        const Spacer(),
-                        if (post.isRead)
-                          Icon(
-                            Icons.check_circle,
-                            size: 16,
-                            color: scheme.primary,
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      post.title,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w600,
-                        fontSize: 16,
-                      ),
-                    ),
-                    if (post.summary.isNotEmpty) ...[
-                      const SizedBox(height: 4),
-                      Text(
-                        post.summary,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    ],
-                    const SizedBox(height: 6),
-                    Text(
-                      '${post.wordCount} 词 · ${post.source}',
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ],
+                const SizedBox(width: 8),
+                Text(
+                  '头条 · ${post.wordCount} 词',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                if (post.isRead) ...[
+                  const SizedBox(width: 6),
+                  Icon(Icons.check_circle, size: 14, color: scheme.primary),
+                ],
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(post.title, style: _serifHeadline(context, 26)),
+            if (post.summary.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Text(
+                post.summary,
+                style: TextStyle(
+                  fontSize: 14,
+                  height: 1.6,
+                  color: scheme.onSurfaceVariant,
+                  fontStyle: FontStyle.italic,
                 ),
               ),
             ],
-          ),
+            const SizedBox(height: 10),
+            Text(
+              '阅读全文 →',
+              style: TextStyle(
+                fontSize: 12,
+                color: scheme.primary,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
         ),
+      ),
+    );
+  }
+}
+
+class _StoryRow extends StatelessWidget {
+  const _StoryRow({required this.post, required this.onOpen});
+
+  final ExternalPost post;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return InkWell(
+      onTap: onOpen,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                _Kicker(
+                  text: post.isNews ? 'NEWS' : 'STORY',
+                  color: post.isNews
+                      ? scheme.primary
+                      : context.appColors.accent,
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  '${post.wordCount} 词',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                const Spacer(),
+                if (post.isRead)
+                  Icon(Icons.check_circle, size: 14, color: scheme.primary),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(post.title, style: _serifHeadline(context, 18)),
+            if (post.summary.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Text(
+                post.summary,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(height: 1.5),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Kicker extends StatelessWidget {
+  const _Kicker({required this.text, required this.color});
+
+  final String text;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      text,
+      style: TextStyle(
+        fontSize: 10,
+        letterSpacing: 2,
+        fontWeight: FontWeight.w700,
+        color: color,
       ),
     );
   }

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../app_controller.dart';
+import '../../data/daily_post_repository.dart';
 import '../../data/reading_repository.dart';
 import '../../data/study_models.dart';
 import '../../data/writing_repository.dart';
@@ -15,6 +16,7 @@ class TodayPage extends StatelessWidget {
     required this.onStartReview,
     required this.onOpenReading,
     required this.onOpenWriting,
+    required this.onOpenExternal,
     required this.onOpenStats,
   });
 
@@ -22,6 +24,7 @@ class TodayPage extends StatelessWidget {
   final VoidCallback onStartReview;
   final VoidCallback onOpenReading;
   final VoidCallback onOpenWriting;
+  final VoidCallback onOpenExternal;
   final VoidCallback onOpenStats;
 
   @override
@@ -44,6 +47,11 @@ class TodayPage extends StatelessWidget {
                 _PlanCard(summary: summary, onStartReview: onStartReview),
                 const SizedBox(height: AppSpacing.section),
                 _MetricsGrid(summary: summary),
+                const SizedBox(height: AppSpacing.section),
+                _ExternalCard(
+                  posts: controller.externalPosts,
+                  onOpen: onOpenExternal,
+                ),
                 const SizedBox(height: AppSpacing.section),
                 _StatsCard(
                   stats: controller.statistics,
@@ -161,6 +169,95 @@ class _OnboardingChecklist extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+class _ExternalCard extends StatelessWidget {
+  const _ExternalCard({required this.posts, required this.onOpen});
+
+  final List<ExternalPost> posts;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final now = DateTime.now();
+    String two(int v) => v.toString().padLeft(2, '0');
+    final today = '${now.year}-${two(now.month)}-${two(now.day)}';
+    final todays = posts.where((post) => post.day == today).toList()
+      ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
+    final read = todays.where((post) => post.isRead).length;
+    final lead = todays.isEmpty ? null : todays.first;
+    final scheme = Theme.of(context).colorScheme;
+
+    return Card(
+      child: InkWell(
+        onTap: onOpen,
+        borderRadius: BorderRadius.circular(AppSpacing.radius),
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.card),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.newspaper, color: scheme.primary),
+                  const SizedBox(width: 8),
+                  Text('每日外刊', style: Theme.of(context).textTheme.titleMedium),
+                  const SizedBox(width: 8),
+                  Text(
+                    todays.isEmpty ? '今天还没发布' : '$read/${todays.length} 已读',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  const Spacer(),
+                  Text(
+                    '${now.month}月${now.day}日',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              if (lead == null)
+                Text(
+                  '新闻与故事，读报纸的感觉。发布后这里会出现今天的头条。',
+                  style: Theme.of(context).textTheme.bodySmall,
+                )
+              else ...[
+                Text(
+                  lead.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    height: 1.35,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  '${lead.kindLabel} · ${lead.wordCount} 词 · 共 ${todays.length} 篇',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Text(
+                    '新闻 3 篇 · 故事 1 篇',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  const Spacer(),
+                  FilledButton.tonalIcon(
+                    onPressed: onOpen,
+                    icon: const Icon(Icons.arrow_forward, size: 18),
+                    label: const Text('去读外刊'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
