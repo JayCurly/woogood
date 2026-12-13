@@ -10,7 +10,7 @@
 - 已构建发布包：`app/build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk`（22.6 MB，versionCode 1004）
 - 签名：发布密钥 `CN=Wengu, OU=Personal, O=Wengu, L=Beijing, ST=Beijing, C=CN`
 - GitHub 仓库：<https://github.com/JayCurly/woogood>（已推送，`main` 跟踪 `origin/main`）
-- Release：<https://github.com/JayCurly/woogood/releases/tag/v1.2.1>（Latest，含两个 APK，未标 prerelease）
+- Release：<https://github.com/JayCurly/woogood/releases/tag/v1.3.2>（Latest，含两个 APK，未标 prerelease）
 
 ## 已完成
 
@@ -79,7 +79,7 @@
   3. 记录跟着你走：本地可用、注册账号同步、AI Key 不上云
   4. AI 是可选加速器：手机 / 电脑都能填 Key 生成，只填一台也能用，扇贝 Key 可选
 - 每屏只保留一句正文 + 三条要点；补「上一步」，进度点做动画。
-- 版本升到 `1.3.2+8` 并发布。
+- 版本升到 `1.3.2+8` 并发布（`v1.3.2`，跳过 1.3.1；手机也能填 AI Key）。
 
 ### 2026-12-13（体验修正 + 扇贝 API）
 
