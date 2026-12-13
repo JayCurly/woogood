@@ -5,7 +5,7 @@
 
 ## 当前版本
 
-- 源码版本：`1.3.3+9`（`app/pubspec.yaml`，手机端交互与大题修复，待发版）
+- 源码版本：`1.3.4+10`（`app/pubspec.yaml`，历史列表状态 + 补翻译，待发版）
 - 已构建发布包：`app/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk`（24.6 MB，versionCode 2004）
 - 已构建发布包：`app/build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk`（22.6 MB，versionCode 1004）
 - 签名：发布密钥 `CN=Wengu, OU=Personal, O=Wengu, L=Beijing, ST=Beijing, C=CN`
@@ -54,6 +54,14 @@
 - **构建警告**：`flutter_tts` 仍使用 Kotlin Gradle Plugin，未来 Flutter 版本可能拒绝构建。
 
 ## 最近会话记录
+
+### 2026-12-13（v1.3.4：历史状态与补翻译）
+
+- 历史练习列表直接标注「未做 / 已做 x/y」，做过的带勾选图标；点开仍可看当时选项与解析。
+- 旧文章没有译文时，答完题后原文下方提供「生成翻译」按钮：单独请求一次 AI，把逐段中文
+  补写进文章（`[[ZH]]`），之后随时长按查看；会消耗一次额度。
+- 译文随文章生成时不额外请求；只有旧文章补翻译才多一次调用。
+- 版本 `1.3.4+10`，本地构建，待发版。
 
 ### 2026-12-13（v1.3.3：手机端交互修复）
 

@@ -18,6 +18,7 @@ import 'data/study_models.dart';
 import 'data/study_repository.dart';
 import 'data/writing_repository.dart';
 import 'services/ai_config.dart';
+import 'services/article_translator.dart';
 import 'services/display_preferences.dart';
 import 'services/exam_level.dart';
 import 'services/nav_preferences.dart';
@@ -606,8 +607,45 @@ class AppController extends ChangeNotifier {
   }
 
   /// 取这篇文章最近一次提交的作答，用于重开页面时恢复。
-  Future<ReadingAttemptRecord?> latestReadingAttemptRecord(String articleId) {
+  Future<ReadingAttemptRecord?> latestReadingAttempt(String articleId) {
     return _reading.latestAttempt(articleId);
+  }
+
+  /// 给旧文章补一份逐段中文翻译（会消耗一次 AI 额度）。
+  Future<void> translateArticle(ReadingArticle article) async {
+    final config = _aiConfig ?? await AiConfig.load();
+    if (!config.isReadingUsable) {
+      throw GenerationException('AI 未启用或配置不完整，先到设置里打开「阅读题」。');
+    }
+    if (!await AiConfig.hasQuotaToday(config.dailyLimit)) {
+      throw GenerationException('今天的生成额度已用完（上限 ${config.dailyLimit} 篇）。');
+    }
+    final extras = parseArticleBody(article.body);
+    if (extras.translations.isNotEmpty) return;
+
+    final translations = await ArticleTranslator(config: config).translate(
+      title: article.title,
+      body: extras.body,
+      paragraphs: splitParagraphs(extras.body).length,
+    );
+
+    final buffer = StringBuffer(extras.body);
+    if (extras.bank.isNotEmpty) {
+      buffer
+        ..write(wordBankMarker)
+        ..write(jsonEncode(extras.bank));
+    }
+    buffer
+      ..write(translationMarker)
+      ..write(jsonEncode(translations));
+
+    await _reading.updateBody(article.id, buffer.toString());
+    await AiConfig.recordUsage();
+    final updated = await _reading.articleById(article.id);
+    _article = updated;
+    await _refreshReading();
+    _article = updated;
+    notifyListeners();
   }
 
   Future<void> saveAiConfig(AiConfig config) async {

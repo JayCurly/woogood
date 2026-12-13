@@ -309,6 +309,13 @@ class ReadingRepository {
         );
   }
 
+  /// 只改正文（用于补翻译），不新建文章。
+  Future<void> updateBody(String articleId, String body) async {
+    await (_db.update(_db.articles)
+          ..where((table) => table.id.equals(articleId)))
+        .write(ArticlesCompanion(body: Value(body)));
+  }
+
   /// 最近一次提交过的作答；没有则返回 null。
   Future<ReadingAttemptRecord?> latestAttempt(String articleId) async {
     final row =

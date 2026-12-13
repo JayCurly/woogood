@@ -251,9 +251,7 @@ class _ReadingPageState extends State<ReadingPage> {
 
   /// 重开页面或重启 App 时，把上次提交过的作答读回来，不用重做。
   Future<void> _restoreAttempt(ReadingArticle article) async {
-    final attempt = await widget.controller.latestReadingAttemptRecord(
-      article.id,
-    );
+    final attempt = await widget.controller.latestReadingAttempt(article.id);
     if (!mounted || attempt == null) return;
     if (_answeredArticleId != article.id || _result != null) return;
     final answers = List<int?>.filled(article.questions.length, null);
@@ -310,11 +308,26 @@ class _ReadingPageState extends State<ReadingPage> {
     final articles = widget.controller.recentArticles;
     if (articles.isEmpty) return;
 
+    // 先查每篇有没有做过，列表里直接标「未做 / 已做 x/y」。
+    final attempts = <String, ReadingAttemptRecord>{};
+    for (final article in articles) {
+      final attempt = await widget.controller.latestReadingAttempt(article.id);
+      if (attempt != null) attempts[article.id] = attempt;
+    }
+    if (!mounted) return;
+
     final selected = await showDialog<ReadingArticle>(
       context: context,
       builder: (context) => SimpleDialog(
         title: const Text('历史练习（最近 7 次）'),
         children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 10),
+            child: Text(
+              '做过的点开可以看当时的选项和对照翻译。',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
           SizedBox(
             width: 560,
             child: ConstrainedBox(
@@ -325,6 +338,7 @@ class _ReadingPageState extends State<ReadingPage> {
                 itemBuilder: (context, index) {
                   final article = articles[index];
                   final local = article.createdAt.toLocal();
+                  final attempt = attempts[article.id];
                   return ListTile(
                     title: Text(
                       article.title,
@@ -334,8 +348,12 @@ class _ReadingPageState extends State<ReadingPage> {
                     subtitle: Text(
                       '${readingTypeLabel(widget.controller.examLevel, article.exerciseType)} · '
                       '${local.month}月${local.day}日 · '
-                      '${article.questions.length} 题',
+                      '${article.questions.length} 题 · '
+                      '${attempt == null ? '未做' : '已做 ${attempt.correct}/${attempt.total}'}',
                     ),
+                    trailing: attempt == null
+                        ? null
+                        : const Icon(Icons.check_circle_outline, size: 18),
                     onTap: () => Navigator.of(context).pop(article),
                   );
                 },
@@ -684,6 +702,21 @@ class _ArticlePane extends StatefulWidget {
 
 class _ArticlePaneState extends State<_ArticlePane> {
   List<AnnotationItem> _annotations = const [];
+  var _translating = false;
+
+  Future<void> _generateTranslation() async {
+    if (_translating) return;
+    setState(() => _translating = true);
+    try {
+      await widget.controller.translateArticle(widget.article);
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('$error')));
+    } finally {
+      if (mounted) setState(() => _translating = false);
+    }
+  }
 
   @override
   void initState() {
@@ -830,15 +863,71 @@ class _ArticlePaneState extends State<_ArticlePane> {
               '选中文字后可以高亮、划线，或加入生词本。',
               style: Theme.of(context).textTheme.bodySmall,
             ),
-            if (widget.showTranslation && extras.translations.isNotEmpty) ...[
+            if (widget.showTranslation) ...[
               const Divider(height: 32),
-              _TranslationList(
-                paragraphs: splitParagraphs(displayBody),
-                translations: extras.translations,
-              ),
+              if (extras.translations.isEmpty)
+                _TranslationMissing(
+                  busy: _translating,
+                  onGenerate: _generateTranslation,
+                )
+              else
+                _TranslationList(
+                  paragraphs: splitParagraphs(displayBody),
+                  translations: extras.translations,
+                ),
             ],
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// 旧文章还没有译文时的入口：单独补一次翻译。
+class _TranslationMissing extends StatelessWidget {
+  const _TranslationMissing({required this.busy, required this.onGenerate});
+
+  final bool busy;
+  final Future<void> Function() onGenerate;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(AppSpacing.card),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHighest.withValues(alpha: 0.4),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.translate, size: 18, color: scheme.primary),
+              const SizedBox(width: 6),
+              Text('这篇还没有译文', style: Theme.of(context).textTheme.titleSmall),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            '生成一次后，以后点开这篇文章都能长按段落看中文。会消耗一次 AI 额度。',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          const SizedBox(height: 10),
+          FilledButton.tonalIcon(
+            onPressed: busy ? null : onGenerate,
+            icon: busy
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.auto_awesome, size: 18),
+            label: Text(busy ? '翻译中…' : '生成翻译'),
+          ),
+        ],
       ),
     );
   }
