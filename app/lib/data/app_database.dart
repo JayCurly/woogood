@@ -269,6 +269,27 @@ class Annotations extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+/// 每日外刊（新闻/故事）：从云端拉取后缓存在本地，离线可读。
+///
+/// 不属于用户数据，不参与云同步；`readAt` 只记录本机阅读时间。
+class DailyPosts extends Table {
+  TextColumn get id => text()();
+  TextColumn get day => text()();
+  TextColumn get kind => text()();
+  TextColumn get title => text()();
+  TextColumn get summary => text().withDefault(const Constant(''))();
+  TextColumn get body => text()();
+  IntColumn get wordCount => integer().withDefault(const Constant(0))();
+  TextColumn get source => text().withDefault(const Constant(''))();
+  IntColumn get sortOrder => integer().withDefault(const Constant(0))();
+  DateTimeColumn get readAt => dateTime().nullable()();
+  DateTimeColumn get createdAt =>
+      dateTime().clientDefault(() => DateTime.now().toUtc())();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
 /// 收藏夹：单词、好词好句、文章、题目统一存储。
 ///
 /// [refId] 指向来源对象的编号；[content] 存收藏当时的文本快照，
@@ -321,6 +342,7 @@ class SyncState extends Table {
     WritingSessions,
     Favorites,
     Annotations,
+    DailyPosts,
     SyncState,
   ],
 )
@@ -328,7 +350,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _openConnection());
 
   @override
-  int get schemaVersion => 11;
+  int get schemaVersion => 12;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -376,6 +398,9 @@ class AppDatabase extends _$AppDatabase {
         await customStatement(
           'update articles set updated_at = created_at where updated_at is null',
         );
+      }
+      if (from < 12) {
+        await migrator.createTable(dailyPosts);
       }
     },
   );

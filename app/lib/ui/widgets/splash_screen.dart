@@ -60,7 +60,7 @@ class _SplashGateState extends State<SplashGate>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 1800),
+    duration: const Duration(milliseconds: 2300),
   );
 
   var _done = false;
@@ -167,69 +167,79 @@ class _SplashLayer extends StatelessWidget {
       builder: (context, _) {
         return Opacity(
           opacity: _exit.value,
-          child: ColoredBox(
+          // 必须包一层 Material：开屏在 Navigator 之上，没有它 Text 会掉进
+          // Flutter 的兜底样式（黄色下划线），深色主题下还看不清。
+          child: Material(
             color: background,
-            child: Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Opacity(
-                    opacity: _faceOpacity.value,
-                    child: Transform.scale(
-                      scale: _faceScale.value,
-                      child: FaceIcon(
-                        iconId: faceIdForPalette(paletteId),
-                        size: 116,
-                      ),
-                    ),
+            child: SafeArea(
+              child: Center(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 24,
+                    vertical: 20,
                   ),
-                  const SizedBox(height: 26),
-                  Opacity(
-                    opacity: _nameOpacity.value,
-                    child: Transform.translate(
-                      offset: Offset(0, _nameShift.value),
-                      child: Text(
-                        label,
-                        style: TextStyle(
-                          color: ink,
-                          fontSize: 20,
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: label.length > 1 ? 3 : 2,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Opacity(
+                        opacity: _faceOpacity.value,
+                        child: Transform.scale(
+                          scale: _faceScale.value,
+                          child: FaceIcon(
+                            iconId: faceIdForPalette(paletteId),
+                            size: 116,
+                          ),
                         ),
                       ),
-                    ),
-                  ),
-                  const SizedBox(height: 22),
-                  Opacity(
-                    opacity: _quoteOpacity.value,
-                    child: Transform.translate(
-                      offset: Offset(0, _nameShift.value),
-                      child: Column(
-                        children: [
-                          Text(
-                            quote.chinese,
-                            textAlign: TextAlign.center,
+                      const SizedBox(height: 26),
+                      Opacity(
+                        opacity: _nameOpacity.value,
+                        child: Transform.translate(
+                          offset: Offset(0, _nameShift.value),
+                          child: Text(
+                            label,
                             style: TextStyle(
-                              color: ink.withValues(alpha: 0.72),
-                              fontSize: 13,
-                              letterSpacing: 2.4,
+                              color: ink,
+                              fontSize: 20,
+                              fontWeight: FontWeight.w600,
+                              letterSpacing: label.length > 1 ? 3 : 2,
                             ),
                           ),
-                          const SizedBox(height: 6),
-                          Text(
-                            quote.english,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: ink.withValues(alpha: 0.48),
-                              fontSize: 10.5,
-                              letterSpacing: 0.2,
-                            ),
-                          ),
-                        ],
+                        ),
                       ),
-                    ),
+                      const SizedBox(height: 22),
+                      Opacity(
+                        opacity: _quoteOpacity.value,
+                        child: Transform.translate(
+                          offset: Offset(0, _nameShift.value),
+                          child: Column(
+                            children: [
+                              Text(
+                                quote.chinese,
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: ink.withValues(alpha: 0.78),
+                                  fontSize: 13,
+                                  letterSpacing: 2.4,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                quote.english,
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: ink.withValues(alpha: 0.58),
+                                  fontSize: 10.5,
+                                  letterSpacing: 0.2,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
             ),
           ),

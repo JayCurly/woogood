@@ -227,6 +227,18 @@ JSON 格式：
     return '考试：${_level.examName}；题型：$label。\n$prompt\n$_commonRules';
   }
 
+  /// 免费生成用：把提示词交给 Edge Function，由服务端用发布者的 Key 生成。
+  String buildSystemPrompt() => _systemPrompt;
+
+  String buildUserPrompt() =>
+      '请生成一组新的${readingTypeLabel(_level, _type)}练习，主题不要与常见真题重复。';
+
+  /// 免费生成拿到模型原始输出后，复用同一套校验与落库逻辑。
+  Future<ReadingArticle> persistContent(String raw) async {
+    final payload = _parse(raw);
+    return _persist(payload);
+  }
+
   // -------------------------------------------------------------------------
   // 生成流程
   // -------------------------------------------------------------------------
@@ -479,7 +491,9 @@ JSON 格式：
               exerciseType: Value(_type.id),
               instructions: Value(instructions),
               sourceName: const Value('AI 原创 · 外刊风格'),
-              generatedBy: Value(_config.model),
+              generatedBy: Value(
+                _config.model.isEmpty ? '免费额度' : _config.model,
+              ),
               validated: const Value(true),
               updatedAt: Value(now),
               createdAt: Value(now),

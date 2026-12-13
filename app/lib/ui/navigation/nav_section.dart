@@ -23,19 +23,19 @@ enum NavSection {
     icon: Icons.bookmark_border,
     selectedIcon: Icons.bookmark,
   ),
-  reading(
-    id: 'reading',
-    label: '阅读',
-    title: '阅读',
-    icon: Icons.article_outlined,
-    selectedIcon: Icons.article,
+  practice(
+    id: 'practice',
+    label: '练习',
+    title: '阅读与写作',
+    icon: Icons.menu_book_outlined,
+    selectedIcon: Icons.menu_book,
   ),
-  writing(
-    id: 'writing',
-    label: '写作',
-    title: '写作',
-    icon: Icons.edit_note_outlined,
-    selectedIcon: Icons.edit_note,
+  external(
+    id: 'external',
+    label: '外刊',
+    title: '每日外刊',
+    icon: Icons.newspaper_outlined,
+    selectedIcon: Icons.newspaper,
   ),
   stats(
     id: 'stats',
@@ -63,8 +63,8 @@ enum NavSection {
     NavSection.today,
     NavSection.words,
     NavSection.favorites,
-    NavSection.reading,
-    NavSection.writing,
+    NavSection.practice,
+    NavSection.external,
     NavSection.stats,
   ];
 

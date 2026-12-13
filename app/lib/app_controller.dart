@@ -11,6 +11,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'data/app_database.dart';
 import 'data/annotations_repository.dart';
+import 'data/daily_post_repository.dart';
+import 'data/dictionary_repository.dart';
 import 'data/favorites_repository.dart';
 import 'data/reading_repository.dart';
 import 'data/shanbay_definitions.dart';
@@ -19,6 +21,8 @@ import 'data/study_repository.dart';
 import 'data/writing_repository.dart';
 import 'services/ai_config.dart';
 import 'services/article_translator.dart';
+import 'services/cloud_config.dart';
+import 'services/daily_post_generator.dart';
 import 'services/display_preferences.dart';
 import 'services/exam_level.dart';
 import 'services/nav_preferences.dart';
@@ -46,6 +50,8 @@ class AppController extends ChangeNotifier {
     required WritingRepository writing,
     required FavoritesRepository favorites,
     AnnotationsRepository? annotations,
+    DailyPostRepository? dailyPosts,
+    DictionaryLookup? dictionary,
     SyncService? sync,
   }) : _repository = repository,
        _database = database,
@@ -53,6 +59,8 @@ class AppController extends ChangeNotifier {
        _writing = writing,
        _favoritesRepo = favorites,
        _annotations = annotations ?? AnnotationsRepository(database: database),
+       _dailyPosts = dailyPosts ?? DailyPostRepository(database: database),
+       _dictionary = dictionary,
        _sync = sync;
 
   final StudyRepository _repository;
@@ -61,6 +69,8 @@ class AppController extends ChangeNotifier {
   final WritingRepository _writing;
   final FavoritesRepository _favoritesRepo;
   final AnnotationsRepository _annotations;
+  final DailyPostRepository _dailyPosts;
+  final DictionaryLookup? _dictionary;
   SyncService? _sync;
 
   /// 云同步客户端通常在界面显示后才就绪，这里用来挂上去。
@@ -104,6 +114,8 @@ class AppController extends ChangeNotifier {
   bool _generatingWriting = false;
   bool _extraRound = false;
   List<FavoriteItem> _favorites = const [];
+  List<ExternalPost> _externalPosts = const [];
+  bool _externalLoading = false;
   Set<String> _favoriteKeys = const {};
 
   bool get initializing => _initializing;
@@ -361,6 +373,7 @@ class AppController extends ChangeNotifier {
       _reviewKeys = await ReviewKeyPreferences.load();
       _examLevel = await ExamLevelPreferences.load();
       _pushSettings = await PushPreferences.load();
+      _externalPosts = await _dailyPosts.recent();
       await _applyNotificationSchedule(_pushSettings);
       await refresh();
     } catch (error) {
@@ -611,6 +624,124 @@ class AppController extends ChangeNotifier {
     return _reading.latestAttempt(articleId);
   }
 
+  // ---------------------------------------------------------------------------
+  // 免费额度（服务端 Edge Function 代理，Key 不出现在客户端）
+  // ---------------------------------------------------------------------------
+
+  Future<String> _invokeFree(
+    String kind,
+    String systemPrompt,
+    String userPrompt,
+  ) async {
+    if (!signedIn) {
+      throw GenerationException('免费生成需要先登录账号（设置 → AI 与云同步）。');
+    }
+    await CloudConfig.initializeClient();
+    final response = await CloudConfig.client.functions.invoke(
+      'free-generate',
+      body: {
+        'kind': kind,
+        'systemPrompt': systemPrompt,
+        'userPrompt': userPrompt,
+      },
+    );
+    final data = response.data;
+    if (data is Map) {
+      final error = data['error'];
+      if (error != null) throw GenerationException(error.toString());
+      final content = data['content'];
+      if (content is String && content.trim().isNotEmpty) return content;
+    }
+    throw GenerationException('免费生成失败（${response.status}），请稍后再试');
+  }
+
+  bool get freeGenerationAvailable => signedIn;
+
+  /// 把本机的 AI 连接信息写到云端，供 Edge Function 生成免费额度内容。
+  /// 表有 RLS：只有发布者账号能读写。
+  Future<void> syncAiConfigToServer(AiConfig config) async {
+    if (!signedIn) {
+      throw GenerationException('先登录账号再同步 AI 配置。');
+    }
+    await CloudConfig.initializeClient();
+    await CloudConfig.client.from('app_secrets').upsert({
+      'id': 'ai',
+      'base_url': config.baseUrl.trim(),
+      'api_key': config.apiKey.trim(),
+      'model': config.model.trim(),
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
+    });
+  }
+
+  Future<ReadingArticle> freeGenerateArticle(ExerciseType type) async {
+    final generator = ReadingGenerator(
+      database: _database,
+      repository: _reading,
+      config: AiConfig(),
+      type: type,
+      level: _examLevel,
+    );
+    final content = await _invokeFree(
+      'reading',
+      generator.buildSystemPrompt(),
+      generator.buildUserPrompt(),
+    );
+    final article = await generator.persistContent(content);
+    _article = article;
+    await _refreshReading();
+    _article = article;
+    notifyListeners();
+    return article;
+  }
+
+  Future<WritingLesson> freeGenerateWriting() async {
+    final generator = WritingGenerator(
+      repository: _writing,
+      config: AiConfig(),
+      level: _examLevel,
+    );
+    final content = await _invokeFree(
+      'writing',
+      generator.buildSystemPrompt(),
+      generator.buildUserPrompt(),
+    );
+    final lesson = await generator.persistContent(content);
+    _writingLesson = lesson;
+    await _refreshReading();
+    _writingLesson = lesson;
+    notifyListeners();
+    return lesson;
+  }
+
+  /// 免费查词：离线词典没有时，用公共额度让服务端补音标和释义。
+  Future<DictionaryEntry?> freeLookupWord(String word) async {
+    const system =
+        '你是英汉词典编辑。为给定英文单词输出 JSON：'
+        '{"phonetic":"/xxx/","translation":"1. 中文义项\\n2. 中文义项",'
+        '"definition":"简短英文释义"}。只输出 JSON，不要解释。';
+    final content = await _invokeFree('enrich', system, word);
+    final text = content.trim();
+    final start = text.indexOf('{');
+    final end = text.lastIndexOf('}');
+    if (start < 0 || end <= start) {
+      throw GenerationException('查词失败，请重试');
+    }
+    final decoded = jsonDecode(text.substring(start, end + 1));
+    if (decoded is! Map) throw GenerationException('查词失败，请重试');
+    return DictionaryEntry(
+      word: word,
+      phonetic: (decoded['phonetic'] ?? '').toString(),
+      translation: (decoded['translation'] ?? '').toString(),
+      definition: (decoded['definition'] ?? '').toString(),
+      tags: '',
+      collins: 0,
+      oxford: 0,
+      bnc: 0,
+      frq: 0,
+      exchange: '',
+    );
+  }
+
   /// 给旧文章补一份逐段中文翻译（会消耗一次 AI 额度）。
   Future<void> translateArticle(ReadingArticle article) async {
     final config = _aiConfig ?? await AiConfig.load();
@@ -646,6 +777,90 @@ class AppController extends ChangeNotifier {
     await _refreshReading();
     _article = updated;
     notifyListeners();
+  }
+
+  // ---------------------------------------------------------------------------
+  // 每日外刊（共享内容，只读）
+  // ---------------------------------------------------------------------------
+
+  List<ExternalPost> get externalPosts => _externalPosts;
+  bool get externalLoading => _externalLoading;
+
+  Future<void> loadExternalPosts() async {
+    _externalPosts = await _dailyPosts.recent();
+    notifyListeners();
+  }
+
+  /// 从云端拉最近 7 天的外刊并落到本地；返回本地可见条数。
+  Future<int> refreshExternalPosts() async {
+    if (_externalLoading) return _externalPosts.length;
+    _externalLoading = true;
+    notifyListeners();
+    try {
+      await CloudConfig.initializeClient();
+      final start = _day(DateTime.now().subtract(const Duration(days: 6)));
+      final response = await CloudConfig.client
+          .from('daily_posts')
+          .select()
+          .gte('day', start);
+      final rows = (response as List).cast<Map<String, dynamic>>();
+      await _dailyPosts.upsertRemote(rows);
+      _externalPosts = await _dailyPosts.recent();
+      return _externalPosts.length;
+    } finally {
+      _externalLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> markExternalRead(String id) async {
+    await _dailyPosts.markRead(id);
+    _externalPosts = await _dailyPosts.recent();
+    notifyListeners();
+  }
+
+  Future<DictionaryEntry?> lookupOffline(String word) async {
+    final dictionary = _dictionary;
+    if (dictionary == null) return null;
+    return dictionary.lookup(word);
+  }
+
+  /// 发布今日外刊：3 篇新闻 + 1 篇故事，只有登录的发布者会调用。
+  Future<int> publishDailyPosts() async {
+    final config = _aiConfig ?? await AiConfig.load();
+    if (!config.isConfigured) {
+      throw GenerationException('先在设置里填好 AI 接口，再发布外刊。');
+    }
+    if (!signedIn) {
+      throw GenerationException('发布外刊需要先登录（内容要写到云端）。');
+    }
+    if (!await AiConfig.hasQuotaToday(config.dailyLimit)) {
+      throw GenerationException('今天的生成额度已用完。');
+    }
+
+    final generator = DailyPostGenerator(config: config);
+    final drafts = <DailyPostDraft>[];
+    for (var index = 0; index < 3; index++) {
+      drafts.add(await generator.generate(news: true, index: index));
+    }
+    drafts.add(await generator.generate(news: false, index: 3));
+
+    await CloudConfig.initializeClient();
+    await CloudConfig.client.from('daily_posts').upsert([
+      for (final draft in drafts) draft.toRemote(),
+    ]);
+    await _dailyPosts.upsertRemote([
+      for (final draft in drafts) draft.toRemote(),
+    ]);
+    await AiConfig.recordUsage();
+    _externalPosts = await _dailyPosts.recent();
+    notifyListeners();
+    return drafts.length;
+  }
+
+  static String _day(DateTime value) {
+    String two(int v) => v.toString().padLeft(2, '0');
+    return '${value.year}-${two(value.month)}-${two(value.day)}';
   }
 
   Future<void> saveAiConfig(AiConfig config) async {

@@ -89,6 +89,7 @@ class _AiSettingsCardState extends State<AiSettingsCard> {
   String? _testResult;
   Timer? _saveTimer;
   var _savedOnce = false;
+  var _syncing = false;
 
   @override
   void dispose() {
@@ -300,6 +301,27 @@ class _AiSettingsCardState extends State<AiSettingsCard> {
                     'Key 只保存在本机，不会随云同步上传，也不会进入手机端。',
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
+                  if (widget.controller.signedIn &&
+                      widget.controller.accountEmail ==
+                          '1974103524@qq.com') ...[
+                    const SizedBox(height: 10),
+                    OutlinedButton.icon(
+                      onPressed: _syncing ? null : _syncToServer,
+                      icon: _syncing
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.cloud_upload_outlined, size: 18),
+                      label: Text(_syncing ? '同步中…' : '把 Key 同步到云端（供免费额度使用）'),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '只有你的账号能写这条配置；其他用户通过 Edge Function 使用，读不到 Key。',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
                   const SizedBox(height: 14),
                   Row(
                     children: [
@@ -400,6 +422,23 @@ class _AiSettingsCardState extends State<AiSettingsCard> {
     await widget.controller.saveAiConfig(_currentConfig());
     if (!mounted) return;
     if (!_savedOnce) setState(() => _savedOnce = true);
+  }
+
+  Future<void> _syncToServer() async {
+    setState(() => _syncing = true);
+    try {
+      await _persist();
+      await widget.controller.syncAiConfigToServer(_currentConfig());
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('已同步到云端，免费额度现在可以用了')));
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('同步失败：$error')));
+    } finally {
+      if (mounted) setState(() => _syncing = false);
+    }
   }
 
   Future<void> _test() async {

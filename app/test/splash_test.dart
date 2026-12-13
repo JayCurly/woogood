@@ -53,10 +53,18 @@ void main() {
     expect(find.text('Woo'), findsOneWidget);
     expect(find.text('温故而知新'), findsOneWidget);
     expect(find.text('Practice makes perfect.'), findsOneWidget);
+    // 开屏在 Navigator 之上，必须自带 Material，否则文字会掉进兜底样式（黄下划线）
+    expect(
+      find.ancestor(
+        of: find.text('Practice makes perfect.'),
+        matching: find.byType(Material),
+      ),
+      findsWidgets,
+    );
     // 主界面在开屏下面就已经构建好了，不是等动画结束才开始
     expect(find.text('主界面'), findsOneWidget);
 
-    await tester.pump(const Duration(milliseconds: 2000));
+    await tester.pump(const Duration(milliseconds: 2600));
     await tester.pump();
 
     expect(find.text('Woo'), findsNothing);

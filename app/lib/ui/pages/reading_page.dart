@@ -63,6 +63,7 @@ class _ReadingPageState extends State<ReadingPage> {
         if (article == null) {
           return _EmptyState(
             enabled: enabled,
+            freeAvailable: controller.signedIn,
             generating: controller.generatingArticle,
             level: controller.examLevel,
             selectedType: pendingType,
@@ -103,7 +104,7 @@ class _ReadingPageState extends State<ReadingPage> {
               },
               onSubmit: _submit,
               onRetry: _retry,
-              onGenerate: enabled ? _generate : null,
+              onGenerate: _generate,
               generating: controller.generatingArticle,
               error: _error,
             );
@@ -115,7 +116,7 @@ class _ReadingPageState extends State<ReadingPage> {
               availableTypes: types,
               onSelectType: _selectPendingType,
               onOpenHistory: _showHistory,
-              onGenerate: enabled ? _generate : null,
+              onGenerate: _generate,
               generating: controller.generatingArticle,
             );
 
@@ -217,10 +218,18 @@ class _ReadingPageState extends State<ReadingPage> {
     final type = _effectivePendingType ?? _randomType();
     setState(() => _error = null);
     try {
-      await widget.controller.generateArticle(type);
+      final config = widget.controller.aiConfig;
+      if (config?.isReadingUsable ?? false) {
+        await widget.controller.generateArticle(type);
+      } else {
+        await widget.controller.freeGenerateArticle(type);
+      }
     } catch (error) {
       if (!mounted) return;
       setState(() => _error = error.toString());
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text('$error')));
     }
   }
 
@@ -518,6 +527,7 @@ class _ScrollPaneState extends State<_ScrollPane> {
 class _EmptyState extends StatelessWidget {
   const _EmptyState({
     required this.enabled,
+    required this.freeAvailable,
     required this.generating,
     required this.level,
     required this.selectedType,
@@ -528,6 +538,7 @@ class _EmptyState extends StatelessWidget {
   });
 
   final bool enabled;
+  final bool freeAvailable;
   final bool generating;
   final ExamLevel level;
   final ExerciseType? selectedType;
@@ -553,15 +564,19 @@ class _EmptyState extends StatelessWidget {
               ),
               const SizedBox(height: 16),
               Text(
-                enabled ? '选择题型，生成今天的练习' : '练习功能未启用',
+                enabled || freeAvailable ? '选择题型，生成今天的练习' : '练习功能未启用',
                 style: Theme.of(context).textTheme.titleLarge,
               ),
               const SizedBox(height: 8),
               Text(
-                enabled ? '按学习目标提供题型（七选五只出现在考研英语里）；选「随机」则由系统挑一种。' : '到「设置 → AI 出题」确认「阅读题」已开启，并填好 Base URL、API Key 和模型名。此功能默认关闭，不启用不产生费用。',
+                enabled
+                    ? '按学习目标提供题型（七选五只出现在考研英语里）；选「随机」则由系统挑一种。'
+                    : freeAvailable
+                    ? '没填自己的 AI Key 也能用：每天 2 次免费额度，由公共额度生成。'
+                    : '到「设置 → AI 出题」开启阅读题，或注册登录后使用每日免费额度。',
                 textAlign: TextAlign.center,
               ),
-              if (enabled) ...[
+              if (enabled || freeAvailable) ...[
                 const SizedBox(height: 18),
                 Wrap(
                   spacing: 10,
@@ -594,7 +609,9 @@ class _EmptyState extends StatelessWidget {
                   label: Text(
                     generating
                         ? '生成中…'
-                        : '生成${selectedType == null ? '随机' : readingTypeLabel(level, selectedType!)}练习',
+                        : enabled
+                        ? '生成${selectedType == null ? '随机' : readingTypeLabel(level, selectedType!)}练习'
+                        : '免费生成练习',
                   ),
                 ),
               ],

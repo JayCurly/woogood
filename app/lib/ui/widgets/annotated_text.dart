@@ -16,6 +16,7 @@ class AnnotatedText extends StatefulWidget {
     required this.onAnnotate,
     required this.onCollect,
     required this.onClear,
+    this.onLookup,
   });
 
   final String text;
@@ -33,6 +34,9 @@ class AnnotatedText extends StatefulWidget {
   /// 单个词由上层判断进入生词本，带空格的短语/句子进入收藏。
   final Future<void> Function(String text, int start, int end) onCollect;
   final Future<void> Function(int start, int end) onClear;
+
+  /// 选中单个单词时，工具栏多一个「查词」按钮。
+  final Future<void> Function(String word)? onLookup;
 
   @override
   State<AnnotatedText> createState() => _AnnotatedTextState();
@@ -128,6 +132,11 @@ class _AnnotatedTextState extends State<AnnotatedText> {
     return spans;
   }
 
+  bool _lookupable(String selected) {
+    if (widget.onLookup == null) return false;
+    return RegExp(r"^[A-Za-z][A-Za-z'-]*$").hasMatch(selected);
+  }
+
   Widget _buildToolbar(
     BuildContext context,
     double maxWidth,
@@ -154,7 +163,8 @@ class _AnnotatedTextState extends State<AnnotatedText> {
     final lineHeight = painter.preferredLineHeight;
     painter.dispose();
 
-    final buttonCount = hasAnnotation ? 4 : 3;
+    final buttonCount =
+        3 + (hasAnnotation ? 1 : 0) + (_lookupable(selected) ? 1 : 0);
     final barWidth = buttonCount * 40.0 + 8;
     final left = (caret.dx - barWidth / 2)
         .clamp(0.0, math.max(0.0, maxWidth - barWidth))
@@ -175,6 +185,16 @@ class _AnnotatedTextState extends State<AnnotatedText> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
+              if (_lookupable(selected))
+                _barButton(
+                  context,
+                  icon: Icons.manage_search,
+                  tooltip: '查词（离线词典）',
+                  onTap: () {
+                    _hideToolbar();
+                    widget.onLookup?.call(selected);
+                  },
+                ),
               _barButton(
                 context,
                 icon: Icons.format_color_fill,

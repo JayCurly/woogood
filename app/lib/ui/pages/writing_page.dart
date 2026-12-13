@@ -37,6 +37,7 @@ class _WritingPageState extends State<WritingPage> {
         if (lesson == null) {
           return _WritingEmpty(
             enabled: enabled,
+            freeAvailable: controller.signedIn,
             generating: controller.generatingWriting,
             onGenerate: _generate,
             error: _error,
@@ -70,7 +71,7 @@ class _WritingPageState extends State<WritingPage> {
                           icon: const Icon(Icons.history, size: 18),
                           label: const Text('历史'),
                         ),
-                      if (enabled)
+                      if (enabled || controller.signedIn)
                         OutlinedButton.icon(
                           onPressed: controller.generatingWriting
                               ? null
@@ -96,10 +97,17 @@ class _WritingPageState extends State<WritingPage> {
   Future<void> _generate() async {
     setState(() => _error = null);
     try {
-      await widget.controller.generateWriting();
+      final config = widget.controller.aiConfig;
+      if (config?.isWritingUsable ?? false) {
+        await widget.controller.generateWriting();
+      } else {
+        await widget.controller.freeGenerateWriting();
+      }
     } catch (error) {
       if (!mounted) return;
       setState(() => _error = error.toString());
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('$error')));
     }
   }
 
@@ -144,12 +152,14 @@ class _WritingPageState extends State<WritingPage> {
 class _WritingEmpty extends StatelessWidget {
   const _WritingEmpty({
     required this.enabled,
+    required this.freeAvailable,
     required this.generating,
     required this.onGenerate,
     required this.error,
   });
 
   final bool enabled;
+  final bool freeAvailable;
   final bool generating;
   final Future<void> Function() onGenerate;
   final String? error;
@@ -176,11 +186,15 @@ class _WritingEmpty extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               Text(
-                enabled ? '生成一份今日写作练习：主题、题目、范文、好词好句和写作提示。' : '到「设置 → AI 出题」确认「写作素材」已开启，并填好 Base URL、API Key 和模型名。此功能默认关闭。',
+                enabled
+                    ? '生成一份今日写作练习：主题、题目、范文、好词好句和写作提示。'
+                    : freeAvailable
+                    ? '没填自己的 AI Key 也能用：每天 2 次免费额度，由公共额度生成。'
+                    : '到「设置 → AI 出题」开启写作素材，或注册登录后使用每日免费额度。',
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 20),
-              if (enabled)
+              if (enabled || freeAvailable)
                 FilledButton.icon(
                   onPressed: generating ? null : onGenerate,
                   icon: generating
@@ -190,7 +204,13 @@ class _WritingEmpty extends StatelessWidget {
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
                       : const Icon(Icons.auto_awesome),
-                  label: Text(generating ? '生成中…' : '生成今日写作素材'),
+                  label: Text(
+                    generating
+                        ? '生成中…'
+                        : enabled
+                        ? '生成今日写作素材'
+                        : '免费生成写作素材',
+                  ),
                 ),
               if (error != null) ...[
                 const SizedBox(height: 16),

@@ -74,6 +74,7 @@ Future<void> main() async {
       reading: reading,
       writing: writing,
       favorites: favorites,
+      dictionary: dictionary,
     );
     await controller.initialize();
 

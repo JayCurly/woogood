@@ -5,7 +5,7 @@
 
 ## 当前版本
 
-- 源码版本：`1.3.5+11`（`app/pubspec.yaml`，已发布）
+- 源码版本：`1.4.0+12`（`app/pubspec.yaml`，外刊 + 免费额度，待试用）
 - 已构建发布包：`app/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk`（24.6 MB，versionCode 2004）
 - 已构建发布包：`app/build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk`（22.6 MB，versionCode 1004）
 - 签名：发布密钥 `CN=Wengu, OU=Personal, O=Wengu, L=Beijing, ST=Beijing, C=CN`
@@ -54,6 +54,17 @@
 - **构建警告**：`flutter_tts` 仍使用 Kotlin Gradle Plugin，未来 Flutter 版本可能拒绝构建。
 
 ## 最近会话记录
+
+### 2026-12-13（v1.4.0：外刊 + 免费额度）
+
+- 导航合并：阅读 + 写作 → 「练习」；新增「外刊」板块（今日/单词/练习/外刊/收藏）。
+- 外刊：3 篇新闻 + 1 篇故事/天，云端共享只读；支持高亮/划线/复制/收藏、离线查词、
+  AI 补词（免费额度）、段落译文、安卓全文朗读；发布者在页面右上角一键生成并上传。
+- 免费额度：Supabase Edge Function `free-generate` 代理发布者的 Key；
+  阅读+写作 2 次/人/天、全局 30；补词 10 次/人/天、全局 100。客户端不接触 Key。
+- 发布者在「AI 与云同步」里点「把 Key 同步到云端」，写入 `app_secrets`（RLS 仅本人可读写）。
+- 本地库 schemaVersion 12 新增 `daily_posts` 缓存；Supabase 新增 `daily_posts`、`free_usage`、`app_secrets`。
+- 版本 `1.4.0+12`，待试用后发版。
 
 ### 2026-12-13（v1.3.4：历史状态与补翻译）
 
@@ -150,6 +161,10 @@
   只保证两者说的是同一件事。中文 13pt、英文 10.5pt（窄屏也能一行放下），
   比名字晚 0.2 秒淡入；开屏总时长 1.5s → 1.8s。
   第一句就是品牌名，轮换表在 `ui/widgets/splash_screen.dart` 的 `splashQuotes`。
+- **修复开屏文字出现黄色下划线**：开屏挂在 `MaterialApp.builder` 上，位置在 Navigator 之上，
+  没有 `Material` 祖先，`Text` 会掉进 Flutter 的兜底样式（黄下划线 + 低对比）。
+  已把开屏内容包进 `Material(color: 主题底色)`；同时把中英文的透明度提到 0.78 / 0.58，
+  Good 那套在暗底上才看得清。开屏时长 1.8s → 2.3s。
 - Good 主题夜里晃眼：`primary #E8B34B → #D6A248`、`accent #F0724E → #D9704F`、
   `text #F5EEE2 → #F0E7D8`，金和珊瑚都降饱和。`face_icon.dart` 里 Good 那张脸同步。
 - 桌面图标改为「圆圈眼 + 对号嘴」的单色象牙白（原先是实心眼 + 微笑），

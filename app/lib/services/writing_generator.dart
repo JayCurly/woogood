@@ -45,6 +45,16 @@ class WritingGenerator {
 {"topic":"中文主题","promptCn":"中文题目与提纲","essay":"英文范文","phrases":[{"en":"...","zh":"...","note":"..."}],"tips":["...","...","..."]}
 ''';
 
+  /// 免费生成：提示词发给 Edge Function，由服务端调用发布者的 Key。
+  String buildSystemPrompt() => _systemPrompt;
+
+  String buildUserPrompt() => '请设计一份新的写作练习，主题不要与常见真题重复。';
+
+  Future<WritingLesson> persistContent(String raw) async {
+    final payload = _parse(raw);
+    return _persist(payload);
+  }
+
   String get _genre => switch (_level) {
     ExamLevel.cet4 || ExamLevel.cet6 => '命题议论文（可带应用文色彩）',
     ExamLevel.english1 => '图画作文（文字描述图画）',

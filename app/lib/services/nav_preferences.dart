@@ -13,7 +13,12 @@ class NavPreferences {
     if (raw == null || raw.isEmpty) return NavSection.defaultOrder;
     final order = <NavSection>[];
     for (final id in raw) {
-      final section = NavSection.byId(id);
+      // 旧版本的「阅读」「写作」已经合并成「练习」。
+      final mapped = switch (id) {
+        'reading' || 'writing' => 'practice',
+        _ => id,
+      };
+      final section = NavSection.byId(mapped);
       if (section != null) order.add(section);
     }
     return NavSection.normalize(order);

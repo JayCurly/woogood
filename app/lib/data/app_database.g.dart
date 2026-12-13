@@ -8526,6 +8526,641 @@ class AnnotationsCompanion extends UpdateCompanion<Annotation> {
   }
 }
 
+class $DailyPostsTable extends DailyPosts
+    with TableInfo<$DailyPostsTable, DailyPost> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $DailyPostsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _dayMeta = const VerificationMeta('day');
+  @override
+  late final GeneratedColumn<String> day = GeneratedColumn<String>(
+    'day',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _kindMeta = const VerificationMeta('kind');
+  @override
+  late final GeneratedColumn<String> kind = GeneratedColumn<String>(
+    'kind',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _titleMeta = const VerificationMeta('title');
+  @override
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+    'title',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _summaryMeta = const VerificationMeta(
+    'summary',
+  );
+  @override
+  late final GeneratedColumn<String> summary = GeneratedColumn<String>(
+    'summary',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _bodyMeta = const VerificationMeta('body');
+  @override
+  late final GeneratedColumn<String> body = GeneratedColumn<String>(
+    'body',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _wordCountMeta = const VerificationMeta(
+    'wordCount',
+  );
+  @override
+  late final GeneratedColumn<int> wordCount = GeneratedColumn<int>(
+    'word_count',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _sourceMeta = const VerificationMeta('source');
+  @override
+  late final GeneratedColumn<String> source = GeneratedColumn<String>(
+    'source',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _sortOrderMeta = const VerificationMeta(
+    'sortOrder',
+  );
+  @override
+  late final GeneratedColumn<int> sortOrder = GeneratedColumn<int>(
+    'sort_order',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _readAtMeta = const VerificationMeta('readAt');
+  @override
+  late final GeneratedColumn<DateTime> readAt = GeneratedColumn<DateTime>(
+    'read_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    clientDefault: () => DateTime.now().toUtc(),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    day,
+    kind,
+    title,
+    summary,
+    body,
+    wordCount,
+    source,
+    sortOrder,
+    readAt,
+    createdAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'daily_posts';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<DailyPost> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('day')) {
+      context.handle(
+        _dayMeta,
+        day.isAcceptableOrUnknown(data['day']!, _dayMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_dayMeta);
+    }
+    if (data.containsKey('kind')) {
+      context.handle(
+        _kindMeta,
+        kind.isAcceptableOrUnknown(data['kind']!, _kindMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_kindMeta);
+    }
+    if (data.containsKey('title')) {
+      context.handle(
+        _titleMeta,
+        title.isAcceptableOrUnknown(data['title']!, _titleMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_titleMeta);
+    }
+    if (data.containsKey('summary')) {
+      context.handle(
+        _summaryMeta,
+        summary.isAcceptableOrUnknown(data['summary']!, _summaryMeta),
+      );
+    }
+    if (data.containsKey('body')) {
+      context.handle(
+        _bodyMeta,
+        body.isAcceptableOrUnknown(data['body']!, _bodyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_bodyMeta);
+    }
+    if (data.containsKey('word_count')) {
+      context.handle(
+        _wordCountMeta,
+        wordCount.isAcceptableOrUnknown(data['word_count']!, _wordCountMeta),
+      );
+    }
+    if (data.containsKey('source')) {
+      context.handle(
+        _sourceMeta,
+        source.isAcceptableOrUnknown(data['source']!, _sourceMeta),
+      );
+    }
+    if (data.containsKey('sort_order')) {
+      context.handle(
+        _sortOrderMeta,
+        sortOrder.isAcceptableOrUnknown(data['sort_order']!, _sortOrderMeta),
+      );
+    }
+    if (data.containsKey('read_at')) {
+      context.handle(
+        _readAtMeta,
+        readAt.isAcceptableOrUnknown(data['read_at']!, _readAtMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  DailyPost map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return DailyPost(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      day: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}day'],
+      )!,
+      kind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}kind'],
+      )!,
+      title: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}title'],
+      )!,
+      summary: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}summary'],
+      )!,
+      body: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}body'],
+      )!,
+      wordCount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}word_count'],
+      )!,
+      source: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source'],
+      )!,
+      sortOrder: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}sort_order'],
+      )!,
+      readAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}read_at'],
+      ),
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $DailyPostsTable createAlias(String alias) {
+    return $DailyPostsTable(attachedDatabase, alias);
+  }
+}
+
+class DailyPost extends DataClass implements Insertable<DailyPost> {
+  final String id;
+  final String day;
+  final String kind;
+  final String title;
+  final String summary;
+  final String body;
+  final int wordCount;
+  final String source;
+  final int sortOrder;
+  final DateTime? readAt;
+  final DateTime createdAt;
+  const DailyPost({
+    required this.id,
+    required this.day,
+    required this.kind,
+    required this.title,
+    required this.summary,
+    required this.body,
+    required this.wordCount,
+    required this.source,
+    required this.sortOrder,
+    this.readAt,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['day'] = Variable<String>(day);
+    map['kind'] = Variable<String>(kind);
+    map['title'] = Variable<String>(title);
+    map['summary'] = Variable<String>(summary);
+    map['body'] = Variable<String>(body);
+    map['word_count'] = Variable<int>(wordCount);
+    map['source'] = Variable<String>(source);
+    map['sort_order'] = Variable<int>(sortOrder);
+    if (!nullToAbsent || readAt != null) {
+      map['read_at'] = Variable<DateTime>(readAt);
+    }
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  DailyPostsCompanion toCompanion(bool nullToAbsent) {
+    return DailyPostsCompanion(
+      id: Value(id),
+      day: Value(day),
+      kind: Value(kind),
+      title: Value(title),
+      summary: Value(summary),
+      body: Value(body),
+      wordCount: Value(wordCount),
+      source: Value(source),
+      sortOrder: Value(sortOrder),
+      readAt: readAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(readAt),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory DailyPost.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return DailyPost(
+      id: serializer.fromJson<String>(json['id']),
+      day: serializer.fromJson<String>(json['day']),
+      kind: serializer.fromJson<String>(json['kind']),
+      title: serializer.fromJson<String>(json['title']),
+      summary: serializer.fromJson<String>(json['summary']),
+      body: serializer.fromJson<String>(json['body']),
+      wordCount: serializer.fromJson<int>(json['wordCount']),
+      source: serializer.fromJson<String>(json['source']),
+      sortOrder: serializer.fromJson<int>(json['sortOrder']),
+      readAt: serializer.fromJson<DateTime?>(json['readAt']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'day': serializer.toJson<String>(day),
+      'kind': serializer.toJson<String>(kind),
+      'title': serializer.toJson<String>(title),
+      'summary': serializer.toJson<String>(summary),
+      'body': serializer.toJson<String>(body),
+      'wordCount': serializer.toJson<int>(wordCount),
+      'source': serializer.toJson<String>(source),
+      'sortOrder': serializer.toJson<int>(sortOrder),
+      'readAt': serializer.toJson<DateTime?>(readAt),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  DailyPost copyWith({
+    String? id,
+    String? day,
+    String? kind,
+    String? title,
+    String? summary,
+    String? body,
+    int? wordCount,
+    String? source,
+    int? sortOrder,
+    Value<DateTime?> readAt = const Value.absent(),
+    DateTime? createdAt,
+  }) => DailyPost(
+    id: id ?? this.id,
+    day: day ?? this.day,
+    kind: kind ?? this.kind,
+    title: title ?? this.title,
+    summary: summary ?? this.summary,
+    body: body ?? this.body,
+    wordCount: wordCount ?? this.wordCount,
+    source: source ?? this.source,
+    sortOrder: sortOrder ?? this.sortOrder,
+    readAt: readAt.present ? readAt.value : this.readAt,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  DailyPost copyWithCompanion(DailyPostsCompanion data) {
+    return DailyPost(
+      id: data.id.present ? data.id.value : this.id,
+      day: data.day.present ? data.day.value : this.day,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      title: data.title.present ? data.title.value : this.title,
+      summary: data.summary.present ? data.summary.value : this.summary,
+      body: data.body.present ? data.body.value : this.body,
+      wordCount: data.wordCount.present ? data.wordCount.value : this.wordCount,
+      source: data.source.present ? data.source.value : this.source,
+      sortOrder: data.sortOrder.present ? data.sortOrder.value : this.sortOrder,
+      readAt: data.readAt.present ? data.readAt.value : this.readAt,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DailyPost(')
+          ..write('id: $id, ')
+          ..write('day: $day, ')
+          ..write('kind: $kind, ')
+          ..write('title: $title, ')
+          ..write('summary: $summary, ')
+          ..write('body: $body, ')
+          ..write('wordCount: $wordCount, ')
+          ..write('source: $source, ')
+          ..write('sortOrder: $sortOrder, ')
+          ..write('readAt: $readAt, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    day,
+    kind,
+    title,
+    summary,
+    body,
+    wordCount,
+    source,
+    sortOrder,
+    readAt,
+    createdAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is DailyPost &&
+          other.id == this.id &&
+          other.day == this.day &&
+          other.kind == this.kind &&
+          other.title == this.title &&
+          other.summary == this.summary &&
+          other.body == this.body &&
+          other.wordCount == this.wordCount &&
+          other.source == this.source &&
+          other.sortOrder == this.sortOrder &&
+          other.readAt == this.readAt &&
+          other.createdAt == this.createdAt);
+}
+
+class DailyPostsCompanion extends UpdateCompanion<DailyPost> {
+  final Value<String> id;
+  final Value<String> day;
+  final Value<String> kind;
+  final Value<String> title;
+  final Value<String> summary;
+  final Value<String> body;
+  final Value<int> wordCount;
+  final Value<String> source;
+  final Value<int> sortOrder;
+  final Value<DateTime?> readAt;
+  final Value<DateTime> createdAt;
+  final Value<int> rowid;
+  const DailyPostsCompanion({
+    this.id = const Value.absent(),
+    this.day = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.title = const Value.absent(),
+    this.summary = const Value.absent(),
+    this.body = const Value.absent(),
+    this.wordCount = const Value.absent(),
+    this.source = const Value.absent(),
+    this.sortOrder = const Value.absent(),
+    this.readAt = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  DailyPostsCompanion.insert({
+    required String id,
+    required String day,
+    required String kind,
+    required String title,
+    this.summary = const Value.absent(),
+    required String body,
+    this.wordCount = const Value.absent(),
+    this.source = const Value.absent(),
+    this.sortOrder = const Value.absent(),
+    this.readAt = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       day = Value(day),
+       kind = Value(kind),
+       title = Value(title),
+       body = Value(body);
+  static Insertable<DailyPost> custom({
+    Expression<String>? id,
+    Expression<String>? day,
+    Expression<String>? kind,
+    Expression<String>? title,
+    Expression<String>? summary,
+    Expression<String>? body,
+    Expression<int>? wordCount,
+    Expression<String>? source,
+    Expression<int>? sortOrder,
+    Expression<DateTime>? readAt,
+    Expression<DateTime>? createdAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (day != null) 'day': day,
+      if (kind != null) 'kind': kind,
+      if (title != null) 'title': title,
+      if (summary != null) 'summary': summary,
+      if (body != null) 'body': body,
+      if (wordCount != null) 'word_count': wordCount,
+      if (source != null) 'source': source,
+      if (sortOrder != null) 'sort_order': sortOrder,
+      if (readAt != null) 'read_at': readAt,
+      if (createdAt != null) 'created_at': createdAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  DailyPostsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? day,
+    Value<String>? kind,
+    Value<String>? title,
+    Value<String>? summary,
+    Value<String>? body,
+    Value<int>? wordCount,
+    Value<String>? source,
+    Value<int>? sortOrder,
+    Value<DateTime?>? readAt,
+    Value<DateTime>? createdAt,
+    Value<int>? rowid,
+  }) {
+    return DailyPostsCompanion(
+      id: id ?? this.id,
+      day: day ?? this.day,
+      kind: kind ?? this.kind,
+      title: title ?? this.title,
+      summary: summary ?? this.summary,
+      body: body ?? this.body,
+      wordCount: wordCount ?? this.wordCount,
+      source: source ?? this.source,
+      sortOrder: sortOrder ?? this.sortOrder,
+      readAt: readAt ?? this.readAt,
+      createdAt: createdAt ?? this.createdAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (day.present) {
+      map['day'] = Variable<String>(day.value);
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>(kind.value);
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (summary.present) {
+      map['summary'] = Variable<String>(summary.value);
+    }
+    if (body.present) {
+      map['body'] = Variable<String>(body.value);
+    }
+    if (wordCount.present) {
+      map['word_count'] = Variable<int>(wordCount.value);
+    }
+    if (source.present) {
+      map['source'] = Variable<String>(source.value);
+    }
+    if (sortOrder.present) {
+      map['sort_order'] = Variable<int>(sortOrder.value);
+    }
+    if (readAt.present) {
+      map['read_at'] = Variable<DateTime>(readAt.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DailyPostsCompanion(')
+          ..write('id: $id, ')
+          ..write('day: $day, ')
+          ..write('kind: $kind, ')
+          ..write('title: $title, ')
+          ..write('summary: $summary, ')
+          ..write('body: $body, ')
+          ..write('wordCount: $wordCount, ')
+          ..write('source: $source, ')
+          ..write('sortOrder: $sortOrder, ')
+          ..write('readAt: $readAt, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $SyncStateTable extends SyncState
     with TableInfo<$SyncStateTable, SyncStateData> {
   @override
@@ -8759,6 +9394,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   );
   late final $FavoritesTable favorites = $FavoritesTable(this);
   late final $AnnotationsTable annotations = $AnnotationsTable(this);
+  late final $DailyPostsTable dailyPosts = $DailyPostsTable(this);
   late final $SyncStateTable syncState = $SyncStateTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
@@ -8778,6 +9414,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     writingSessions,
     favorites,
     annotations,
+    dailyPosts,
     syncState,
   ];
   @override
@@ -14328,6 +14965,324 @@ typedef $$AnnotationsTableProcessedTableManager =
       Annotation,
       PrefetchHooks Function()
     >;
+typedef $$DailyPostsTableCreateCompanionBuilder = DailyPostsCompanion Function({
+  required String id,
+  required String day,
+  required String kind,
+  required String title,
+  Value<String> summary,
+  required String body,
+  Value<int> wordCount,
+  Value<String> source,
+  Value<int> sortOrder,
+  Value<DateTime?> readAt,
+  Value<DateTime> createdAt,
+  Value<int> rowid,
+});
+typedef $$DailyPostsTableUpdateCompanionBuilder = DailyPostsCompanion Function({
+  Value<String> id,
+  Value<String> day,
+  Value<String> kind,
+  Value<String> title,
+  Value<String> summary,
+  Value<String> body,
+  Value<int> wordCount,
+  Value<String> source,
+  Value<int> sortOrder,
+  Value<DateTime?> readAt,
+  Value<DateTime> createdAt,
+  Value<int> rowid,
+});
+
+class $$DailyPostsTableFilterComposer
+    extends Composer<_$AppDatabase, $DailyPostsTable> {
+  $$DailyPostsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get day => $composableBuilder(
+    column: $table.day,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get summary => $composableBuilder(
+    column: $table.summary,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get body => $composableBuilder(
+    column: $table.body,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get wordCount => $composableBuilder(
+    column: $table.wordCount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get source => $composableBuilder(
+    column: $table.source,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get sortOrder => $composableBuilder(
+    column: $table.sortOrder,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get readAt => $composableBuilder(
+    column: $table.readAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$DailyPostsTableOrderingComposer
+    extends Composer<_$AppDatabase, $DailyPostsTable> {
+  $$DailyPostsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get day => $composableBuilder(
+    column: $table.day,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get summary => $composableBuilder(
+    column: $table.summary,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get body => $composableBuilder(
+    column: $table.body,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get wordCount => $composableBuilder(
+    column: $table.wordCount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get source => $composableBuilder(
+    column: $table.source,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get sortOrder => $composableBuilder(
+    column: $table.sortOrder,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get readAt => $composableBuilder(
+    column: $table.readAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$DailyPostsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $DailyPostsTable> {
+  $$DailyPostsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get day =>
+      $composableBuilder(column: $table.day, builder: (column) => column);
+
+  GeneratedColumn<String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumn<String> get summary =>
+      $composableBuilder(column: $table.summary, builder: (column) => column);
+
+  GeneratedColumn<String> get body =>
+      $composableBuilder(column: $table.body, builder: (column) => column);
+
+  GeneratedColumn<int> get wordCount =>
+      $composableBuilder(column: $table.wordCount, builder: (column) => column);
+
+  GeneratedColumn<String> get source =>
+      $composableBuilder(column: $table.source, builder: (column) => column);
+
+  GeneratedColumn<int> get sortOrder =>
+      $composableBuilder(column: $table.sortOrder, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get readAt =>
+      $composableBuilder(column: $table.readAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$DailyPostsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $DailyPostsTable,
+          DailyPost,
+          $$DailyPostsTableFilterComposer,
+          $$DailyPostsTableOrderingComposer,
+          $$DailyPostsTableAnnotationComposer,
+          $$DailyPostsTableCreateCompanionBuilder,
+          $$DailyPostsTableUpdateCompanionBuilder,
+          (
+            DailyPost,
+            BaseReferences<_$AppDatabase, $DailyPostsTable, DailyPost>,
+          ),
+          DailyPost,
+          PrefetchHooks Function()
+        > {
+  $$DailyPostsTableTableManager(_$AppDatabase db, $DailyPostsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$DailyPostsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$DailyPostsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$DailyPostsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> day = const Value.absent(),
+                Value<String> kind = const Value.absent(),
+                Value<String> title = const Value.absent(),
+                Value<String> summary = const Value.absent(),
+                Value<String> body = const Value.absent(),
+                Value<int> wordCount = const Value.absent(),
+                Value<String> source = const Value.absent(),
+                Value<int> sortOrder = const Value.absent(),
+                Value<DateTime?> readAt = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => DailyPostsCompanion(
+                id: id,
+                day: day,
+                kind: kind,
+                title: title,
+                summary: summary,
+                body: body,
+                wordCount: wordCount,
+                source: source,
+                sortOrder: sortOrder,
+                readAt: readAt,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String day,
+                required String kind,
+                required String title,
+                Value<String> summary = const Value.absent(),
+                required String body,
+                Value<int> wordCount = const Value.absent(),
+                Value<String> source = const Value.absent(),
+                Value<int> sortOrder = const Value.absent(),
+                Value<DateTime?> readAt = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => DailyPostsCompanion.insert(
+                id: id,
+                day: day,
+                kind: kind,
+                title: title,
+                summary: summary,
+                body: body,
+                wordCount: wordCount,
+                source: source,
+                sortOrder: sortOrder,
+                readAt: readAt,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$DailyPostsTable, DailyPost>(table),
+                  BaseReferences<_$AppDatabase, $DailyPostsTable, DailyPost>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$DailyPostsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $DailyPostsTable,
+      DailyPost,
+      $$DailyPostsTableFilterComposer,
+      $$DailyPostsTableOrderingComposer,
+      $$DailyPostsTableAnnotationComposer,
+      $$DailyPostsTableCreateCompanionBuilder,
+      $$DailyPostsTableUpdateCompanionBuilder,
+      (DailyPost, BaseReferences<_$AppDatabase, $DailyPostsTable, DailyPost>),
+      DailyPost,
+      PrefetchHooks Function()
+    >;
 typedef $$SyncStateTableCreateCompanionBuilder = SyncStateCompanion Function({
   required String key,
   required String value,
@@ -14498,6 +15453,8 @@ class $AppDatabaseManager {
       $$FavoritesTableTableManager(_db, _db.favorites);
   $$AnnotationsTableTableManager get annotations =>
       $$AnnotationsTableTableManager(_db, _db.annotations);
+  $$DailyPostsTableTableManager get dailyPosts =>
+      $$DailyPostsTableTableManager(_db, _db.dailyPosts);
   $$SyncStateTableTableManager get syncState =>
       $$SyncStateTableTableManager(_db, _db.syncState);
 }

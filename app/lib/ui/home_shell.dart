@@ -7,13 +7,13 @@ import '../app_controller.dart';
 import '../services/onboarding.dart';
 import 'navigation/nav_section.dart';
 import 'onboarding_page.dart';
+import 'pages/external_posts_page.dart';
 import 'pages/favorites_page.dart';
-import 'pages/reading_page.dart';
+import 'pages/practice_hub_page.dart';
 import 'pages/settings_page.dart';
 import 'pages/stats_page.dart';
 import 'pages/today_page.dart';
 import 'pages/word_hub_page.dart';
-import 'pages/writing_page.dart';
 import 'theme/app_theme.dart';
 import 'widgets/theme_mark.dart';
 
@@ -30,6 +30,7 @@ class _HomeShellState extends State<HomeShell> {
   NavSection _selected = NavSection.today;
   bool _showSettings = false;
   Timer? _pushTimer;
+  final _practiceKey = GlobalKey<PracticeHubPageState>();
 
   @override
   void initState() {
@@ -277,8 +278,14 @@ class _HomeShellState extends State<HomeShell> {
           key: const ValueKey('today'),
           controller: controller,
           onStartReview: () => _select(NavSection.words),
-          onOpenReading: () => _select(NavSection.reading),
-          onOpenWriting: () => _select(NavSection.writing),
+          onOpenReading: () {
+            _practiceKey.currentState?.selectTab(0);
+            _select(NavSection.practice);
+          },
+          onOpenWriting: () {
+            _practiceKey.currentState?.selectTab(1);
+            _select(NavSection.practice);
+          },
           onOpenStats: () =>
               wide ? _select(NavSection.stats) : _openStats(context),
         );
@@ -294,15 +301,15 @@ class _HomeShellState extends State<HomeShell> {
           key: const ValueKey('favorites'),
           controller: controller,
         );
-      case NavSection.reading:
-        return ReadingPage(
-          key: const ValueKey('reading'),
+      case NavSection.practice:
+        return PracticeHubPage(
+          key: _practiceKey,
           controller: controller,
           onSwipeSection: _swipePages,
         );
-      case NavSection.writing:
-        return WritingPage(
-          key: const ValueKey('writing'),
+      case NavSection.external:
+        return ExternalPostsPage(
+          key: const ValueKey('external'),
           controller: controller,
         );
       case NavSection.stats:

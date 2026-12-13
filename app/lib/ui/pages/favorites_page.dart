@@ -56,81 +56,89 @@ class _FavoritesPageState extends State<FavoritesPage> {
         final all = widget.controller.favorites;
         final items = all.where(_filter.matches).toList();
 
-        return Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 900),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.page,
-                    AppSpacing.page,
-                    AppSpacing.page,
-                    AppSpacing.small,
-                  ),
-                  child: Row(
-                    children: [
-                      Text(
-                        '我的收藏',
-                        style: Theme.of(context).textTheme.titleLarge,
-                      ),
-                      const Spacer(),
-                      Text(
-                        '收藏内容已存在本机，可随云同步到手机',
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    ],
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.page,
-                  ),
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
+        return GestureDetector(
+          onHorizontalDragEnd: (details) {
+            final velocity = details.primaryVelocity ?? 0;
+            if (velocity.abs() < 80) return;
+            final filters = _FavoriteFilter.values;
+            final index = filters.indexOf(_filter);
+            final next = (index + (velocity < 0 ? 1 : -1)).clamp(
+              0,
+              filters.length - 1,
+            );
+            if (next != index) setState(() => _filter = filters[next]);
+          },
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 900),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.page,
+                      AppSpacing.page,
+                      AppSpacing.page,
+                      AppSpacing.small,
+                    ),
                     child: Row(
                       children: [
-                        for (final filter in _FavoriteFilter.values)
-                          Padding(
-                            padding: const EdgeInsets.only(right: 8),
-                            child: _FilterChip(
-                              label: filter.label,
-                              count: all.where(filter.matches).length,
-                              selected: _filter == filter,
-                              onTap: () => setState(() => _filter = filter),
-                            ),
-                          ),
+                        Text(
+                          '我的收藏',
+                          style: Theme.of(context).textTheme.titleLarge,
+                        ),
                       ],
                     ),
                   ),
-                ),
-                const SizedBox(height: 12),
-                Expanded(
-                  child: items.isEmpty
-                      ? _EmptyFavorites(
-                          filtered: _filter != _FavoriteFilter.all,
-                        )
-                      : ListView.separated(
-                          padding: const EdgeInsets.fromLTRB(
-                            AppSpacing.page,
-                            0,
-                            AppSpacing.page,
-                            AppSpacing.cardLarge,
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.page,
+                    ),
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          for (final filter in _FavoriteFilter.values)
+                            Padding(
+                              padding: const EdgeInsets.only(right: 8),
+                              child: _FilterChip(
+                                label: filter.label,
+                                count: all.where(filter.matches).length,
+                                selected: _filter == filter,
+                                onTap: () => setState(() => _filter = filter),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Expanded(
+                    child: items.isEmpty
+                        ? _EmptyFavorites(
+                            filtered: _filter != _FavoriteFilter.all,
+                          )
+                        : ListView.separated(
+                            padding: const EdgeInsets.fromLTRB(
+                              AppSpacing.page,
+                              0,
+                              AppSpacing.page,
+                              AppSpacing.cardLarge,
+                            ),
+                            itemCount: items.length,
+                            separatorBuilder: (_, _) =>
+                                const SizedBox(height: 10),
+                            itemBuilder: (context, index) => _FavoriteTile(
+                              item: items[index],
+                              controller: widget.controller,
+                              onOpen: () => _showDetail(items[index]),
+                              onNote: () => _editNote(items[index]),
+                              onDelete: () => _delete(items[index]),
+                            ),
                           ),
-                          itemCount: items.length,
-                          separatorBuilder: (_, _) =>
-                              const SizedBox(height: 10),
-                          itemBuilder: (context, index) => _FavoriteTile(
-                            item: items[index],
-                            controller: widget.controller,
-                            onOpen: () => _showDetail(items[index]),
-                            onNote: () => _editNote(items[index]),
-                            onDelete: () => _delete(items[index]),
-                          ),
-                        ),
-                ),
-              ],
+                  ),
+                ],
+              ),
             ),
           ),
         );
