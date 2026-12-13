@@ -481,6 +481,7 @@ JSON 格式：
               sourceName: const Value('AI 原创 · 外刊风格'),
               generatedBy: Value(_config.model),
               validated: const Value(true),
+              updatedAt: Value(now),
               createdAt: Value(now),
             ),
           );

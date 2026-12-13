@@ -5,12 +5,12 @@
 
 ## 当前版本
 
-- 源码版本：`1.3.4+10`（`app/pubspec.yaml`，历史列表状态 + 补翻译，待发版）
+- 源码版本：`1.3.5+11`（`app/pubspec.yaml`，已发布）
 - 已构建发布包：`app/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk`（24.6 MB，versionCode 2004）
 - 已构建发布包：`app/build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk`（22.6 MB，versionCode 1004）
 - 签名：发布密钥 `CN=Wengu, OU=Personal, O=Wengu, L=Beijing, ST=Beijing, C=CN`
 - GitHub 仓库：<https://github.com/JayCurly/woogood>（已推送，`main` 跟踪 `origin/main`）
-- Release：<https://github.com/JayCurly/woogood/releases/tag/v1.3.2>（Latest，含两个 APK，未标 prerelease）
+- Release：<https://github.com/JayCurly/woogood/releases/tag/v1.3.5>（Latest，含两个 APK，未标 prerelease）
 
 ## 已完成
 
@@ -62,6 +62,13 @@
   补写进文章（`[[ZH]]`），之后随时长按查看；会消耗一次额度。
 - 译文随文章生成时不额外请求；只有旧文章补翻译才多一次调用。
 - 版本 `1.3.4+10`，本地构建，待发版。
+
+### 2026-12-13（v1.3.5：译文可同步）
+
+- `articles` 增加 `updated_at`（本地 schemaVersion 11，Supabase 已执行
+  `supabase-migration-8-article-updated-at.sql`：列 + 回填 + 触发器 + 索引）。
+- 同步里 `articles` 从只追加改为按 `updated_at` 可更新；补翻译后另一台设备能拉到。
+- 版本 `1.3.5+11`，已发布 `v1.3.5`。
 
 ### 2026-12-13（v1.3.3：手机端交互修复）
 

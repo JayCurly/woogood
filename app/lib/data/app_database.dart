@@ -186,6 +186,7 @@ class Articles extends Table {
   IntColumn get wordCount => integer().withDefault(const Constant(0))();
   TextColumn get generatedBy => text().withDefault(const Constant(''))();
   BoolColumn get validated => boolean().withDefault(const Constant(false))();
+  DateTimeColumn get updatedAt => dateTime().nullable()();
   DateTimeColumn get createdAt =>
       dateTime().clientDefault(() => DateTime.now().toUtc())();
 
@@ -327,7 +328,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _openConnection());
 
   @override
-  int get schemaVersion => 10;
+  int get schemaVersion => 11;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -369,6 +370,12 @@ class AppDatabase extends _$AppDatabase {
       }
       if (from < 10) {
         await migrator.createTable(annotations);
+      }
+      if (from < 11) {
+        await migrator.addColumn(articles, articles.updatedAt);
+        await customStatement(
+          'update articles set updated_at = created_at where updated_at is null',
+        );
       }
     },
   );

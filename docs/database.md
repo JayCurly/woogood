@@ -46,6 +46,7 @@
 | 8 | `articles` 增加 `exercise_type`、`instructions`；题目增加 `options_json` |
 | 9 | 新增 `favorites` |
 | 10 | 新增 `annotations` |
+| 11 | `articles` 增加 `updated_at`（补翻译后能同步） |
 
 迁移在 `onUpgrade` 里按 `from < N` 逐级执行。升级安装时数据保留，前提是
 `applicationId` 和签名不变。
@@ -61,8 +62,9 @@
 5. `docs/supabase-migration-5-exercise-types.sql`
 6. `docs/supabase-migration-6-favorites.sql`
 7. `docs/supabase-migration-7-annotations.sql`
+8. `docs/supabase-migration-8-article-updated-at.sql`
 
-> 全新项目也要按顺序跑完 2–7，不能只跑 `supabase-schema.sql`。
+> 全新项目也要按顺序跑完 2–8，不能只跑 `supabase-schema.sql`。
 
 ### 共同约定
 
@@ -100,9 +102,10 @@
 | 换账号 | 清空 `sync_state`，全量推送并重拉 |
 | 显式 `user_id` | 客户端推送时必须带上，否则会被填成 null 并触发 RLS 拒绝 |
 
-只追加表：`review_events`、`import_batches`、`articles`、`article_questions`、
+只追加表：`review_events`、`import_batches`、`article_questions`、
 `reading_attempts`、`writing_sessions`。
-其余表按 `updated_at` 覆盖更新。
+
+`articles` 从 1.3.5 起改为可更新（游标 `updated_at`），这样补翻译只改 `body` 也能同步。
 
 ## 改表清单
 

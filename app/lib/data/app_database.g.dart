@@ -4892,6 +4892,17 @@ class $ArticlesTable extends Articles with TableInfo<$ArticlesTable, Article> {
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _createdAtMeta = const VerificationMeta(
     'createdAt',
   );
@@ -4916,6 +4927,7 @@ class $ArticlesTable extends Articles with TableInfo<$ArticlesTable, Article> {
     wordCount,
     generatedBy,
     validated,
+    updatedAt,
     createdAt,
   ];
   @override
@@ -5002,6 +5014,12 @@ class $ArticlesTable extends Articles with TableInfo<$ArticlesTable, Article> {
         validated.isAcceptableOrUnknown(data['validated']!, _validatedMeta),
       );
     }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    }
     if (data.containsKey('created_at')) {
       context.handle(
         _createdAtMeta,
@@ -5057,6 +5075,10 @@ class $ArticlesTable extends Articles with TableInfo<$ArticlesTable, Article> {
         DriftSqlType.bool,
         data['${effectivePrefix}validated'],
       )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      ),
       createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}created_at'],
@@ -5083,6 +5105,7 @@ class Article extends DataClass implements Insertable<Article> {
   final int wordCount;
   final String generatedBy;
   final bool validated;
+  final DateTime? updatedAt;
   final DateTime createdAt;
   const Article({
     required this.id,
@@ -5095,6 +5118,7 @@ class Article extends DataClass implements Insertable<Article> {
     required this.wordCount,
     required this.generatedBy,
     required this.validated,
+    this.updatedAt,
     required this.createdAt,
   });
   @override
@@ -5110,6 +5134,9 @@ class Article extends DataClass implements Insertable<Article> {
     map['word_count'] = Variable<int>(wordCount);
     map['generated_by'] = Variable<String>(generatedBy);
     map['validated'] = Variable<bool>(validated);
+    if (!nullToAbsent || updatedAt != null) {
+      map['updated_at'] = Variable<DateTime>(updatedAt);
+    }
     map['created_at'] = Variable<DateTime>(createdAt);
     return map;
   }
@@ -5126,6 +5153,9 @@ class Article extends DataClass implements Insertable<Article> {
       wordCount: Value(wordCount),
       generatedBy: Value(generatedBy),
       validated: Value(validated),
+      updatedAt: updatedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(updatedAt),
       createdAt: Value(createdAt),
     );
   }
@@ -5146,6 +5176,7 @@ class Article extends DataClass implements Insertable<Article> {
       wordCount: serializer.fromJson<int>(json['wordCount']),
       generatedBy: serializer.fromJson<String>(json['generatedBy']),
       validated: serializer.fromJson<bool>(json['validated']),
+      updatedAt: serializer.fromJson<DateTime?>(json['updatedAt']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
     );
   }
@@ -5163,6 +5194,7 @@ class Article extends DataClass implements Insertable<Article> {
       'wordCount': serializer.toJson<int>(wordCount),
       'generatedBy': serializer.toJson<String>(generatedBy),
       'validated': serializer.toJson<bool>(validated),
+      'updatedAt': serializer.toJson<DateTime?>(updatedAt),
       'createdAt': serializer.toJson<DateTime>(createdAt),
     };
   }
@@ -5178,6 +5210,7 @@ class Article extends DataClass implements Insertable<Article> {
     int? wordCount,
     String? generatedBy,
     bool? validated,
+    Value<DateTime?> updatedAt = const Value.absent(),
     DateTime? createdAt,
   }) => Article(
     id: id ?? this.id,
@@ -5190,6 +5223,7 @@ class Article extends DataClass implements Insertable<Article> {
     wordCount: wordCount ?? this.wordCount,
     generatedBy: generatedBy ?? this.generatedBy,
     validated: validated ?? this.validated,
+    updatedAt: updatedAt.present ? updatedAt.value : this.updatedAt,
     createdAt: createdAt ?? this.createdAt,
   );
   Article copyWithCompanion(ArticlesCompanion data) {
@@ -5212,6 +5246,7 @@ class Article extends DataClass implements Insertable<Article> {
           ? data.generatedBy.value
           : this.generatedBy,
       validated: data.validated.present ? data.validated.value : this.validated,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
     );
   }
@@ -5229,6 +5264,7 @@ class Article extends DataClass implements Insertable<Article> {
           ..write('wordCount: $wordCount, ')
           ..write('generatedBy: $generatedBy, ')
           ..write('validated: $validated, ')
+          ..write('updatedAt: $updatedAt, ')
           ..write('createdAt: $createdAt')
           ..write(')'))
         .toString();
@@ -5246,6 +5282,7 @@ class Article extends DataClass implements Insertable<Article> {
     wordCount,
     generatedBy,
     validated,
+    updatedAt,
     createdAt,
   );
   @override
@@ -5262,6 +5299,7 @@ class Article extends DataClass implements Insertable<Article> {
           other.wordCount == this.wordCount &&
           other.generatedBy == this.generatedBy &&
           other.validated == this.validated &&
+          other.updatedAt == this.updatedAt &&
           other.createdAt == this.createdAt);
 }
 
@@ -5276,6 +5314,7 @@ class ArticlesCompanion extends UpdateCompanion<Article> {
   final Value<int> wordCount;
   final Value<String> generatedBy;
   final Value<bool> validated;
+  final Value<DateTime?> updatedAt;
   final Value<DateTime> createdAt;
   final Value<int> rowid;
   const ArticlesCompanion({
@@ -5289,6 +5328,7 @@ class ArticlesCompanion extends UpdateCompanion<Article> {
     this.wordCount = const Value.absent(),
     this.generatedBy = const Value.absent(),
     this.validated = const Value.absent(),
+    this.updatedAt = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.rowid = const Value.absent(),
   });
@@ -5303,6 +5343,7 @@ class ArticlesCompanion extends UpdateCompanion<Article> {
     this.wordCount = const Value.absent(),
     this.generatedBy = const Value.absent(),
     this.validated = const Value.absent(),
+    this.updatedAt = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
@@ -5319,6 +5360,7 @@ class ArticlesCompanion extends UpdateCompanion<Article> {
     Expression<int>? wordCount,
     Expression<String>? generatedBy,
     Expression<bool>? validated,
+    Expression<DateTime>? updatedAt,
     Expression<DateTime>? createdAt,
     Expression<int>? rowid,
   }) {
@@ -5333,6 +5375,7 @@ class ArticlesCompanion extends UpdateCompanion<Article> {
       if (wordCount != null) 'word_count': wordCount,
       if (generatedBy != null) 'generated_by': generatedBy,
       if (validated != null) 'validated': validated,
+      if (updatedAt != null) 'updated_at': updatedAt,
       if (createdAt != null) 'created_at': createdAt,
       if (rowid != null) 'rowid': rowid,
     });
@@ -5349,6 +5392,7 @@ class ArticlesCompanion extends UpdateCompanion<Article> {
     Value<int>? wordCount,
     Value<String>? generatedBy,
     Value<bool>? validated,
+    Value<DateTime?>? updatedAt,
     Value<DateTime>? createdAt,
     Value<int>? rowid,
   }) {
@@ -5363,6 +5407,7 @@ class ArticlesCompanion extends UpdateCompanion<Article> {
       wordCount: wordCount ?? this.wordCount,
       generatedBy: generatedBy ?? this.generatedBy,
       validated: validated ?? this.validated,
+      updatedAt: updatedAt ?? this.updatedAt,
       createdAt: createdAt ?? this.createdAt,
       rowid: rowid ?? this.rowid,
     );
@@ -5401,6 +5446,9 @@ class ArticlesCompanion extends UpdateCompanion<Article> {
     if (validated.present) {
       map['validated'] = Variable<bool>(validated.value);
     }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
@@ -5423,6 +5471,7 @@ class ArticlesCompanion extends UpdateCompanion<Article> {
           ..write('wordCount: $wordCount, ')
           ..write('generatedBy: $generatedBy, ')
           ..write('validated: $validated, ')
+          ..write('updatedAt: $updatedAt, ')
           ..write('createdAt: $createdAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
@@ -11979,6 +12028,7 @@ typedef $$ArticlesTableCreateCompanionBuilder = ArticlesCompanion Function({
   Value<int> wordCount,
   Value<String> generatedBy,
   Value<bool> validated,
+  Value<DateTime?> updatedAt,
   Value<DateTime> createdAt,
   Value<int> rowid,
 });
@@ -11993,6 +12043,7 @@ typedef $$ArticlesTableUpdateCompanionBuilder = ArticlesCompanion Function({
   Value<int> wordCount,
   Value<String> generatedBy,
   Value<bool> validated,
+  Value<DateTime?> updatedAt,
   Value<DateTime> createdAt,
   Value<int> rowid,
 });
@@ -12098,6 +12149,11 @@ class $$ArticlesTableFilterComposer
 
   ColumnFilters<bool> get validated => $composableBuilder(
     column: $table.validated,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -12216,6 +12272,11 @@ class $$ArticlesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
@@ -12268,6 +12329,9 @@ class $$ArticlesTableAnnotationComposer
 
   GeneratedColumn<bool> get validated =>
       $composableBuilder(column: $table.validated, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
 
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
@@ -12364,6 +12428,7 @@ class $$ArticlesTableTableManager
                 Value<int> wordCount = const Value.absent(),
                 Value<String> generatedBy = const Value.absent(),
                 Value<bool> validated = const Value.absent(),
+                Value<DateTime?> updatedAt = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ArticlesCompanion(
@@ -12377,6 +12442,7 @@ class $$ArticlesTableTableManager
                 wordCount: wordCount,
                 generatedBy: generatedBy,
                 validated: validated,
+                updatedAt: updatedAt,
                 createdAt: createdAt,
                 rowid: rowid,
               ),
@@ -12392,6 +12458,7 @@ class $$ArticlesTableTableManager
                 Value<int> wordCount = const Value.absent(),
                 Value<String> generatedBy = const Value.absent(),
                 Value<bool> validated = const Value.absent(),
+                Value<DateTime?> updatedAt = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ArticlesCompanion.insert(
@@ -12405,6 +12472,7 @@ class $$ArticlesTableTableManager
                 wordCount: wordCount,
                 generatedBy: generatedBy,
                 validated: validated,
+                updatedAt: updatedAt,
                 createdAt: createdAt,
                 rowid: rowid,
               ),
