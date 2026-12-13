@@ -555,7 +555,7 @@ class AppController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// 生成一篇练习。仅电脑端可用，Key 不会离开本机。
+  /// 生成一篇练习。哪台设备填了 AI Key 就能生成，Key 只存在那台设备上。
   Future<ReadingArticle> generateArticle(ExerciseType type) async {
     final config = _aiConfig ?? await AiConfig.load();
     _generatingArticle = true;

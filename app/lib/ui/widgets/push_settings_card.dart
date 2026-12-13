@@ -34,7 +34,7 @@ class PushSettingsCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  '自动模式会在电脑到点时生成当天内容，并同步到手机；手动模式只在你点生成时才产生内容。',
+                  '自动模式会在到点时生成当天内容（需要这台设备填了 AI Key），并同步到其他设备；手动模式只在你点生成时才产生内容。',
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
                 const SizedBox(height: 8),

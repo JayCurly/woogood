@@ -141,7 +141,7 @@ class SettingsPage extends StatelessWidget {
                             SizedBox(height: 6),
                             Text('扇贝数据通过本地 CSV 快照导入，仅保存在你的设备与云端。'),
                             SizedBox(height: 6),
-                            Text('AI Key 只保存在电脑本机，不会同步到手机。'),
+                            Text('AI Key 只保存在填写它的设备上，不上传云端，也不会同步到其他设备。'),
                           ],
                         ),
                       ),

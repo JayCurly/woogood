@@ -5,7 +5,7 @@
 
 ## 当前版本
 
-- 源码版本：`1.3.1+7`（`app/pubspec.yaml`，含重新设计的新手引导，发布版）
+- 源码版本：`1.3.2+8`（`app/pubspec.yaml`，含重新设计的新手引导，发布版）
 - 已构建发布包：`app/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk`（24.6 MB，versionCode 2004）
 - 已构建发布包：`app/build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk`（22.6 MB，versionCode 1004）
 - 签名：发布密钥 `CN=Wengu, OU=Personal, O=Wengu, L=Beijing, ST=Beijing, C=CN`
@@ -77,9 +77,9 @@
   1. 先选学习目标（四级/六级/英语二/英语一，直接显示阅读/作文字数）
   2. 每天三步：今日计划 → 三档复习 → 阅读写作（含逐段翻译）
   3. 记录跟着你走：本地可用、注册账号同步、AI Key 不上云
-  4. 电脑生成、手机来学：AI Key 只在电脑，扇贝 Key 可选
+  4. AI 是可选加速器：手机 / 电脑都能填 Key 生成，只填一台也能用，扇贝 Key 可选
 - 每屏只保留一句正文 + 三条要点；补「上一步」，进度点做动画。
-- 版本升到 `1.3.1+7` 并发布。
+- 版本升到 `1.3.2+8` 并发布。
 
 ### 2026-12-13（体验修正 + 扇贝 API）
 

@@ -436,7 +436,7 @@ class _ReadingCard extends StatelessWidget {
             ),
             const SizedBox(height: 10),
             if (article == null)
-              const Text('还没有文章。到「阅读」页生成一篇，或用电脑端生成后同步过来。')
+              const Text('还没有文章。到「阅读」页生成一篇，或等另一台设备生成后同步过来。')
             else ...[
               Text(
                 article.title,
@@ -495,7 +495,7 @@ class _WritingCard extends StatelessWidget {
             if (lesson == null)
               Text(
                 enabled
-                    ? '还没有写作素材。到「写作」页生成一份，或用电脑端生成后同步过来。'
+                    ? '还没有写作素材。到「写作」页生成一份，或等另一台设备生成后同步过来。'
                     : '在设置中打开「同时启用写作素材」后，这里会显示每日主题与范文。',
               )
             else ...[

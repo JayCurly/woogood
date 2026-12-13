@@ -7,7 +7,7 @@ import 'theme/app_spacing.dart';
 
 /// 首次启动的引导。设置里也可以重新打开。
 ///
-/// 先选目标，再讲清楚「怎么用」和「什么在电脑上」，不去堆功能介绍。
+/// 先选目标，再讲清楚「怎么用」「记录怎么同步」「AI 在哪儿填」，不去堆功能介绍。
 class OnboardingPage extends StatefulWidget {
   const OnboardingPage({
     super.key,
@@ -341,7 +341,7 @@ class _SyncSlide extends StatelessWidget {
           _MiniRow(
             icon: Icons.lock_outline,
             title: 'AI Key 不在云端',
-            detail: '只留在你自己的电脑上，不会同步给别人',
+            detail: '只留在填写它的设备上，不会同步给别人',
           ),
         ],
       ),
@@ -356,25 +356,25 @@ class _AiSlide extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return _SlideScaffold(
-      icon: Icons.computer_outlined,
-      title: '电脑生成，手机来学',
-      subtitle: 'AI 出题需要 Key，Key 只填在一台电脑上。',
+      icon: Icons.auto_awesome_outlined,
+      title: 'AI 是可选加速器',
+      subtitle: '手机、电脑都能填 Key 生成；不填也能背单词、做已同步的题。',
       child: Column(
         children: [
           const _MiniRow(
-            icon: Icons.laptop_mac_outlined,
-            title: '电脑负责生成',
+            icon: Icons.devices_other_outlined,
+            title: '任何设备都能生成',
             detail: '设置 → AI 与云同步，填 Base URL、Key 和模型名',
           ),
           const _MiniRow(
-            icon: Icons.phone_android_outlined,
-            title: '手机只读取',
-            detail: '同步过来的文章、范文照样能做题和收藏',
+            icon: Icons.sync,
+            title: '只填一台也行',
+            detail: '另一台不填 Key，直接读同步过来的文章和范文',
           ),
           const _MiniRow(
             icon: Icons.sync_alt,
             title: '扇贝 Key 可选',
-            detail: '想自动拉取今日错词，再到「数据与关于 → 扇贝同步」填',
+            detail: '数据与关于 → 扇贝同步，自动拉今天的错词',
           ),
           const SizedBox(height: 12),
           Container(
@@ -385,7 +385,7 @@ class _AiSlide extends StatelessWidget {
               borderRadius: BorderRadius.circular(10),
             ),
             child: Text(
-              '没配 AI 也不影响背单词；所有 AI 开关默认关闭，不启用不产生费用。',
+              '所有 AI 开关默认关闭，不启用不产生费用；Key 只存在填它的那台设备上。',
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodySmall,
             ),
