@@ -48,6 +48,33 @@ class PronunciationService {
     }
   }
 
+  /// 朗读整段文字，并用 [onProgress] 回报 0–1 的进度。
+  Future<void> speakText(
+    String text, {
+    String accent = 'us',
+    void Function(double value)? onProgress,
+  }) async {
+    final language = accent == 'uk' ? 'en-GB' : 'en-US';
+    try {
+      await _player.stop();
+      await _tts.stop();
+      await _tts.setLanguage(language);
+      await _tts.setSpeechRate(0.5);
+      await _tts.setPitch(1.0);
+      await _tts.awaitSpeakCompletion(true);
+      if (onProgress != null) {
+        _tts.setProgressHandler((value, start, end, word) {
+          if (value.isNotEmpty) {
+            onProgress((end / value.length).clamp(0.0, 1.0));
+          }
+        });
+      }
+      await _tts.speak(text);
+    } catch (_) {
+      // 没有可用语音引擎时交给调用方提示。
+    }
+  }
+
   Future<void> stop() async {
     try {
       await _player.stop();

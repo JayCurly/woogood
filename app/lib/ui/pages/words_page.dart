@@ -18,6 +18,8 @@ class WordsPage extends StatefulWidget {
 
 class _WordsPageState extends State<WordsPage> {
   final _searchController = TextEditingController();
+  _WordSort _sort = _WordSort.added;
+  var _descending = true;
 
   @override
   void dispose() {
@@ -25,12 +27,27 @@ class _WordsPageState extends State<WordsPage> {
     super.dispose();
   }
 
+  List<WordListItem> _sorted(List<WordListItem> words) {
+    final list = [...words];
+    list.sort((a, b) {
+      final result = switch (_sort) {
+        _WordSort.added => a.word.createdAt.compareTo(b.word.createdAt),
+        _WordSort.errors =>
+          (a.word.appWrongCount + a.word.shanbayUnknownTotal).compareTo(
+            b.word.appWrongCount + b.word.shanbayUnknownTotal,
+          ),
+      };
+      return _descending ? -result : result;
+    });
+    return list;
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: widget.controller,
       builder: (context, _) {
-        final words = widget.controller.words;
+        final words = _sorted(widget.controller.words);
         return Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 1000),
@@ -114,9 +131,36 @@ class _WordsPageState extends State<WordsPage> {
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
                       const Spacer(),
-                      Text(
-                        '按错误次数排序',
+                      DropdownButton<_WordSort>(
+                        value: _sort,
+                        underline: const SizedBox.shrink(),
+                        isDense: true,
                         style: Theme.of(context).textTheme.bodySmall,
+                        items: const [
+                          DropdownMenuItem(
+                            value: _WordSort.added,
+                            child: Text('按加入时间'),
+                          ),
+                          DropdownMenuItem(
+                            value: _WordSort.errors,
+                            child: Text('按错误次数'),
+                          ),
+                        ],
+                        onChanged: (value) {
+                          if (value != null) setState(() => _sort = value);
+                        },
+                      ),
+                      IconButton(
+                        tooltip: _descending ? '逆序（点击改正序）' : '正序（点击改逆序）',
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () =>
+                            setState(() => _descending = !_descending),
+                        icon: Icon(
+                          _descending
+                              ? Icons.arrow_downward
+                              : Icons.arrow_upward,
+                          size: 18,
+                        ),
                       ),
                     ],
                   ),
@@ -540,3 +584,5 @@ class _ImportPreviewDialog extends StatelessWidget {
     );
   }
 }
+
+enum _WordSort { added, errors }

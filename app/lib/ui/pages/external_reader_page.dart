@@ -10,6 +10,7 @@ import '../../data/favorites_repository.dart';
 import '../../data/reading_repository.dart';
 import '../theme/app_spacing.dart';
 import '../widgets/annotated_text.dart';
+import '../widgets/bilingual_paragraphs.dart';
 import '../widgets/favorite_button.dart';
 
 /// 外刊阅读页：可批注、收藏、查词、看译文、朗读。
@@ -31,6 +32,7 @@ class _ExternalReaderPageState extends State<ExternalReaderPage> {
   List<AnnotationItem> _annotations = const [];
   var _showChinese = false;
   var _speaking = false;
+  var _progress = 0.0;
 
   ExternalPost get _post => widget.post;
 
@@ -136,12 +138,16 @@ class _ExternalReaderPageState extends State<ExternalReaderPage> {
       if (mounted) setState(() => _speaking = false);
       return;
     }
-    setState(() => _speaking = true);
+    setState(() {
+      _speaking = true;
+      _progress = 0;
+    });
     final extras = parseArticleBody(_post.body);
-    await widget.controller.pronunciation.speak(
-      word: extras.body,
-      url: '',
-      accent: 'us',
+    await widget.controller.pronunciation.speakText(
+      extras.body,
+      onProgress: (value) {
+        if (mounted) setState(() => _progress = value);
+      },
     );
     if (mounted) setState(() => _speaking = false);
   }
@@ -188,6 +194,11 @@ class _ExternalReaderPageState extends State<ExternalReaderPage> {
           child: ListView(
             padding: const EdgeInsets.all(AppSpacing.page),
             children: [
+              if (_speaking)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: LinearProgressIndicator(value: _progress),
+                ),
               Text(
                 _post.title,
                 style: Theme.of(context).textTheme.headlineSmall,
@@ -198,15 +209,11 @@ class _ExternalReaderPageState extends State<ExternalReaderPage> {
                 style: Theme.of(context).textTheme.bodySmall,
               ),
               const Divider(height: 28),
-              if (_showChinese)
-                for (final paragraph in extras.translations)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 14),
-                    child: Text(
-                      paragraph,
-                      style: const TextStyle(fontSize: 16, height: 1.9),
-                    ),
-                  )
+              if (_showChinese && extras.translations.isNotEmpty)
+                BilingualParagraphs(
+                  paragraphs: splitParagraphs(extras.body),
+                  translations: extras.translations,
+                )
               else
                 AnnotatedText(
                   text: extras.body,
@@ -220,8 +227,9 @@ class _ExternalReaderPageState extends State<ExternalReaderPage> {
                 ),
               const SizedBox(height: 24),
               Text(
-                '选中文字可高亮、划线、复制或收藏；选中单词可查离线词典。'
-                '${extras.translations.isEmpty ? '' : '右上角可切换译文。'}',
+                _showChinese
+                    ? '长按某一段显示中文，松手恢复英文；再点右上角回到英文模式。'
+                    : '选中文字可高亮、划线、复制或收藏；选中单词可查离线词典。',
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ],

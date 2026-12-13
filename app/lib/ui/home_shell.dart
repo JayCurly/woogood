@@ -223,7 +223,6 @@ class _HomeShellState extends State<HomeShell> {
             final mobileOrder = order
                 .where((section) => section != NavSection.stats)
                 .toList();
-            final mobileIndex = mobileOrder.indexOf(_selected);
             return Scaffold(
               appBar: AppBar(
                 title: Text(title),
@@ -251,17 +250,12 @@ class _HomeShellState extends State<HomeShell> {
                 ],
               ),
               body: body,
-              bottomNavigationBar: NavigationBar(
-                selectedIndex: mobileIndex < 0 ? 0 : mobileIndex,
-                onDestinationSelected: (index) => _select(mobileOrder[index]),
-                destinations: [
-                  for (final section in mobileOrder)
-                    NavigationDestination(
-                      icon: Icon(section.icon),
-                      selectedIcon: Icon(section.selectedIcon),
-                      label: section.label,
-                    ),
-                ],
+              bottomNavigationBar: _MobileNavBar(
+                sections: mobileOrder,
+                selected: _selected,
+                onSelect: _select,
+                onReorder: (order) =>
+                    controller.setNavOrder([...order, NavSection.stats]),
               ),
             );
           },
@@ -370,6 +364,116 @@ class _HomeShellState extends State<HomeShell> {
         builder: (context) => Scaffold(
           appBar: AppBar(title: const Text('学习设置')),
           body: SettingsPage(controller: widget.controller),
+        ),
+      ),
+    );
+  }
+}
+
+/// 手机底部导航：一行图标，长按拖动换位。
+class _MobileNavBar extends StatelessWidget {
+  const _MobileNavBar({
+    required this.sections,
+    required this.selected,
+    required this.onSelect,
+    required this.onReorder,
+  });
+
+  final List<NavSection> sections;
+  final NavSection selected;
+  final ValueChanged<NavSection> onSelect;
+  final ValueChanged<List<NavSection>> onReorder;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      color: scheme.surface,
+      child: SafeArea(
+        top: false,
+        child: Container(
+          height: 62,
+          decoration: BoxDecoration(
+            border: Border(
+              top: BorderSide(color: Theme.of(context).dividerColor),
+            ),
+          ),
+          child: Row(
+            children: [
+              for (var index = 0; index < sections.length; index++)
+                Expanded(
+                  child: DragTarget<NavSection>(
+                    onAcceptWithDetails: (details) {
+                      final from = sections.indexOf(details.data);
+                      if (from < 0 || from == index) return;
+                      final next = [...sections];
+                      next.removeAt(from);
+                      next.insert(index.clamp(0, next.length), details.data);
+                      onReorder(next);
+                    },
+                    builder: (context, candidate, rejected) {
+                      final active = selected == sections[index];
+                      final item = _NavItem(
+                        section: sections[index],
+                        active: active,
+                        highlighted: candidate.isNotEmpty,
+                        onTap: () => onSelect(sections[index]),
+                      );
+                      return LongPressDraggable<NavSection>(
+                        data: sections[index],
+                        feedback: Material(
+                          color: Colors.transparent,
+                          child: CircleAvatar(
+                            radius: 24,
+                            backgroundColor: scheme.primary,
+                            child: Icon(
+                              sections[index].selectedIcon,
+                              color: scheme.onPrimary,
+                            ),
+                          ),
+                        ),
+                        childWhenDragging: Opacity(opacity: 0.35, child: item),
+                        child: item,
+                      );
+                    },
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _NavItem extends StatelessWidget {
+  const _NavItem({
+    required this.section,
+    required this.active,
+    required this.highlighted,
+    required this.onTap,
+  });
+
+  final NavSection section;
+  final bool active;
+  final bool highlighted;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final color = active ? scheme.primary : scheme.onSurfaceVariant;
+    return InkWell(
+      onTap: onTap,
+      child: Container(
+        color: highlighted ? scheme.primary.withValues(alpha: 0.06) : null,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(active ? section.selectedIcon : section.icon, color: color),
+            const SizedBox(height: 2),
+            Text(section.label, style: TextStyle(fontSize: 10, color: color)),
+          ],
         ),
       ),
     );

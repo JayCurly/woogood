@@ -966,32 +966,36 @@ class _RatingButton extends StatelessWidget {
                 color: color.withValues(alpha: enabled ? 0.28 : 0.12),
               ),
             ),
-            child: stacked
-                // 竖排：一行一个，横向铺开更像按钮。
-                ? Row(
-                    children: [
-                      badge,
-                      const SizedBox(width: 10),
-                      Expanded(child: labelWidget),
-                      if (shortcutWidget != null) ...[
-                        const SizedBox(width: 6),
-                        shortcutWidget,
+            child: SizedBox(
+              height: stacked ? 48 : 78,
+              child: stacked
+                  // 竖排：一行一个，横向铺开更像按钮。
+                  ? Row(
+                      children: [
+                        badge,
+                        const SizedBox(width: 10),
+                        Expanded(child: labelWidget),
+                        if (shortcutWidget != null) ...[
+                          const SizedBox(width: 6),
+                          shortcutWidget,
+                        ],
                       ],
-                    ],
-                  )
-                // 横排：三个并排，图标在上、文字在下，窄屏也不挤。
-                : Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      badge,
-                      const SizedBox(height: 6),
-                      labelWidget,
-                      if (shortcutWidget != null) ...[
-                        const SizedBox(height: 4),
-                        shortcutWidget,
+                    )
+                  // 横排：三个并排，图标在上、文字在下，窄屏也不挤。
+                  : Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        badge,
+                        const SizedBox(height: 6),
+                        labelWidget,
+                        if (shortcutWidget != null) ...[
+                          const SizedBox(height: 4),
+                          shortcutWidget,
+                        ],
                       ],
-                    ],
-                  ),
+                    ),
+            ),
           ),
         ),
       ),
