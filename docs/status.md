@@ -5,7 +5,7 @@
 
 ## 当前版本
 
-- 源码版本：`1.4.5+17`（`app/pubspec.yaml`，TTS/翻译/额度修复，未发版）
+- 源码版本：`1.4.6+18`（`app/pubspec.yaml`，注销账号/加载态/滑动修复，未发版）
 - 已构建发布包：`app/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk`（24.6 MB，versionCode 2004）
 - 已构建发布包：`app/build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk`（22.6 MB，versionCode 1004）
 - 签名：发布密钥 `CN=Wengu, OU=Personal, O=Wengu, L=Beijing, ST=Beijing, C=CN`
@@ -88,6 +88,15 @@
 - TTS 优先选 Google 引擎，检查 en-US/en-GB，朗读失败给明确提示。
 - 翻译改为「翻译全文」按钮 + 每段右侧小按钮只译本段，取消长按。
 - 版本 `1.4.5+17`，仅本地构建，未发 Release（改为攒批发布）。
+
+### 2026-12-13（v1.4.6：注销与交互）
+
+- 新增注销账号：Edge Function `delete-account` 删除云端全部记录并删除 auth 用户；
+  本机清空所有表与设置（`AppDatabase.wipeAll`）。
+- 免费生成失败改为友好提示；生成中按钮显示转圈。
+- 单词页、练习页的子标签改为点击切换，左右滑动统一切导航板块；阅读内部仍可滑原文/题目。
+- 翻译提示词补充 `translations` 示例；无译文的文章可直接点「生成翻译」。
+- 版本 `1.4.6+18`，未发版。
 
 ### 2026-12-13（v1.3.4：历史状态与补翻译）
 
