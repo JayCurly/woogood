@@ -76,7 +76,15 @@ class _WritingPageState extends State<WritingPage> {
                           onPressed: controller.generatingWriting
                               ? null
                               : _generate,
-                          icon: const Icon(Icons.auto_awesome, size: 18),
+                          icon: controller.generatingWriting
+                              ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Icon(Icons.auto_awesome, size: 18),
                           label: Text(
                             controller.generatingWriting ? '生成中…' : '换一篇',
                           ),

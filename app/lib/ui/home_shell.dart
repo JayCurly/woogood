@@ -289,7 +289,6 @@ class _HomeShellState extends State<HomeShell> {
           key: const ValueKey('words'),
           controller: controller,
           active: !_showSettings && _selected == NavSection.words,
-          onSwipeSection: _swipePages,
         );
       case NavSection.favorites:
         return FavoritesPage(
@@ -297,11 +296,7 @@ class _HomeShellState extends State<HomeShell> {
           controller: controller,
         );
       case NavSection.practice:
-        return PracticeHubPage(
-          key: _practiceKey,
-          controller: controller,
-          onSwipeSection: _swipePages,
-        );
+        return PracticeHubPage(key: _practiceKey, controller: controller);
       case NavSection.external:
         return ExternalPostsPage(
           key: const ValueKey('external'),

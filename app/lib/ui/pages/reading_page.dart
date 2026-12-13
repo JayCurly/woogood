@@ -449,7 +449,13 @@ class _Toolbar extends StatelessWidget {
           tooltip: generating ? '生成中…' : '换一篇',
           visualDensity: VisualDensity.compact,
           onPressed: generating ? null : onGenerate,
-          icon: const Icon(Icons.auto_awesome, size: 18),
+          icon: generating
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.auto_awesome, size: 18),
         ),
         const Spacer(),
       ],
@@ -868,7 +874,7 @@ class _ArticlePaneState extends State<_ArticlePane> {
                   : '选中文字后可以高亮、划线，或加入生词本。',
               style: Theme.of(context).textTheme.bodySmall,
             ),
-            if (widget.showTranslation && extras.translations.isEmpty) ...[
+            if (extras.translations.isEmpty) ...[
               const Divider(height: 32),
               _TranslationMissing(
                 busy: _translating,

@@ -352,6 +352,15 @@ class AppDatabase extends _$AppDatabase {
   @override
   int get schemaVersion => 12;
 
+  /// 注销账号时清空本机所有表（外键约束先关掉，避免删除顺序问题）。
+  Future<void> wipeAll() async {
+    await customStatement('PRAGMA foreign_keys = OFF');
+    for (final table in allTables) {
+      await customStatement('delete from ${table.actualTableName}');
+    }
+    await customStatement('PRAGMA foreign_keys = ON');
+  }
+
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onUpgrade: (migrator, from, to) async {

@@ -216,6 +216,22 @@ class _CloudSyncCardState extends State<CloudSyncCard> {
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ],
+                  const Divider(height: 28),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      style: TextButton.styleFrom(
+                        foregroundColor: Theme.of(context).colorScheme.error,
+                      ),
+                      onPressed: controller.syncing ? null : _deleteAccount,
+                      icon: const Icon(Icons.delete_forever, size: 18),
+                      label: const Text('注销账号'),
+                    ),
+                  ),
+                  Text(
+                    '会删除账号以及本机和云端的全部学习记录，无法恢复。',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
                 ],
               ],
             ),
@@ -283,6 +299,40 @@ class _CloudSyncCardState extends State<CloudSyncCard> {
       _toast('已退出登录，本地数据保留');
     } catch (error) {
       _toast('退出失败：$error');
+    }
+  }
+
+  Future<void> _deleteAccount() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('注销账号'),
+        content: const Text(
+          '会删除账号、云端的全部记录，以及本机的学习数据。\n'
+          '删除后无法恢复，确定继续吗？',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(context).colorScheme.error,
+            ),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('确定注销'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      await widget.controller.deleteAccount();
+      if (!mounted) return;
+      _toast('账号已注销，本机数据已清空');
+    } catch (error) {
+      _toast('注销失败：$error');
     }
   }
 

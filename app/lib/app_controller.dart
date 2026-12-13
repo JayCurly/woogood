@@ -8,6 +8,7 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:fsrs/fsrs.dart' as fsrs;
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'data/app_database.dart';
 import 'data/annotations_repository.dart';
@@ -679,17 +680,37 @@ class AppController extends ChangeNotifier {
       type: type,
       level: _examLevel,
     );
-    final content = await _invokeFree(
-      'reading',
-      generator.buildSystemPrompt(),
-      generator.buildUserPrompt(),
-    );
-    final article = await generator.persistContent(content);
-    _article = article;
-    await _refreshReading();
-    _article = article;
+    _generatingArticle = true;
     notifyListeners();
-    return article;
+    try {
+      final content = await _invokeFree(
+        'reading',
+        generator.buildSystemPrompt(),
+        generator.buildUserPrompt(),
+      );
+      final article = await generator.persistContent(content);
+      _article = article;
+      await _refreshReading();
+      _article = article;
+      return article;
+    } catch (error) {
+      throw _friendlyFreeError(error);
+    } finally {
+      _generatingArticle = false;
+      notifyListeners();
+    }
+  }
+
+  GenerationException _friendlyFreeError(Object error) {
+    if (error is GenerationException) return error;
+    final text = error.toString();
+    if (text.contains('FunctionsFetchException') ||
+        text.contains('connection abort') ||
+        text.contains('ClientException') ||
+        text.contains('SocketException')) {
+      return GenerationException('免费生成连接中断，可能是网络波动或生成超时，请重试。');
+    }
+    return GenerationException(text);
   }
 
   Future<WritingLesson> freeGenerateWriting() async {
@@ -698,17 +719,61 @@ class AppController extends ChangeNotifier {
       config: AiConfig(),
       level: _examLevel,
     );
-    final content = await _invokeFree(
-      'writing',
-      generator.buildSystemPrompt(),
-      generator.buildUserPrompt(),
-    );
-    final lesson = await generator.persistContent(content);
-    _writingLesson = lesson;
-    await _refreshReading();
-    _writingLesson = lesson;
+    _generatingWriting = true;
     notifyListeners();
-    return lesson;
+    try {
+      final content = await _invokeFree(
+        'writing',
+        generator.buildSystemPrompt(),
+        generator.buildUserPrompt(),
+      );
+      final lesson = await generator.persistContent(content);
+      _writingLesson = lesson;
+      await _refreshReading();
+      _writingLesson = lesson;
+      return lesson;
+    } catch (error) {
+      throw _friendlyFreeError(error);
+    } finally {
+      _generatingWriting = false;
+      notifyListeners();
+    }
+  }
+
+  /// 注销账号：删除云端全部记录和账号本身，再清空本机数据。
+  Future<void> deleteAccount() async {
+    if (!signedIn) {
+      throw GenerationException('当前没有登录账号。');
+    }
+    await CloudConfig.initializeClient();
+    final response = await CloudConfig.client.functions.invoke(
+      'delete-account',
+    );
+    final data = response.data;
+    if (data is Map && data['error'] != null) {
+      throw GenerationException(data['error'].toString());
+    }
+    if (response.status != 200) {
+      throw GenerationException('注销失败（${response.status}），请稍后再试。');
+    }
+
+    await _database.wipeAll();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.clear();
+    _sync = null;
+    _article = null;
+    _recentArticles = const [];
+    _writingLesson = null;
+    _writingHistory = const [];
+    _favorites = const [];
+    _favoriteKeys = const {};
+    _externalPosts = const [];
+    _words = const [];
+    _summary = null;
+    _statistics = null;
+    _currentCard = null;
+    _aiConfig = null;
+    await initialize();
   }
 
   /// 免费查词：离线词典没有时，用公共额度让服务端补音标和释义。
