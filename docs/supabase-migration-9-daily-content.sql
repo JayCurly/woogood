@@ -51,3 +51,13 @@ alter table public.app_secrets enable row level security;
 --   using (auth.uid() = 'YOUR_OWNER_UID') with check (auth.uid() = 'YOUR_OWNER_UID');
 -- create policy app_secrets_owner on public.app_secrets for all to authenticated
 --   using (auth.uid() = 'YOUR_OWNER_UID') with check (auth.uid() = 'YOUR_OWNER_UID');
+
+-- 4) 表权限（Supabase 新建表不一定自动授权；Edge Function 用 service_role 读写）
+grant select, insert, update, delete on public.app_secrets to service_role;
+grant select, insert, update, delete on public.daily_posts to service_role;
+grant select, insert, update, delete on public.free_usage to service_role;
+grant usage, select on sequence public.free_usage_id_seq to service_role;
+grant select on public.app_secrets to authenticated;
+grant select on public.free_usage to authenticated;
+grant select on public.daily_posts to anon, authenticated;
+
