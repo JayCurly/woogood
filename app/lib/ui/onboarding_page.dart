@@ -331,7 +331,7 @@ class _SyncSlide extends StatelessWidget {
           _MiniRow(
             icon: Icons.offline_bolt_outlined,
             title: '不登录也能用',
-            detail: '先存在本机，之后随时登录同步',
+            detail: '只在一台设备用，不登录也不缺功能；登录只是为了跨设备',
           ),
           _MiniRow(
             icon: Icons.person_outline,

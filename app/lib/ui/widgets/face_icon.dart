@@ -51,9 +51,9 @@ const _wooEye = Color(0xFFECEAF5);
 const _wooMouth = Color(0xFF22D3EE);
 
 const _goodBg = Color(0xFF16120C);
-const _goodHair = Color(0xFFE8B34B);
-const _goodEye = Color(0xFFF5EEE2);
-const _goodMouth = Color(0xFFF0724E);
+const _goodHair = Color(0xFFD6A248);
+const _goodEye = Color(0xFFF0E7D8);
+const _goodMouth = Color(0xFFD9704F);
 
 class _FacePainter extends CustomPainter {
   const _FacePainter(this.iconId);

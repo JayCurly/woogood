@@ -1,0 +1,122 @@
+﻿<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>成品确认 · 应用图标 / Good 配色 / 开屏</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;padding:32px 28px 56px;background:#E7E4DC;color:#232A26;
+    font:13px/1.55 -apple-system,"Segoe UI","Microsoft YaHei",system-ui,sans-serif}
+  h1{font-size:20px;font-weight:650;margin:0 0 20px}
+  h2{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#5B6259;font-weight:600;margin:30px 0 12px}
+  .row{display:flex;gap:22px;align-items:flex-end;flex-wrap:wrap}
+  .tile{border-radius:22px;overflow:hidden;line-height:0;box-shadow:0 1px 2px rgba(0,0,0,.12),0 10px 26px -16px rgba(0,0,0,.5)}
+  .cap{font-size:10px;color:#6B7268;text-align:center;margin-top:6px}
+  .panel{background:#fff;border:1px solid #DCD8CC;border-radius:14px;padding:16px 18px}
+  .sw{display:flex;gap:10px;flex-wrap:wrap}
+  .sw div{font:9.5px ui-monospace,Consolas,monospace;text-align:center;color:#5B6259}
+  .sw i{display:block;width:64px;height:34px;border-radius:7px;margin-bottom:4px;border:1px solid rgba(0,0,0,.12)}
+  .phone{width:300px;height:540px;border-radius:26px;overflow:hidden;position:relative;
+    display:flex;align-items:center;justify-content:center;flex-direction:column;
+    box-shadow:0 8px 30px -14px rgba(0,0,0,.5);border:1px solid rgba(0,0,0,.12)}
+</style>
+</head>
+<body>
+<h1>成品确认</h1>
+
+<h2>应用图标 · 全象牙白（圆圈眼 + 对号嘴）</h2>
+<div class="row" id="icon"></div>
+
+<h2>Good · 夜里压暗后的金与珊瑚</h2>
+<div class="row" id="good"></div>
+
+<h2>开屏 · 名言两行</h2>
+<div class="row" id="splash"></div>
+
+<script>
+/* ---- 四个主题的脸（和 ui/widgets/face_icon.dart 同一套几何） ---- */
+const HAIR = c => `<path d="M22,14 L36,38 L50,14 L64,38 L78,14" fill="none" stroke="${c}"
+  stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>`;
+const disc = (x,y,r,c) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/>`;
+const quad = (d,c,w) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/>`;
+
+function faceOf(id){
+  const bg = { wen:'#FBF6E8', gu:'#FAF7F1', woo:'#14161C', good:'#16120C' }[id];
+  const hair = { wen:'#9E5228', gu:'#2F5D50', woo:'#7554F2', good:'#D6A248' }[id];
+  let body;
+  if (id === 'wen') {
+    body = disc(64,58,15.5,'#E0CBA8') + disc(66,60,5.7,'#2B2116')
+         + disc(31,60,10,'#E0CBA8') + disc(31,62,3.7,'#2B2116')
+         + quad('M44,77 Q49,82 54,77','#BF7420',5.2);
+  } else if (id === 'gu') {
+    body = disc(64,58,15.5,'#2F5D50') + disc(65,59,5.6,'#FAF7F1')
+         + disc(31,60,10,'#2F5D50') + disc(31,61,3.8,'#FAF7F1')
+         + quad('M41,59 L48.5,59','#2F5D50',4.5)
+         + quad('M21,59 L15,59','#2F5D50',4) + quad('M79.5,59 L85.5,59','#2F5D50',4)
+         + quad('M42,78.5 L56,78.5','#B4453A',5.5);
+  } else if (id === 'woo') {
+    body = quad('M50,61 Q64,47 78,61','#ECEAF5',6.5)
+         + disc(31,60,10,'#ECEAF5') + disc(31,61,3.7,'#14161C')
+         + disc(49,79.5,4.6,'#22D3EE');
+  } else {
+    body = quad('M50,61 Q64,47 78,61','#F0E7D8',6.5)
+         + quad('M22,62 Q31,52 40,62','#F0E7D8',6.5)
+         + `<path d="M37,75 L61,75 Q61,87 49,87 Q37,87 37,75 Z" fill="#D9704F"/>`;
+  }
+  return `<svg viewBox="0 0 100 100" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+    <rect width="100" height="100" rx="23" fill="${bg}"/>${HAIR(hair)}${body}</svg>`;
+}
+
+/* ---- 应用图标：单色，圆圈眼 + 对号嘴 ---- */
+const ivory = `<svg viewBox="0 0 100 100" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+  <rect width="100" height="100" rx="23" fill="#14161C"/>
+  ${HAIR('#ECEAF5')}
+  <circle cx="64" cy="56" r="15.5" fill="none" stroke="#ECEAF5" stroke-width="7"/>
+  <circle cx="31" cy="58" r="10" fill="none" stroke="#ECEAF5" stroke-width="7"/>
+  <path d="M44,79 L49,85 L59,74" fill="none" stroke="#ECEAF5" stroke-width="5.5"
+    stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
+document.getElementById('icon').innerHTML = [
+  [256,'母版'], [96,'桌面'], [48,'48'], [28,'28']
+].map(([s,label]) => `<div><div class="tile" style="width:${s}px;height:${s}px">${ivory}</div>
+  <div class="cap">${label}</div></div>`).join('');
+
+/* ---- Good 配色对比 ---- */
+document.getElementById('good').innerHTML = `
+  <div class="panel" style="background:#16120C;border-color:#2E2619">
+    <div style="font-size:11px;color:#A69680;margin-bottom:8px">调整后</div>
+    <div class="sw">
+      ${[['bg','16120C'],['surface','241A12'],['primary','D6A248'],['accent','D9704F'],['text','F0E7D8']]
+        .map(([n,v]) => `<div><i style="background:#${v}"></i>${n}<br>${v}</div>`).join('')}
+    </div>
+  </div>
+  <div class="panel" style="background:#16120C;border-color:#2E2619;opacity:.7">
+    <div style="font-size:11px;color:#A69680;margin-bottom:8px">调整前（对比）</div>
+    <div class="sw">
+      ${[['bg','16120C'],['surface','241A12'],['primary','E8B34B'],['accent','F0724E'],['text','F5EEE2']]
+        .map(([n,v]) => `<div><i style="background:#${v}"></i>${n}<br>${v}</div>`).join('')}
+    </div>
+  </div>`;
+
+/* ---- 开屏 ---- */
+const T = [
+  { label:'温', id:'wen', bg:'#FBF6E8', ink:'#2B2116',
+    zh:'温故而知新', en:'Practice makes perfect.' },
+  { label:'故', id:'gu', bg:'#FAF7F1', ink:'#232A26',
+    zh:'不积跬步，无以至千里', en:"Rome wasn't built in a day." },
+  { label:'Woo', id:'woo', bg:'#14161C', ink:'#ECEAF5',
+    zh:'锲而不舍，金石可镂', en:'Slow and steady wins the race.' },
+  { label:'Good', id:'good', bg:'#16120C', ink:'#F0E7D8',
+    zh:'纸上得来终觉浅', en:'Experience is the best teacher.' }
+];
+document.getElementById('splash').innerHTML = T.map(t => `
+  <div class="phone" style="background:${t.bg}">
+    <div style="width:104px;height:104px;border-radius:24px;overflow:hidden">${faceOf(t.id)}</div>
+    <div style="color:${t.ink};font-size:19px;font-weight:600;margin-top:22px;letter-spacing:${t.label.length>1?3:2}px">${t.label}</div>
+    <div style="color:${t.ink};opacity:.72;font-size:12.5px;letter-spacing:2.4px;margin-top:20px">${t.zh}</div>
+    <div style="color:${t.ink};opacity:.48;font-size:10.5px;margin-top:6px;white-space:nowrap">${t.en}</div>
+  </div>`).join('');
+</script>
+</body>
+</html>
+

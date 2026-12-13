@@ -544,18 +544,15 @@ JSON 格式：
     return bank;
   }
 
-  /// 中文翻译：必须与正文段落数一致，否则宁可不显示，避免段落错位。
+  /// 中文翻译：有就存下来。段数对不上时界面只按顺序显示能对上的部分，
+  /// 总比整篇没有翻译好。
   List<String> _readTranslations(Map<String, dynamic> payload, String body) {
     final raw = payload['translations'];
     if (raw is! List) return const [];
-    final translations = [
+    return [
       for (final item in raw)
         if (item is String && item.trim().isNotEmpty) item.trim(),
     ];
-    if (translations.isEmpty) return const [];
-    final paragraphs = splitParagraphs(body).length;
-    if (translations.length != paragraphs) return const [];
-    return translations;
   }
 
   static String _short(String value) =>

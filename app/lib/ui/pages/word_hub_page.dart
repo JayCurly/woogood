@@ -7,12 +7,20 @@ import 'words_page.dart';
 
 /// 「单词」页：用紧凑的分段按钮在复习和错词库之间切换。
 class WordHubPage extends StatefulWidget {
-  const WordHubPage({super.key, required this.controller, this.active = true});
+  const WordHubPage({
+    super.key,
+    required this.controller,
+    this.active = true,
+    this.onSwipeSection,
+  });
 
   final AppController controller;
 
   /// 外层导航是否停在「单词」。只有停在这里时，复习页才接管键盘快捷键。
   final bool active;
+
+  /// 在复习/错词库最边缘继续往外滑时，切换导航板块。
+  final ValueChanged<int>? onSwipeSection;
 
   @override
   State<WordHubPage> createState() => _WordHubPageState();
@@ -24,12 +32,20 @@ class _WordHubPageState extends State<WordHubPage> {
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
-      // 复习页右滑进错词库，左滑回来；外层导航的滑动会被这里先接住。
+      // 左滑进错词库、右滑回复习；已经在最边缘时继续滑就换导航板块。
       onHorizontalDragEnd: (details) {
         final velocity = details.primaryVelocity ?? 0;
         if (velocity.abs() < 80) return;
-        final next = velocity > 0 ? 1 : 0;
-        if (next != _tab) setState(() => _tab = next);
+        final toNext = velocity < 0;
+        if (toNext && _tab == 0) {
+          setState(() => _tab = 1);
+          return;
+        }
+        if (!toNext && _tab == 1) {
+          setState(() => _tab = 0);
+          return;
+        }
+        widget.onSwipeSection?.call(toNext ? 1 : -1);
       },
       child: Column(
         children: [

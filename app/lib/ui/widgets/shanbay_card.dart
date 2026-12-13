@@ -128,7 +128,8 @@ class _ShanbayCardState extends State<ShanbayCard> {
             const SizedBox(height: 6),
             Text(
               '填自己的扇贝 API Key，就能直接拉取今天点过「不认识」的词，'
-              '不用再导出 CSV。Key 30 天有效，只保存在本机。',
+              '不用再导出 CSV。拉到的词直接进本地错词库；开启云同步后其他设备也能看到。'
+              'Key 30 天有效，只保存在本机。',
               style: Theme.of(context).textTheme.bodySmall,
             ),
             const SizedBox(height: 16),

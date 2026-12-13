@@ -72,7 +72,7 @@ class _CloudSyncCardState extends State<CloudSyncCard> {
                 const SizedBox(height: 6),
                 Text(
                   configured
-                      ? '手机和电脑共用同一份学习记录。修改设置后会自动同步。'
+                      ? '登录后错词、文章、范文、收藏和批注会在设备之间同步；只在一台设备上用可以不登录。AI 和扇贝的 Key 永远不会同步。'
                       : '服务器地址和密钥已经内置，保存后就能注册自己的账号。',
                   style: Theme.of(context).textTheme.bodySmall,
                 ),

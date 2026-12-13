@@ -186,8 +186,8 @@ class _AiSettingsCardState extends State<AiSettingsCard> {
                 const SizedBox(height: 6),
                 Text(
                   _enabled || _writingEnabled || _enrichEnabled
-                      ? '已启用。每次生成会调用一次接口；额度用完当天不再请求。'
-                      : '默认全部关闭。关闭时不会调用任何 AI 接口，也不产生费用。',
+                      ? '已启用。每次生成会调用一次接口；额度用完当天不再请求。Key 只保存在这台设备上，另一台设备不填 Key 也能看到同步过去的文章和范文。'
+                      : '默认全部关闭。关闭时不会调用任何 AI 接口，也不产生费用。Key 只保存在这台设备上，不会同步。',
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
                 if (_enabled || _writingEnabled || _enrichEnabled) ...[

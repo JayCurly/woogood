@@ -2,6 +2,34 @@ import 'package:material_ui/material_ui.dart';
 
 import 'face_icon.dart';
 
+/// 开屏上的一句中英对照。
+class SplashQuote {
+  const SplashQuote(this.chinese, this.english);
+
+  final String chinese;
+  final String english;
+}
+
+/// 按天轮换。中文用原典，英文用英语里真有这句话的谚语——
+/// 不做逐字对译，只保证两者说的是同一件事。
+const splashQuotes = <SplashQuote>[
+  SplashQuote('温故而知新', 'Practice makes perfect.'),
+  SplashQuote('学而时习之', 'Use it or lose it.'),
+  SplashQuote('不积跬步，无以至千里', "Rome wasn't built in a day."),
+  SplashQuote('锲而不舍，金石可镂', 'Slow and steady wins the race.'),
+  SplashQuote('读书百遍，其义自见', 'Repetition is the mother of learning.'),
+  SplashQuote('纸上得来终觉浅', 'Experience is the best teacher.'),
+];
+
+/// 同一天里始终同一句，跨天自动换。
+SplashQuote quoteFor(DateTime day) {
+  final days = day.difference(DateTime(2026, 1, 1)).inDays;
+  final index =
+      ((days % splashQuotes.length) + splashQuotes.length) %
+      splashQuotes.length;
+  return splashQuotes[index];
+}
+
 /// 开屏：当前主题的那张脸淡入放大，名字随后浮上来，然后整体淡出。
 ///
 /// 放在 `home` 外面用 Stack 盖住主界面，所以主页在开屏期间就已经在构建，
@@ -13,12 +41,16 @@ class SplashGate extends StatefulWidget {
     required this.background,
     required this.ink,
     required this.child,
+    this.quote,
   });
 
   final String paletteId;
   final Color background;
   final Color ink;
   final Widget child;
+
+  /// 默认取当天那句；测试时可以固定。
+  final SplashQuote? quote;
 
   @override
   State<SplashGate> createState() => _SplashGateState();
@@ -28,7 +60,7 @@ class _SplashGateState extends State<SplashGate>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 1500),
+    duration: const Duration(milliseconds: 1800),
   );
 
   var _done = false;
@@ -61,6 +93,7 @@ class _SplashGateState extends State<SplashGate>
               paletteId: widget.paletteId,
               background: widget.background,
               ink: widget.ink,
+              quote: widget.quote ?? quoteFor(DateTime.now()),
               animation: _controller,
             ),
           ),
@@ -74,12 +107,14 @@ class _SplashLayer extends StatelessWidget {
     required this.paletteId,
     required this.background,
     required this.ink,
+    required this.quote,
     required this.animation,
   });
 
   final String paletteId;
   final Color background;
   final Color ink;
+  final SplashQuote quote;
   final Animation<double> animation;
 
   /// 脸：0 → 30% 淡入，同时轻微放大。
@@ -109,11 +144,17 @@ class _SplashLayer extends StatelessWidget {
     ),
   );
 
-  /// 收尾：82% 开始整体淡出。
+  /// 名言：比名字再晚一点。
+  Animation<double> get _quoteOpacity => CurvedAnimation(
+    parent: animation,
+    curve: const Interval(0.34, 0.62, curve: Curves.easeOut),
+  );
+
+  /// 收尾：85% 开始整体淡出。
   Animation<double> get _exit => Tween<double>(begin: 1, end: 0).animate(
     CurvedAnimation(
       parent: animation,
-      curve: const Interval(0.82, 1, curve: Curves.easeIn),
+      curve: const Interval(0.85, 1, curve: Curves.easeIn),
     ),
   );
 
@@ -155,6 +196,36 @@ class _SplashLayer extends StatelessWidget {
                           fontWeight: FontWeight.w600,
                           letterSpacing: label.length > 1 ? 3 : 2,
                         ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 22),
+                  Opacity(
+                    opacity: _quoteOpacity.value,
+                    child: Transform.translate(
+                      offset: Offset(0, _nameShift.value),
+                      child: Column(
+                        children: [
+                          Text(
+                            quote.chinese,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: ink.withValues(alpha: 0.72),
+                              fontSize: 13,
+                              letterSpacing: 2.4,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            quote.english,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: ink.withValues(alpha: 0.48),
+                              fontSize: 10.5,
+                              letterSpacing: 0.2,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),

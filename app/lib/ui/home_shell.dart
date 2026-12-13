@@ -287,6 +287,7 @@ class _HomeShellState extends State<HomeShell> {
           key: const ValueKey('words'),
           controller: controller,
           active: !_showSettings && _selected == NavSection.words,
+          onSwipeSection: _swipePages,
         );
       case NavSection.favorites:
         return FavoritesPage(
@@ -297,6 +298,7 @@ class _HomeShellState extends State<HomeShell> {
         return ReadingPage(
           key: const ValueKey('reading'),
           controller: controller,
+          onSwipeSection: _swipePages,
         );
       case NavSection.writing:
         return WritingPage(

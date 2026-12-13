@@ -41,6 +41,14 @@ def fill(path, color):
             f'            android:fillColor="{color}" />')
 
 
+def ring(cx, cy, r, color, width):
+    return (f'        <path\n'
+            f'            android:pathData="{circle(cx, cy, r)}"\n'
+            f'            android:fillColor="#00000000"\n'
+            f'            android:strokeColor="{color}"\n'
+            f'            android:strokeWidth="{width}" />')
+
+
 HAIR = "M22,14 L36,38 L50,14 L64,38 L78,14"
 BIG_ARC = "M50,61 Q64,47 78,61"
 SMALL_ARC = "M22,62 Q31,52 40,62"
@@ -52,12 +60,10 @@ APP_ICON = {
     "bg": "#14161C",
     "paths": [
         stroke(HAIR, "#ECEAF5", 8),
-        # 眼盘象牙白，瞳孔挖成底色 —— 单色木刻的逻辑
-        fill(circle(64, 58, 15.5), "#ECEAF5"),
-        fill(circle(66, 60, 5.7), "#14161C"),
-        fill(circle(31, 60, 10), "#ECEAF5"),
-        fill(circle(31, 62, 3.7), "#14161C"),
-        stroke("M44,77 Q49,82 54,77", "#ECEAF5", 5.2),
+        # 两个眼圈 + 一个对号嘴，全部单色（瞳孔是底色透出来的）
+        ring(64, 58, 15.5, "#ECEAF5", 7),
+        ring(31, 60, 10, "#ECEAF5", 7),
+        stroke("M44,79 L49,85 L59,74", "#ECEAF5", 5.5),
     ],
 }
 

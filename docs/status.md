@@ -5,7 +5,7 @@
 
 ## 当前版本
 
-- 源码版本：`1.3.2+8`（`app/pubspec.yaml`，含重新设计的新手引导，发布版）
+- 源码版本：`1.3.3+9`（`app/pubspec.yaml`，手机端交互与大题修复，待发版）
 - 已构建发布包：`app/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk`（24.6 MB，versionCode 2004）
 - 已构建发布包：`app/build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk`（22.6 MB，versionCode 1004）
 - 签名：发布密钥 `CN=Wengu, OU=Personal, O=Wengu, L=Beijing, ST=Beijing, C=CN`
@@ -54,6 +54,17 @@
 - **构建警告**：`flutter_tts` 仍使用 Kotlin Gradle Plugin，未来 Flutter 版本可能拒绝构建。
 
 ## 最近会话记录
+
+### 2026-12-13（v1.3.3：手机端交互修复）
+
+- 阅读切换题型增加反馈：选中后弹「下次生成：X」，按钮显示「换一篇 · X」。
+- 作答结果恢复：重开页面/启动 App 会读取最近一次提交（`reading_attempts`），不用重答；
+  新增「重做一遍」。
+- 对照翻译放宽校验：段数对不上时显示能对上的部分，并提示「其余段落暂无译文」。
+- 滑动方向修正：左滑进错词库、右滑回复习；在复习/原文最左侧继续右滑、错词库/题目最右侧
+  继续左滑，会切到相邻导航板块。
+- 设置文案说清同步是可选项：Key 只在本机；一端填 Key 生成的内容登录后另一端可见。
+- 版本 `1.3.3+9`，本地构建，待发版。
 
 ### 2026-12-13（题型严谨化 + 对照翻译）
 
@@ -112,6 +123,23 @@
   按同一套 100 网格画），不再用「温 / W」字母徽章。
 - 已知：覆盖安装后桌面上指向旧 `MainActivity` 的条目会显示默认图标，
   需要重启桌面或删掉图标重新拖一个。
+
+### 2026-12-13（开屏加名言；Good 压暗；图标改为对号嘴）
+
+- 开屏在名字下面加两行中英对照，**按天轮换**（同一天不变，跨天自动换），共 6 句：
+  温故而知新 / 学而时习之 / 不积跬步，无以至千里 / 锲而不舍，金石可镂 /
+  读书百遍，其义自见 / 纸上得来终觉浅。
+  英文**不逐字对译**，用英语母语者真会说的谚语（Practice makes perfect / Use it or lose it /
+  Rome wasn't built in a day / Slow and steady wins the race /
+  Repetition is the mother of learning / Experience is the best teacher），
+  只保证两者说的是同一件事。中文 13pt、英文 10.5pt（窄屏也能一行放下），
+  比名字晚 0.2 秒淡入；开屏总时长 1.5s → 1.8s。
+  第一句就是品牌名，轮换表在 `ui/widgets/splash_screen.dart` 的 `splashQuotes`。
+- Good 主题夜里晃眼：`primary #E8B34B → #D6A248`、`accent #F0724E → #D9704F`、
+  `text #F5EEE2 → #F0E7D8`，金和珊瑚都降饱和。`face_icon.dart` 里 Good 那张脸同步。
+- 桌面图标改为「圆圈眼 + 对号嘴」的单色象牙白（原先是实心眼 + 微笑），
+  `tool/generate_icons.py` 增加了 `ring()` 画描边圆。
+- `test/splash_test.dart` 补了名言的断言，动画时长改为 2s 等待。
 
 ### 2026-12-13（应用图标固定为单色象牙白；四张脸改做开屏）
 

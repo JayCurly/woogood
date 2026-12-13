@@ -17,13 +17,33 @@ void main() {
     expect(faceIdForPalette('good'), 'good');
   });
 
+  test('名言按天轮换，同一天不变', () {
+    expect(splashQuotes.length, greaterThan(1));
+    final a = quoteFor(DateTime(2026, 12, 13, 8));
+    final b = quoteFor(DateTime(2026, 12, 13, 23));
+    expect(a.chinese, b.chinese);
+    final next = quoteFor(DateTime(2026, 12, 14, 8));
+    expect(next.chinese, isNot(a.chinese));
+    // 轮完一圈会回到第一句
+    final loop = quoteFor(DateTime(2026, 12, 13 + splashQuotes.length, 8));
+    expect(loop.chinese, a.chinese);
+    // 每天都落在表内，不会越界
+    for (var d = 0; d < 400; d++) {
+      final q = quoteFor(DateTime(2026, 1, 1).add(Duration(days: d)));
+      expect(q.chinese, isNotEmpty);
+      expect(q.english, isNotEmpty);
+    }
+  });
+
   testWidgets('开屏显示当前主题的名字，结束后让出主界面', (tester) async {
+    const quote = SplashQuote('温故而知新', 'Practice makes perfect.');
     await tester.pumpWidget(
       MaterialApp(
         home: SplashGate(
           paletteId: 'woogood',
           background: const Color(0xFF14161C),
           ink: const Color(0xFFECEAF5),
+          quote: quote,
           child: const Text('主界面'),
         ),
       ),
@@ -31,10 +51,12 @@ void main() {
     await tester.pump();
 
     expect(find.text('Woo'), findsOneWidget);
+    expect(find.text('温故而知新'), findsOneWidget);
+    expect(find.text('Practice makes perfect.'), findsOneWidget);
     // 主界面在开屏下面就已经构建好了，不是等动画结束才开始
     expect(find.text('主界面'), findsOneWidget);
 
-    await tester.pump(const Duration(milliseconds: 1600));
+    await tester.pump(const Duration(milliseconds: 2000));
     await tester.pump();
 
     expect(find.text('Woo'), findsNothing);

@@ -12,9 +12,12 @@ import '../../services/exam_level.dart';
 import '../../services/reading_types.dart';
 
 class ReadingPage extends StatefulWidget {
-  const ReadingPage({super.key, required this.controller});
+  const ReadingPage({super.key, required this.controller, this.onSwipeSection});
 
   final AppController controller;
+
+  /// 在子页面最边缘还要往外滑时，切到导航栏的上一/下一板块。
+  final ValueChanged<int>? onSwipeSection;
 
   @override
   State<ReadingPage> createState() => _ReadingPageState();
@@ -64,7 +67,7 @@ class _ReadingPageState extends State<ReadingPage> {
             level: controller.examLevel,
             selectedType: pendingType,
             availableTypes: types,
-            onSelectType: (type) => setState(() => _pendingType = type),
+            onSelectType: _selectPendingType,
             onGenerate: _generate,
             error: _error,
           );
@@ -79,6 +82,7 @@ class _ReadingPageState extends State<ReadingPage> {
           _stopwatch
             ..reset()
             ..start();
+          _restoreAttempt(article);
         }
 
         return LayoutBuilder(
@@ -98,6 +102,7 @@ class _ReadingPageState extends State<ReadingPage> {
                 setState(() => _answers[index] = value);
               },
               onSubmit: _submit,
+              onRetry: _retry,
               onGenerate: enabled ? _generate : null,
               generating: controller.generatingArticle,
               error: _error,
@@ -108,7 +113,7 @@ class _ReadingPageState extends State<ReadingPage> {
               level: controller.examLevel,
               selectedType: pendingType,
               availableTypes: types,
-              onSelectType: (type) => setState(() => _pendingType = type),
+              onSelectType: _selectPendingType,
               onOpenHistory: _showHistory,
               onGenerate: enabled ? _generate : null,
               generating: controller.generatingArticle,
@@ -154,8 +159,17 @@ class _ReadingPageState extends State<ReadingPage> {
               onHorizontalDragEnd: (details) {
                 final velocity = details.primaryVelocity ?? 0;
                 if (velocity.abs() < 80) return;
-                final next = velocity < 0 ? 1 : 0;
-                if (next != _mobilePane) setState(() => _mobilePane = next);
+                final toNext = velocity < 0;
+                if (toNext && _mobilePane == 0) {
+                  setState(() => _mobilePane = 1);
+                  return;
+                }
+                if (!toNext && _mobilePane == 1) {
+                  setState(() => _mobilePane = 0);
+                  return;
+                }
+                // 已经在最边缘，继续往外滑就换导航板块。
+                widget.onSwipeSection?.call(toNext ? 1 : -1);
               },
               child: SingleChildScrollView(
                 padding: const EdgeInsets.all(AppSpacing.page),
@@ -233,6 +247,63 @@ class _ReadingPageState extends State<ReadingPage> {
       _result = result;
       _error = null;
     });
+  }
+
+  /// 重开页面或重启 App 时，把上次提交过的作答读回来，不用重做。
+  Future<void> _restoreAttempt(ReadingArticle article) async {
+    final attempt = await widget.controller.latestReadingAttemptRecord(
+      article.id,
+    );
+    if (!mounted || attempt == null) return;
+    if (_answeredArticleId != article.id || _result != null) return;
+    final answers = List<int?>.filled(article.questions.length, null);
+    for (var index = 0; index < answers.length; index++) {
+      if (index < attempt.answers.length) {
+        answers[index] = attempt.answers[index];
+      }
+    }
+    setState(() {
+      _answers
+        ..clear()
+        ..addAll(answers);
+      _result = ReadingResult(
+        correct: attempt.correct,
+        total: attempt.total,
+        answers: attempt.answers,
+      );
+      _stopwatch.stop();
+    });
+  }
+
+  /// 想再练一次时清空作答，不影响已经记录的历史。
+  void _retry() {
+    final article = widget.controller.article;
+    if (article == null) return;
+    setState(() {
+      _result = null;
+      _error = null;
+      _answers
+        ..clear()
+        ..addAll(List<int?>.filled(article.questions.length, null));
+      _stopwatch
+        ..reset()
+        ..start();
+    });
+  }
+
+  void _selectPendingType(ExerciseType? type) {
+    setState(() => _pendingType = type);
+    final label = type == null
+        ? '随机'
+        : readingTypeLabel(widget.controller.examLevel, type);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text('下次生成：$label，点「换一篇」开始'),
+          duration: const Duration(seconds: 2),
+        ),
+      );
   }
 
   Future<void> _showHistory() async {
@@ -811,6 +882,8 @@ class _TranslationList extends StatelessWidget {
             chinese: translations[index],
             index: index + 1,
           ),
+        if (translations.length < paragraphs.length)
+          Text('其余段落暂无译文。', style: Theme.of(context).textTheme.bodySmall),
       ],
     );
   }
@@ -888,6 +961,7 @@ class _QuestionPane extends StatelessWidget {
     required this.result,
     required this.onSelect,
     required this.onSubmit,
+    required this.onRetry,
     required this.onGenerate,
     required this.generating,
     required this.error,
@@ -899,6 +973,7 @@ class _QuestionPane extends StatelessWidget {
   final ReadingResult? result;
   final void Function(int questionIndex, int value) onSelect;
   final Future<void> Function() onSubmit;
+  final VoidCallback onRetry;
   final Future<void> Function()? onGenerate;
   final bool generating;
   final String? error;
@@ -978,6 +1053,12 @@ class _QuestionPane extends StatelessWidget {
                     onPressed: generating ? null : onGenerate,
                     icon: const Icon(Icons.auto_awesome),
                     label: Text(generating ? '生成中…' : '再来一组'),
+                  ),
+                if (finished)
+                  TextButton.icon(
+                    onPressed: onRetry,
+                    icon: const Icon(Icons.refresh),
+                    label: const Text('重做一遍'),
                   ),
               ],
             ),

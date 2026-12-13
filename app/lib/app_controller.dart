@@ -605,6 +605,11 @@ class AppController extends ChangeNotifier {
     );
   }
 
+  /// 取这篇文章最近一次提交的作答，用于重开页面时恢复。
+  Future<ReadingAttemptRecord?> latestReadingAttemptRecord(String articleId) {
+    return _reading.latestAttempt(articleId);
+  }
+
   Future<void> saveAiConfig(AiConfig config) async {
     await config.save();
     _aiConfig = config;

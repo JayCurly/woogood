@@ -177,6 +177,23 @@ class ReadingResult {
   final List<int> answers;
 }
 
+/// 一次已经提交过的作答，用来在重开页面时恢复。
+class ReadingAttemptRecord {
+  const ReadingAttemptRecord({
+    required this.answers,
+    required this.correct,
+    required this.total,
+    required this.durationMs,
+    required this.createdAt,
+  });
+
+  final List<int> answers;
+  final int correct;
+  final int total;
+  final int durationMs;
+  final DateTime createdAt;
+}
+
 /// 文章与题目的生成、读取和答题记录。
 class ReadingRepository {
   ReadingRepository({required AppDatabase database, Uuid? uuid})
@@ -290,5 +307,35 @@ class ReadingRepository {
             createdAt: Value(DateTime.now().toUtc()),
           ),
         );
+  }
+
+  /// 最近一次提交过的作答；没有则返回 null。
+  Future<ReadingAttemptRecord?> latestAttempt(String articleId) async {
+    final row =
+        await (_db.select(_db.readingAttempts)
+              ..where((table) => table.articleId.equals(articleId))
+              ..orderBy([(table) => OrderingTerm.desc(table.createdAt)])
+              ..limit(1))
+            .getSingleOrNull();
+    if (row == null) return null;
+    List<int> answers;
+    try {
+      final decoded = jsonDecode(row.answersJson);
+      answers = decoded is List
+          ? [
+              for (final item in decoded)
+                if (item is num) item.toInt(),
+            ]
+          : const [];
+    } on FormatException {
+      answers = const [];
+    }
+    return ReadingAttemptRecord(
+      answers: answers,
+      correct: row.correctCount,
+      total: row.totalCount,
+      durationMs: row.durationMs ?? 0,
+      createdAt: row.createdAt,
+    );
   }
 }
