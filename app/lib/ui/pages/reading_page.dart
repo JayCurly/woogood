@@ -110,9 +110,7 @@ class _ReadingPageState extends State<ReadingPage> {
               error: _error,
             );
             final toolbar = _Toolbar(
-              article: article,
               articleCount: controller.recentArticles.length,
-              level: controller.examLevel,
               onOpenHistory: _showHistory,
               onGenerate: _pickTypeAndGenerate,
               generating: controller.generatingArticle,
@@ -423,17 +421,13 @@ class _ReadingPageState extends State<ReadingPage> {
 
 class _Toolbar extends StatelessWidget {
   const _Toolbar({
-    required this.article,
     required this.articleCount,
-    required this.level,
     required this.onOpenHistory,
     required this.onGenerate,
     required this.generating,
   });
 
-  final ReadingArticle article;
   final int articleCount;
-  final ExamLevel level;
   final VoidCallback onOpenHistory;
   final Future<void> Function()? onGenerate;
   final bool generating;
@@ -442,31 +436,22 @@ class _Toolbar extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Flexible(
-          child: Text(
-            '每日练习',
-            style: Theme.of(context).textTheme.titleMedium,
-            overflow: TextOverflow.ellipsis,
-          ),
-        ),
-        const SizedBox(width: 8),
-        Chip(
-          label: Text(readingTypeLabel(level, article.exerciseType)),
-          visualDensity: VisualDensity.compact,
-          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        ),
-        const Spacer(),
+        Text('每日练习', style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(width: 4),
         if (articleCount > 1)
           IconButton(
             tooltip: '历史练习',
+            visualDensity: VisualDensity.compact,
             onPressed: onOpenHistory,
             icon: const Icon(Icons.history, size: 20),
           ),
         IconButton.filledTonal(
           tooltip: generating ? '生成中…' : '换一篇',
+          visualDensity: VisualDensity.compact,
           onPressed: generating ? null : onGenerate,
-          icon: const Icon(Icons.auto_awesome, size: 20),
+          icon: const Icon(Icons.auto_awesome, size: 18),
         ),
+        const Spacer(),
       ],
     );
   }

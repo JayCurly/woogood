@@ -298,7 +298,7 @@ class _MetricsGrid extends StatelessWidget {
             SizedBox(
               width: width,
               child: _MetricCard(
-                title: '已到期',
+                title: '待复习',
                 value: '${summary.dueWords}',
                 icon: Icons.schedule,
                 color: context.appColors.warning,

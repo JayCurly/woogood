@@ -433,7 +433,7 @@ class _DueBadge extends StatelessWidget {
     final String label;
     final Color color;
     if (difference.isNegative) {
-      label = '已到期';
+      label = '待复习';
       color = context.appColors.danger;
     } else if (difference.inDays < 1) {
       label = '今天';
