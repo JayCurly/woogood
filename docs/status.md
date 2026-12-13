@@ -5,12 +5,12 @@
 
 ## 当前版本
 
-- 源码版本：`1.4.6+18`（`app/pubspec.yaml`，注销账号/加载态/滑动修复，未发版）
+- 源码版本：`1.4.8+20`（`app/pubspec.yaml`，已发布）
 - 已构建发布包：`app/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk`（24.6 MB，versionCode 2004）
 - 已构建发布包：`app/build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk`（22.6 MB，versionCode 1004）
 - 签名：发布密钥 `CN=Wengu, OU=Personal, O=Wengu, L=Beijing, ST=Beijing, C=CN`
 - GitHub 仓库：<https://github.com/JayCurly/woogood>（已推送，`main` 跟踪 `origin/main`）
-- Release：<https://github.com/JayCurly/woogood/releases/tag/v1.4.4>（Latest，含两个 APK，未标 prerelease）
+- Release：<https://github.com/JayCurly/woogood/releases/tag/v1.4.8>（Latest，含两个 APK，未标 prerelease）
 
 ## 已完成
 
@@ -97,6 +97,9 @@
 - 单词页、练习页的子标签改为点击切换，左右滑动统一切导航板块；阅读内部仍可滑原文/题目。
 - 翻译提示词补充 `translations` 示例；无译文的文章可直接点「生成翻译」。
 - 版本 `1.4.6+18`，未发版。
+- 1.4.7：译文按钮常显、免费生成自动补译文。
+- 1.4.8：分段小按钮暂时下线，只保留整篇翻译；已发布 `v1.4.8`。
+  注：GitHub 发布页偶发丢附件，发布后需到编辑页重新上传并点 Update release。
 
 ### 2026-12-13（v1.3.4：历史状态与补翻译）
 
