@@ -6,9 +6,9 @@
 ## 当前版本
 
 - 源码版本：`1.5.0-beta.9+30`（文章难度标签、分批出题、服务端抓外刊）
-- 已发布：<https://github.com/JayCurly/woogood/releases/tag/v1.5.0-beta.8>
-  （Pre-release，arm64 25.14 MB / armeabi-v7a 23.15 MB，versionCode 2029 / 1029）
-- Windows：已构建 `app/build/windows/x64/runner/Release/Wengu.exe`（beta.8）
+- 已发布：<https://github.com/JayCurly/woogood/releases/tag/v1.5.0-beta.9>
+  （Pre-release，arm64 25.08 MB / armeabi-v7a 23.15 MB，versionCode 2030 / 1030）
+- Windows：已构建 `app/build/windows/x64/runner/Release/Wengu.exe`（beta.9）
 - Edge Function：`free-generate` v8、`news-feed` v1
 - 上一版：`1.5.0-beta.5+26`（更新重试、计划拉条、积分电池、提醒重排）
 - 签名：发布密钥 `CN=Wengu, OU=Personal, O=Wengu, L=Beijing, ST=Beijing, C=CN`
