@@ -533,8 +533,8 @@ class _EmptyState extends StatelessWidget {
                 enabled
                     ? '按学习目标提供题型（七选五只出现在考研英语里）；选「随机」则由系统挑一种。'
                     : freeAvailable
-                    ? '没填自己的 AI Key 也能用：每天 2 次免费额度，由公共额度生成。'
-                    : '到「设置 → AI 出题」开启阅读题，或注册登录后使用每日免费额度。',
+                    ? '没填自己的 AI Key 也能用：每天有免费积分（阅读一次 5 分），积分用完才用自己的 Key。'
+                    : '到「设置 → AI 出题」开启阅读题，或注册登录后使用每日免费积分。',
                 textAlign: TextAlign.center,
               ),
               if (enabled || freeAvailable) ...[

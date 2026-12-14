@@ -336,7 +336,7 @@ class _AiSettingsCardState extends State<AiSettingsCard> {
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
                           : const Icon(Icons.cloud_upload_outlined, size: 18),
-                      label: Text(_syncing ? '同步中…' : '把 Key 同步到云端（供免费额度使用）'),
+                      label: Text(_syncing ? '同步中…' : '把 Key 同步到云端（供免费积分使用）'),
                     ),
                     const SizedBox(height: 4),
                     Text(
@@ -462,7 +462,7 @@ class _AiSettingsCardState extends State<AiSettingsCard> {
       await widget.controller.syncAiConfigToServer(_currentConfig());
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('已同步到云端，免费额度现在可以用了')));
+          .showSnackBar(const SnackBar(content: Text('已同步到云端，免费积分现在可以用了')));
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)

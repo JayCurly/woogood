@@ -192,8 +192,8 @@ class _WritingEmpty extends StatelessWidget {
                 enabled
                     ? '生成一份今日写作练习：主题、题目、范文、好词好句和写作提示。'
                     : freeAvailable
-                    ? '没填自己的 AI Key 也能用：每天 2 次免费额度，由公共额度生成。'
-                    : '到「设置 → AI 出题」开启写作素材，或注册登录后使用每日免费额度。',
+                    ? '没填自己的 AI Key 也能用：每天有免费积分（写作一次 5 分），积分用完才用自己的 Key。'
+                    : '到「设置 → AI 出题」开启写作素材，或注册登录后使用每日免费积分。',
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 20),

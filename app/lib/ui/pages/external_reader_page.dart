@@ -356,7 +356,7 @@ class _WordSheetState extends State<_WordSheet> {
             Text('离线词典里没有这个词。', style: Theme.of(context).textTheme.bodyMedium),
             const SizedBox(height: 6),
             Text(
-              '可以用每日免费额度让 AI 补一份音标和释义（登录后可用，每人每天 10 次）。',
+              '可以用每日免费积分让 AI 补一份音标和释义（登录后可用，每词 1 分）。',
               style: Theme.of(context).textTheme.bodySmall,
             ),
             const SizedBox(height: 12),
@@ -369,7 +369,7 @@ class _WordSheetState extends State<_WordSheet> {
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
                   : const Icon(Icons.auto_awesome, size: 18),
-              label: Text(_busy ? '查询中…' : 'AI 查词（免费额度）'),
+              label: Text(_busy ? '查询中…' : 'AI 查词（免费积分）'),
             ),
             if (_error != null) ...[
               const SizedBox(height: 8),
