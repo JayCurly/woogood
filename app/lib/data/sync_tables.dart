@@ -167,6 +167,7 @@ const syncTables = <SyncTableSpec>[
       'title',
       'body',
       'exercise_type',
+      'level',
       'instructions',
       'source_name',
       'source_url',

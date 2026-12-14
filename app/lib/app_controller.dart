@@ -923,6 +923,9 @@ class AppController extends ChangeNotifier {
           exhausted: exhausted,
         );
       }
+      if (error.status == 0) {
+        throw FreeCreditsUnavailable('网络好像断了一下，再试一次？');
+      }
       throw FreeCreditsUnavailable(
         '免费生成暂时不可用（${error.status}），稍后再试？',
       );
@@ -995,18 +998,46 @@ class AppController extends ChangeNotifier {
         deferCharge: true,
       );
 
-      // 第二步：题目 + 解析。
-      final questions = await _invokeFreeJson(
-        'reading_questions',
-        generator.buildQuestionsSystemPrompt,
-        () => generator.buildQuestionsUserPrompt(articlePayload),
-        generator.parseQuestions,
-        deferCharge: true,
-      );
+      // 第二步：题目 + 解析（完形 10+10、选词 5+5 分批，避免超时和数错）。
+      final questions = <dynamic>[];
+      final usedAnswers = <int>{};
+      for (final (start, count) in _questionChunks(
+        type,
+        generator.expectedQuestionCount,
+      )) {
+        final chunk = await _invokeFreeJson<List<dynamic>>(
+          'reading_questions',
+          () => generator.buildQuestionsSystemPrompt(
+            start: start,
+            count: count,
+            usedAnswers: usedAnswers,
+          ),
+          () => generator.buildQuestionsUserPrompt(
+            articlePayload,
+            start: start,
+            count: count,
+          ),
+          (raw) => generator.parseQuestions(raw, expectedCount: count),
+          deferCharge: true,
+        );
+        questions.addAll(chunk);
+        if (type == ExerciseType.bankedCloze ||
+            type == ExerciseType.matching) {
+          for (final item in chunk) {
+            if (item is Map && item['answer'] is int) {
+              usedAnswers.add(item['answer'] as int);
+            }
+          }
+        }
+      }
 
-      // 两部分都成功才扣分、入库。
-      await _chargeFree('reading');
+      // 校验通过并入库后才扣分，失败不扣积分。
       final article = await generator.persistSplit(articlePayload, questions);
+      try {
+        await _chargeFree('reading');
+      } catch (error) {
+        debugPrint('扣积分失败：$error');
+      }
       _article = article;
       await _refreshReading();
       _article = article;
@@ -1017,6 +1048,14 @@ class AppController extends ChangeNotifier {
       _generatingArticle = false;
       notifyListeners();
     }
+  }
+
+  List<(int, int)> _questionChunks(ExerciseType type, int total) {
+    return switch (type) {
+      ExerciseType.cloze => const [(0, 10), (10, 10)],
+      ExerciseType.bankedCloze => const [(0, 5), (5, 5)],
+      _ => [(0, total)],
+    };
   }
 
   /// 调免费生成并解析；解析失败时把「只输出 JSON」再交代一次后重试。

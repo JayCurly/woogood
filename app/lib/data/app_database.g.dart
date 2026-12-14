@@ -4921,6 +4921,16 @@ class $ArticlesTable extends Articles with TableInfo<$ArticlesTable, Article> {
     requiredDuringInsert: false,
     defaultValue: const Constant('reading'),
   );
+  static const VerificationMeta _levelMeta = const VerificationMeta('level');
+  @override
+  late final GeneratedColumn<String> level = GeneratedColumn<String>(
+    'level',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
   static const VerificationMeta _instructionsMeta = const VerificationMeta(
     'instructions',
   );
@@ -5025,6 +5035,7 @@ class $ArticlesTable extends Articles with TableInfo<$ArticlesTable, Article> {
     title,
     body,
     exerciseType,
+    level,
     instructions,
     sourceName,
     sourceUrl,
@@ -5074,6 +5085,12 @@ class $ArticlesTable extends Articles with TableInfo<$ArticlesTable, Article> {
           data['exercise_type']!,
           _exerciseTypeMeta,
         ),
+      );
+    }
+    if (data.containsKey('level')) {
+      context.handle(
+        _levelMeta,
+        level.isAcceptableOrUnknown(data['level']!, _levelMeta),
       );
     }
     if (data.containsKey('instructions')) {
@@ -5155,6 +5172,10 @@ class $ArticlesTable extends Articles with TableInfo<$ArticlesTable, Article> {
         DriftSqlType.string,
         data['${effectivePrefix}exercise_type'],
       )!,
+      level: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}level'],
+      )!,
       instructions: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}instructions'],
@@ -5203,6 +5224,9 @@ class Article extends DataClass implements Insertable<Article> {
 
   /// 题型：reading 阅读理解 / cloze 完形填空 / newtype 新题型（七选五）。
   final String exerciseType;
+
+  /// 生成时选择的学习难度（cet4/cet6/english2/english1）；旧文章为空。
+  final String level;
   final String instructions;
   final String sourceName;
   final String sourceUrl;
@@ -5216,6 +5240,7 @@ class Article extends DataClass implements Insertable<Article> {
     required this.title,
     required this.body,
     required this.exerciseType,
+    required this.level,
     required this.instructions,
     required this.sourceName,
     required this.sourceUrl,
@@ -5232,6 +5257,7 @@ class Article extends DataClass implements Insertable<Article> {
     map['title'] = Variable<String>(title);
     map['body'] = Variable<String>(body);
     map['exercise_type'] = Variable<String>(exerciseType);
+    map['level'] = Variable<String>(level);
     map['instructions'] = Variable<String>(instructions);
     map['source_name'] = Variable<String>(sourceName);
     map['source_url'] = Variable<String>(sourceUrl);
@@ -5251,6 +5277,7 @@ class Article extends DataClass implements Insertable<Article> {
       title: Value(title),
       body: Value(body),
       exerciseType: Value(exerciseType),
+      level: Value(level),
       instructions: Value(instructions),
       sourceName: Value(sourceName),
       sourceUrl: Value(sourceUrl),
@@ -5274,6 +5301,7 @@ class Article extends DataClass implements Insertable<Article> {
       title: serializer.fromJson<String>(json['title']),
       body: serializer.fromJson<String>(json['body']),
       exerciseType: serializer.fromJson<String>(json['exerciseType']),
+      level: serializer.fromJson<String>(json['level']),
       instructions: serializer.fromJson<String>(json['instructions']),
       sourceName: serializer.fromJson<String>(json['sourceName']),
       sourceUrl: serializer.fromJson<String>(json['sourceUrl']),
@@ -5292,6 +5320,7 @@ class Article extends DataClass implements Insertable<Article> {
       'title': serializer.toJson<String>(title),
       'body': serializer.toJson<String>(body),
       'exerciseType': serializer.toJson<String>(exerciseType),
+      'level': serializer.toJson<String>(level),
       'instructions': serializer.toJson<String>(instructions),
       'sourceName': serializer.toJson<String>(sourceName),
       'sourceUrl': serializer.toJson<String>(sourceUrl),
@@ -5308,6 +5337,7 @@ class Article extends DataClass implements Insertable<Article> {
     String? title,
     String? body,
     String? exerciseType,
+    String? level,
     String? instructions,
     String? sourceName,
     String? sourceUrl,
@@ -5321,6 +5351,7 @@ class Article extends DataClass implements Insertable<Article> {
     title: title ?? this.title,
     body: body ?? this.body,
     exerciseType: exerciseType ?? this.exerciseType,
+    level: level ?? this.level,
     instructions: instructions ?? this.instructions,
     sourceName: sourceName ?? this.sourceName,
     sourceUrl: sourceUrl ?? this.sourceUrl,
@@ -5338,6 +5369,7 @@ class Article extends DataClass implements Insertable<Article> {
       exerciseType: data.exerciseType.present
           ? data.exerciseType.value
           : this.exerciseType,
+      level: data.level.present ? data.level.value : this.level,
       instructions: data.instructions.present
           ? data.instructions.value
           : this.instructions,
@@ -5362,6 +5394,7 @@ class Article extends DataClass implements Insertable<Article> {
           ..write('title: $title, ')
           ..write('body: $body, ')
           ..write('exerciseType: $exerciseType, ')
+          ..write('level: $level, ')
           ..write('instructions: $instructions, ')
           ..write('sourceName: $sourceName, ')
           ..write('sourceUrl: $sourceUrl, ')
@@ -5380,6 +5413,7 @@ class Article extends DataClass implements Insertable<Article> {
     title,
     body,
     exerciseType,
+    level,
     instructions,
     sourceName,
     sourceUrl,
@@ -5397,6 +5431,7 @@ class Article extends DataClass implements Insertable<Article> {
           other.title == this.title &&
           other.body == this.body &&
           other.exerciseType == this.exerciseType &&
+          other.level == this.level &&
           other.instructions == this.instructions &&
           other.sourceName == this.sourceName &&
           other.sourceUrl == this.sourceUrl &&
@@ -5412,6 +5447,7 @@ class ArticlesCompanion extends UpdateCompanion<Article> {
   final Value<String> title;
   final Value<String> body;
   final Value<String> exerciseType;
+  final Value<String> level;
   final Value<String> instructions;
   final Value<String> sourceName;
   final Value<String> sourceUrl;
@@ -5426,6 +5462,7 @@ class ArticlesCompanion extends UpdateCompanion<Article> {
     this.title = const Value.absent(),
     this.body = const Value.absent(),
     this.exerciseType = const Value.absent(),
+    this.level = const Value.absent(),
     this.instructions = const Value.absent(),
     this.sourceName = const Value.absent(),
     this.sourceUrl = const Value.absent(),
@@ -5441,6 +5478,7 @@ class ArticlesCompanion extends UpdateCompanion<Article> {
     required String title,
     required String body,
     this.exerciseType = const Value.absent(),
+    this.level = const Value.absent(),
     this.instructions = const Value.absent(),
     this.sourceName = const Value.absent(),
     this.sourceUrl = const Value.absent(),
@@ -5458,6 +5496,7 @@ class ArticlesCompanion extends UpdateCompanion<Article> {
     Expression<String>? title,
     Expression<String>? body,
     Expression<String>? exerciseType,
+    Expression<String>? level,
     Expression<String>? instructions,
     Expression<String>? sourceName,
     Expression<String>? sourceUrl,
@@ -5473,6 +5512,7 @@ class ArticlesCompanion extends UpdateCompanion<Article> {
       if (title != null) 'title': title,
       if (body != null) 'body': body,
       if (exerciseType != null) 'exercise_type': exerciseType,
+      if (level != null) 'level': level,
       if (instructions != null) 'instructions': instructions,
       if (sourceName != null) 'source_name': sourceName,
       if (sourceUrl != null) 'source_url': sourceUrl,
@@ -5490,6 +5530,7 @@ class ArticlesCompanion extends UpdateCompanion<Article> {
     Value<String>? title,
     Value<String>? body,
     Value<String>? exerciseType,
+    Value<String>? level,
     Value<String>? instructions,
     Value<String>? sourceName,
     Value<String>? sourceUrl,
@@ -5505,6 +5546,7 @@ class ArticlesCompanion extends UpdateCompanion<Article> {
       title: title ?? this.title,
       body: body ?? this.body,
       exerciseType: exerciseType ?? this.exerciseType,
+      level: level ?? this.level,
       instructions: instructions ?? this.instructions,
       sourceName: sourceName ?? this.sourceName,
       sourceUrl: sourceUrl ?? this.sourceUrl,
@@ -5531,6 +5573,9 @@ class ArticlesCompanion extends UpdateCompanion<Article> {
     }
     if (exerciseType.present) {
       map['exercise_type'] = Variable<String>(exerciseType.value);
+    }
+    if (level.present) {
+      map['level'] = Variable<String>(level.value);
     }
     if (instructions.present) {
       map['instructions'] = Variable<String>(instructions.value);
@@ -5569,6 +5614,7 @@ class ArticlesCompanion extends UpdateCompanion<Article> {
           ..write('title: $title, ')
           ..write('body: $body, ')
           ..write('exerciseType: $exerciseType, ')
+          ..write('level: $level, ')
           ..write('instructions: $instructions, ')
           ..write('sourceName: $sourceName, ')
           ..write('sourceUrl: $sourceUrl, ')
@@ -13070,6 +13116,7 @@ typedef $$ArticlesTableCreateCompanionBuilder = ArticlesCompanion Function({
   required String title,
   required String body,
   Value<String> exerciseType,
+  Value<String> level,
   Value<String> instructions,
   Value<String> sourceName,
   Value<String> sourceUrl,
@@ -13085,6 +13132,7 @@ typedef $$ArticlesTableUpdateCompanionBuilder = ArticlesCompanion Function({
   Value<String> title,
   Value<String> body,
   Value<String> exerciseType,
+  Value<String> level,
   Value<String> instructions,
   Value<String> sourceName,
   Value<String> sourceUrl,
@@ -13167,6 +13215,11 @@ class $$ArticlesTableFilterComposer
 
   ColumnFilters<String> get exerciseType => $composableBuilder(
     column: $table.exerciseType,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get level => $composableBuilder(
+    column: $table.level,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -13290,6 +13343,11 @@ class $$ArticlesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get level => $composableBuilder(
+    column: $table.level,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get instructions => $composableBuilder(
     column: $table.instructions,
     builder: (column) => ColumnOrderings(column),
@@ -13353,6 +13411,9 @@ class $$ArticlesTableAnnotationComposer
     column: $table.exerciseType,
     builder: (column) => column,
   );
+
+  GeneratedColumn<String> get level =>
+      $composableBuilder(column: $table.level, builder: (column) => column);
 
   GeneratedColumn<String> get instructions => $composableBuilder(
     column: $table.instructions,
@@ -13470,6 +13531,7 @@ class $$ArticlesTableTableManager
                 Value<String> title = const Value.absent(),
                 Value<String> body = const Value.absent(),
                 Value<String> exerciseType = const Value.absent(),
+                Value<String> level = const Value.absent(),
                 Value<String> instructions = const Value.absent(),
                 Value<String> sourceName = const Value.absent(),
                 Value<String> sourceUrl = const Value.absent(),
@@ -13484,6 +13546,7 @@ class $$ArticlesTableTableManager
                 title: title,
                 body: body,
                 exerciseType: exerciseType,
+                level: level,
                 instructions: instructions,
                 sourceName: sourceName,
                 sourceUrl: sourceUrl,
@@ -13500,6 +13563,7 @@ class $$ArticlesTableTableManager
                 required String title,
                 required String body,
                 Value<String> exerciseType = const Value.absent(),
+                Value<String> level = const Value.absent(),
                 Value<String> instructions = const Value.absent(),
                 Value<String> sourceName = const Value.absent(),
                 Value<String> sourceUrl = const Value.absent(),
@@ -13514,6 +13578,7 @@ class $$ArticlesTableTableManager
                 title: title,
                 body: body,
                 exerciseType: exerciseType,
+                level: level,
                 instructions: instructions,
                 sourceName: sourceName,
                 sourceUrl: sourceUrl,

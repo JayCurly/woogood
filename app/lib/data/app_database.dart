@@ -188,6 +188,9 @@ class Articles extends Table {
   /// 题型：reading 阅读理解 / cloze 完形填空 / newtype 新题型（七选五）。
   TextColumn get exerciseType =>
       text().withDefault(const Constant('reading'))();
+
+  /// 生成时选择的学习难度（cet4/cet6/english2/english1）；旧文章为空。
+  TextColumn get level => text().withDefault(const Constant(''))();
   TextColumn get instructions => text().withDefault(const Constant(''))();
   TextColumn get sourceName => text().withDefault(const Constant('AI 原创'))();
   TextColumn get sourceUrl => text().withDefault(const Constant(''))();
@@ -393,7 +396,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 15;
+  int get schemaVersion => 16;
 
   /// 注销账号时清空本机所有表（外键约束先关掉，避免删除顺序问题）。
   Future<void> wipeAll() async {
@@ -462,6 +465,9 @@ class AppDatabase extends _$AppDatabase {
       }
       if (from < 15) {
         await migrator.addColumn(studySettings, studySettings.newWordOrder);
+      }
+      if (from < 16) {
+        await migrator.addColumn(articles, articles.level);
       }
     },
   );

@@ -386,7 +386,8 @@ class _ReadingPageState extends State<ReadingPage> {
                       overflow: TextOverflow.ellipsis,
                     ),
                     subtitle: Text(
-                      '${readingTypeLabel(widget.controller.examLevel, article.exerciseType)} · '
+                      '${articleLevelOf(article, widget.controller.examLevel).shortLabel} · '
+                      '${readingTypeLabel(articleLevelOf(article, widget.controller.examLevel), article.exerciseType)} · '
                       '${local.month}月${local.day}日 · '
                       '${article.questions.length} 题 · '
                       '${attempt == null ? '未做' : '已做 ${attempt.correct}/${attempt.total}'}',
@@ -680,23 +681,8 @@ class _ArticlePane extends StatefulWidget {
 
 class _ArticlePaneState extends State<_ArticlePane> {
   List<AnnotationItem> _annotations = const [];
-  var _translating = false;
   var _showTranslation = false;
   var _segmentMode = false;
-
-  Future<void> _generateTranslation() async {
-    if (_translating) return;
-    setState(() => _translating = true);
-    try {
-      await widget.controller.translateArticle(widget.article);
-    } catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('$error')));
-    } finally {
-      if (mounted) setState(() => _translating = false);
-    }
-  }
 
   @override
   void initState() {
@@ -779,10 +765,9 @@ class _ArticlePaneState extends State<_ArticlePane> {
     final controller = widget.controller;
     final extras = parseArticleBody(article.body);
     final displayBody = extras.body;
-    final typeLabel = readingTypeLabel(
-      controller.examLevel,
-      article.exerciseType,
-    );
+    final articleLevel = articleLevelOf(article, controller.examLevel);
+    final typeLabel =
+        '${articleLevel.shortLabel} · ${readingTypeLabel(articleLevel, article.exerciseType)}';
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.cardLarge),
@@ -836,18 +821,6 @@ class _ArticlePaneState extends State<_ArticlePane> {
                             : Icons.translate_outlined,
                       ),
                     ),
-                  )
-                else
-                  IconButton(
-                    tooltip: '生成译文',
-                    onPressed: _translating ? null : _generateTranslation,
-                    icon: _translating
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.translate_outlined),
                   ),
               ],
             ),
@@ -909,65 +882,8 @@ class _ArticlePaneState extends State<_ArticlePane> {
                   ),
               ],
             ),
-            if (extras.translations.isEmpty) ...[
-              const Divider(height: 32),
-              _TranslationMissing(
-                busy: _translating,
-                onGenerate: _generateTranslation,
-              ),
-            ],
           ],
         ),
-      ),
-    );
-  }
-}
-
-/// 旧文章还没有译文时的入口：单独补一次翻译。
-class _TranslationMissing extends StatelessWidget {
-  const _TranslationMissing({required this.busy, required this.onGenerate});
-
-  final bool busy;
-  final Future<void> Function() onGenerate;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(AppSpacing.card),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerHighest.withValues(alpha: 0.4),
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.translate, size: 18, color: scheme.primary),
-              const SizedBox(width: 6),
-              Text('这篇还没有译文', style: Theme.of(context).textTheme.titleSmall),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Text(
-            '生成一次后，以后点开这篇文章都能长按段落看中文。会消耗一次 AI 额度。',
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-          const SizedBox(height: 10),
-          FilledButton.tonalIcon(
-            onPressed: busy ? null : onGenerate,
-            icon: busy
-                ? const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.auto_awesome, size: 18),
-            label: Text(busy ? '翻译中…' : '生成翻译'),
-          ),
-        ],
       ),
     );
   }
@@ -1526,4 +1442,11 @@ class _OptionTile extends StatelessWidget {
       ),
     );
   }
+}
+
+/// 文章生成时的难度；旧文章没有记录时回落到当前设置。
+ExamLevel articleLevelOf(ReadingArticle article, ExamLevel fallback) {
+  return article.levelId.isEmpty
+      ? fallback
+      : ExamLevel.byId(article.levelId);
 }

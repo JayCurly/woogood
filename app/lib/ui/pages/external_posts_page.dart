@@ -86,7 +86,7 @@ class _ExternalPostsPageState extends State<ExternalPostsPage> {
             CircularProgressIndicator(),
             SizedBox(width: 16),
             Expanded(
-              child: Text('正在抓取新闻并改写，请保持温故在前台，可以先去外刊看看…'),
+              child: Text('正在抓取新闻并改写，请保持温故在前台…'),
             ),
           ],
         ),
@@ -137,12 +137,16 @@ class _ExternalPostsPageState extends State<ExternalPostsPage> {
         final now = DateTime.now();
         String two(int v) => v.toString().padLeft(2, '0');
         final today = '${now.year}-${two(now.month)}-${two(now.day)}';
-        final posts = widget.controller.externalPosts
-            .where((post) => post.day.compareTo(today) <= 0)
-            .toList();
+        final nextDay = DateTime(now.year, now.month, now.day + 1);
+        final tomorrow =
+            '${nextDay.year}-${two(nextDay.month)}-${two(nextDay.day)}';
         final isOwner =
             widget.controller.accountEmail == _ownerEmail &&
             widget.controller.signedIn;
+        final lastVisible = isOwner ? tomorrow : today;
+        final posts = widget.controller.externalPosts
+            .where((post) => post.day.compareTo(lastVisible) <= 0)
+            .toList();
         final grouped = <String, List<ExternalPost>>{};
         for (final post in posts) {
           grouped.putIfAbsent(post.day, () => []).add(post);
@@ -179,7 +183,8 @@ class _ExternalPostsPageState extends State<ExternalPostsPage> {
                           _DaySection(
                             day: days[index],
                             posts: grouped[days[index]]!,
-                            isToday: index == 0,
+                            isToday: days[index] == today,
+                            isTomorrow: days[index] == tomorrow,
                             onOpen: _open,
                           ),
                       const SizedBox(height: 12),
@@ -290,12 +295,14 @@ class _DaySection extends StatelessWidget {
     required this.day,
     required this.posts,
     required this.isToday,
+    required this.isTomorrow,
     required this.onOpen,
   });
 
   final String day;
   final List<ExternalPost> posts;
   final bool isToday;
+  final bool isTomorrow;
   final void Function(ExternalPost) onOpen;
 
   @override
@@ -313,7 +320,7 @@ class _DaySection extends StatelessWidget {
         Row(
           children: [
             Text(
-              isToday ? '今日' : day,
+              isToday ? '今天' : isTomorrow ? '明天' : day,
               style: TextStyle(
                 fontSize: 11,
                 letterSpacing: 2,

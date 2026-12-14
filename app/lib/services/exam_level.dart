@@ -21,6 +21,13 @@ enum ExamLevel {
   final String readingWords;
   final String writingWords;
 
+  String get shortLabel => switch (this) {
+    ExamLevel.cet4 => '四级',
+    ExamLevel.cet6 => '六级',
+    ExamLevel.english2 => '英二',
+    ExamLevel.english1 => '英一',
+  };
+
   static ExamLevel byId(String? id) {
     return values.firstWhere(
       (level) => level.id == id,

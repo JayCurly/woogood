@@ -152,10 +152,14 @@ class ReadingArticle {
     required this.wordCount,
     required this.createdAt,
     required this.questions,
+    this.levelId = '',
   });
 
   final String id;
   final ExerciseType exerciseType;
+
+  /// 生成时的难度 id；旧文章为空字符串。
+  final String levelId;
   final String title;
   final String body;
   final String instructions;
@@ -245,6 +249,7 @@ class ReadingRepository {
     return ReadingArticle(
       id: row.id,
       exerciseType: ExerciseType.byId(row.exerciseType),
+      levelId: row.level,
       title: row.title,
       body: row.body,
       instructions: row.instructions,

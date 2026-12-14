@@ -156,7 +156,7 @@ class FreeCreditsCard extends StatelessWidget {
                 if (!signedIn) ...[
                   Text(
                     '登录后每天首次打开送 20 分，当天用满 15 分钟再 +10；'
-                    '阅读/写作 5 分，补词/翻译 1 分，每天 0 点重置。',
+                    '阅读/写作 5 分，补词 1 分/词，每天 0 点重置。',
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       height: 1.5,
                     ),
@@ -171,7 +171,7 @@ class FreeCreditsCard extends StatelessWidget {
                   Text(
                     unlimited
                         ? '发布者账号不扣分，也不计入全局上限。'
-                        : '已用 $used 分 · 阅读/写作 5 分，补词 1 分/词，翻译 1 篇',
+                        : '已用 $used 分 · 阅读/写作 5 分，补词 1 分/词',
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                   const SizedBox(height: 4),

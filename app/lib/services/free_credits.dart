@@ -18,7 +18,7 @@ class FreeCreditRules {
   /// 单次消耗。
   static const readingCost = 5;
   static const writingCost = 5;
-  static const translateCost = 1;
+  static const translateCost = 2;
   static const enrichCost = 1;
 
   static const maxEnrichBatch = 20;

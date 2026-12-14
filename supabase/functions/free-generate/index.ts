@@ -20,7 +20,7 @@ const GLOBAL_DAILY_CAP = 300;
 const COST: Record<string, number> = {
   reading: 5,
   writing: 5,
-  translate: 1,
+  translate: 2,
   enrich: 1,
   reading_questions: 0,
 };

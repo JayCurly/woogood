@@ -5,11 +5,11 @@
 
 ## 当前版本
 
-- 源码版本：`1.5.0-beta.8+29`（阅读拆分生成、新词按天上限、外刊真实新闻）
+- 源码版本：`1.5.0-beta.9+30`（文章难度标签、分批出题、服务端抓外刊）
 - 已发布：<https://github.com/JayCurly/woogood/releases/tag/v1.5.0-beta.8>
   （Pre-release，arm64 25.14 MB / armeabi-v7a 23.15 MB，versionCode 2029 / 1029）
 - Windows：已构建 `app/build/windows/x64/runner/Release/Wengu.exe`（beta.8）
-- Edge Function：`free-generate` v7（charge 动作、max_tokens、reading_questions）
+- Edge Function：`free-generate` v8、`news-feed` v1
 - 上一版：`1.5.0-beta.5+26`（更新重试、计划拉条、积分电池、提醒重排）
 - 签名：发布密钥 `CN=Wengu, OU=Personal, O=Wengu, L=Beijing, ST=Beijing, C=CN`
 - GitHub 仓库：<https://github.com/JayCurly/woogood>（已推送，`main` 跟踪 `origin/main`）
@@ -60,6 +60,17 @@
 - **构建警告**：`flutter_tts` 仍使用 Kotlin Gradle Plugin，未来 Flutter 版本可能拒绝构建。
 
 ## 最近会话记录
+
+### 2026-12-15（1.5.0-beta.9：文章难度标签、分批出题、服务端抓外刊）
+
+- 文章表加 `level`（schemaVersion 16，云端 `articles.level`）：历史记录和阅读页按文章自己的难度显示「英一 · 七选五」。
+- 完形题目 10+10、选词 5+5 分批生成；校验通过并入库后才扣分；校验失败自动重试一次；
+  网络错误 status 0 改为「网络好像断了一下」。
+- 新增 Edge Function `news-feed`：由服务器抓 BBC / Guardian / CGTN，仅发布者可调用；
+  客户端失败时回退本机 CGTN。
+- 发布者在外刊页可以提前看到明天的 4 篇（标「明天」），其他用户仍不可见；
+  发布进度文案去掉「先去外刊看看」。
+- 移除老文章「生成译文」入口；积分说明去掉翻译；`translate` 后端改为 2 分（目前没有入口调用）。
 
 ### 2026-12-14（1.5.0-beta.8：阅读拆分、新词上限、真实外刊）
 

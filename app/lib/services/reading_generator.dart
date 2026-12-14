@@ -243,47 +243,66 @@ JSON 格式：
   String buildArticleUserPrompt() => buildUserPrompt();
 
   /// 第二步：基于已经生成的文章出题。
-  String buildQuestionsSystemPrompt() {
+  String buildQuestionsSystemPrompt({
+    int start = 0,
+    int count = 0,
+    Set<int> usedAnswers = const {},
+  }) {
     final label = readingTypeLabel(_level, _type);
-    final count = _expectedQuestionCount;
+    final total = _expectedQuestionCount;
+    final size = count <= 0 ? total : count;
+    final end = start + size;
     final specifics = switch (_type) {
       ExerciseType.reading =>
         '每题 4 个选项（A-D）；题型从细节、推断、主旨、态度、词义里搭配；主旨题放最后；'
             '干扰项用偷换概念、扩大范围、因果倒置、过度推断；不要出现“以上都对/都不对”。',
       ExerciseType.cloze =>
-        '每题 4 个选项，词性一致；对应正文的 (1)-(20)；evidence 填该空所在整句；'
-            'explanation 说明为什么不选另外三个。',
+        '每题 4 个选项，词性一致；对应正文的 (${start + 1})-($end)；'
+            'evidence 填该空所在整句；explanation 说明为什么不选另外三个。',
       ExerciseType.bankedCloze =>
-        '每题选项固定为 15 个字母 ["A"..."O"]，不要写单词；10 个答案互不重复；'
-            'evidence 填该空所在整句；explanation 说明词义、词性和搭配。',
+        '每题选项固定为 15 个字母 ["A"..."O"]，不要写单词；'
+            'evidence 填该空所在整句；explanation 说明词义、词性和搭配。'
+            '${usedAnswers.isEmpty ? '' : '前面已经用过的答案字母：${usedAnswers.map((i) => String.fromCharCode(65 + i)).join('、')}；这次不要再用这些字母。'}',
       ExerciseType.matching =>
-        '选项使用正文段落的字母编号（A、B、C…），数量与段落数一致；10 题答案互不重复；'
-            'evidence 填对应段落的首句。',
+        '选项使用正文段落的字母编号（A、B、C…），数量与段落数一致；'
+            'evidence 填对应段落的首句。'
+            '${usedAnswers.isEmpty ? '' : '前面已经用过的段落字母：${usedAnswers.map((i) => String.fromCharCode(65 + i)).join('、')}；这次不要再用。'}',
       ExerciseType.newType =>
-        '每题 7 个选项（A-G）；对应正文的 [41]-[45]；5 个答案互不重复；'
+        '每题 7 个选项（A-G）；对应正文的 [${41 + start}]-[${41 + end - 1}]；'
             'evidence 填对应空白前后的原句。',
     };
+    final range = size == total
+        ? ''
+        : '这次只出第 ${start + 1} 到 $end 题（全套共 $total 题），不要输出其他题。\n';
     return '''
-你是${_level.examName}命题专家。根据用户给出的$label文章，出 $count 道题。
+你是${_level.examName}命题专家。根据用户给出的$label文章，出 $size 道题。
 
-要求：
+$range要求：
 1. 只依据这篇文章，不要改写文章，不要添加文章没有的信息。
-2. 恰好 $count 道题，顺序与行文顺序一致。
-3. $specifics
-4. explanation 用中文，说明正确依据和干扰项问题。
-5. 只输出 JSON，不要 markdown，不要解释性文字。
+2. $specifics
+3. explanation 用中文，说明正确依据和干扰项问题。
+4. 只输出 JSON，不要 markdown，不要解释性文字。
 
 JSON：
 {"questions":[{"stem":"题干","options":["选项A","选项B"],"answer":0,"evidence":"原文依据","explanation":"中文解析"}]}
 ''';
   }
 
-  String buildQuestionsUserPrompt(Map<String, dynamic> article) {
+  String buildQuestionsUserPrompt(
+    Map<String, dynamic> article, {
+    int start = 0,
+    int count = 0,
+  }) {
     final body = (article['body'] ?? '').toString().trim();
     final instructions = (article['instructions'] ?? '').toString().trim();
+    final total = _expectedQuestionCount;
+    final size = count <= 0 ? total : count;
     final buffer = StringBuffer('文章正文：\n$body\n');
     if (instructions.isNotEmpty) {
       buffer.write('\n题目说明：$instructions\n');
+    }
+    if (size != total) {
+      buffer.write('\n只出第 ${start + 1} 到 ${start + size} 题。');
     }
     buffer.write('\n请根据这篇文章出题。');
     return buffer.toString();
@@ -303,17 +322,20 @@ JSON：
     return payload;
   }
 
-  List<dynamic> parseQuestions(String raw) {
+  List<dynamic> parseQuestions(String raw, {int? expectedCount}) {
     final payload = _parse(raw);
     final questions = payload['questions'];
-    if (questions is! List || questions.length != _expectedQuestionCount) {
+    final expected = expectedCount ?? _expectedQuestionCount;
+    if (questions is! List || questions.length != expected) {
       throw GenerationException(
-        '题目数量应为 $_expectedQuestionCount 道，实际为 '
+        '题目数量应为 $expected 道，实际为 '
         '${questions is List ? questions.length : 0} 道，已丢弃。',
       );
     }
     return questions;
   }
+
+  int get expectedQuestionCount => _expectedQuestionCount;
 
   /// 两部分都拿到后一次性入库，避免留下“有文章没题目”的半成品。
   Future<ReadingArticle> persistSplit(
@@ -584,6 +606,7 @@ JSON：
               body: storedBody,
               wordCount: Value(wordCount),
               exerciseType: Value(_type.id),
+              level: Value(_level.id),
               instructions: Value(instructions),
               sourceName: const Value('AI 原创 · 外刊风格'),
               generatedBy: Value(
