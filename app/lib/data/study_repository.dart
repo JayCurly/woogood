@@ -171,7 +171,10 @@ class StudyRepository {
 
     await _database.transaction(() async {
       for (final row in preview.rows) {
-        var word = await _findWord(row.normalizedWord);
+        var word = await _findWord(row.normalizedWord, includeDeleted: true);
+        if (word != null && word.deletedAt != null) {
+          await restoreWord(word.id);
+        }
         if (word == null) {
           word = await _insertWord(
             word: row.word,
@@ -309,8 +312,11 @@ class StudyRepository {
     final normalized = normalizeWord(displayWord);
     if (normalized.isEmpty) return null;
 
-    final existing = await _findWord(normalized);
+    final existing = await _findWord(normalized, includeDeleted: true);
     if (existing != null) {
+      if (existing.deletedAt != null) {
+        await restoreWord(existing.id);
+      }
       if (note.trim().isNotEmpty) {
         await updateWordNote(existing.id, note.trim());
       }
@@ -340,8 +346,11 @@ class StudyRepository {
     final normalized = normalizeWord(displayWord);
     if (normalized.isEmpty) return null;
 
-    final existing = await _findWord(normalized);
+    final existing = await _findWord(normalized, includeDeleted: true);
     if (existing != null) {
+      if (existing.deletedAt != null) {
+        await restoreWord(existing.id);
+      }
       await (_database.update(
         _database.words,
       )..where((table) => table.id.equals(existing.id))).write(
@@ -433,7 +442,7 @@ class StudyRepository {
         _database.wordReviewStates,
         _database.wordReviewStates.wordId.equalsExp(_database.words.id),
       ),
-    ]);
+    ])..where(_database.words.deletedAt.isNull());
 
     final normalizedQuery = normalizeWord(query);
     if (normalizedQuery.isNotEmpty) {
@@ -461,7 +470,9 @@ class StudyRepository {
   Future<TodaySummary> getTodaySummary() async {
     final settings = await getSettings();
     final now = _nowUtc;
-    final words = await _database.select(_database.words).get();
+    final words = await (_database.select(
+      _database.words,
+    )..where((table) => table.deletedAt.isNull())).get();
     final states = await _database.select(_database.wordReviewStates).get();
     final statesByWord = {for (final state in states) state.wordId: state};
 
@@ -502,7 +513,9 @@ class StudyRepository {
   /// 统计近 [days] 天的复习量、正确率和高频错词。
   Future<StatisticsData> getStatistics({int days = 14}) async {
     final events = await _database.select(_database.reviewEvents).get();
-    final words = await _database.select(_database.words).get();
+    final words = await (_database.select(
+      _database.words,
+    )..where((table) => table.deletedAt.isNull())).get();
     final states = await _database.select(_database.wordReviewStates).get();
 
     final today = _clock();
@@ -695,10 +708,75 @@ class StudyRepository {
     return ReviewResult(nextDueAt: nextCard.due, newState: nextCard.state);
   }
 
-  Future<Word?> _findWord(String normalizedWord) {
-    return (_database.select(_database.words)
-          ..where((table) => table.normalizedWord.equals(normalizedWord)))
-        .getSingleOrNull();
+  Future<Word?> _findWord(
+    String normalizedWord, {
+    bool includeDeleted = false,
+  }) {
+    final query = _database.select(_database.words)
+      ..where((table) => table.normalizedWord.equals(normalizedWord));
+    if (!includeDeleted) {
+      query.where((table) => table.deletedAt.isNull());
+    }
+    return query.getSingleOrNull();
+  }
+
+  /// 软删除多个错词：只打时间标记，复习进度和收藏都保留。
+  Future<void> deleteWords(Iterable<String> ids) async {
+    final now = _nowUtc;
+    for (final id in ids) {
+      await (_database.update(
+        _database.words,
+      )..where((table) => table.id.equals(id))).write(
+        WordsCompanion(deletedAt: Value(now), updatedAt: Value(now)),
+      );
+    }
+  }
+
+  Future<void> restoreWord(String id) async {
+    await (_database.update(
+      _database.words,
+    )..where((table) => table.id.equals(id))).write(
+      WordsCompanion(
+        deletedAt: const Value(null),
+        updatedAt: Value(_nowUtc),
+      ),
+    );
+  }
+
+  /// 回收站里的错词（最近 [days] 天删除的）。
+  Future<List<WordListItem>> deletedWords({int days = 30}) async {
+    final cutoff = _nowUtc.subtract(Duration(days: days));
+    final rows =
+        await (_database.select(_database.words)..where(
+              (table) =>
+                  table.deletedAt.isNotNull() &
+                  table.deletedAt.isBiggerOrEqualValue(cutoff),
+            ))
+            .get();
+    rows.sort((a, b) => b.deletedAt!.compareTo(a.deletedAt!));
+    final senses = await _sensesByWord();
+    final states = {
+      for (final state in await _database
+          .select(_database.wordReviewStates)
+          .get())
+        state.wordId: state,
+    };
+    return [
+      for (final row in rows)
+        if (states[row.id] != null)
+          WordListItem(
+            word: row,
+            state: states[row.id]!,
+            senses: senses[row.id] ?? const [],
+          ),
+    ];
+  }
+
+  /// 彻底删除：调用方需要先删云端行并写删除记录。
+  Future<void> hardDeleteWord(String id) async {
+    await (_database.delete(
+      _database.words,
+    )..where((table) => table.id.equals(id))).go();
   }
 
   Future<Word> _insertWord({
@@ -789,7 +867,8 @@ class StudyRepository {
     ]);
     final dueRows =
         await (joined..where(
-              _database.wordReviewStates.reviewCount.isBiggerThanValue(0) &
+              _database.words.deletedAt.isNull() &
+                  _database.wordReviewStates.reviewCount.isBiggerThanValue(0) &
                   _database.wordReviewStates.dueAt.isSmallerOrEqualValue(
                     nowUtc,
                   ),
@@ -819,8 +898,10 @@ class StudyRepository {
       ),
     ]);
     final newRows =
-        await (newJoined
-              ..where(_database.wordReviewStates.reviewCount.equals(0)))
+        await (newJoined..where(
+              _database.wordReviewStates.reviewCount.equals(0) &
+                  _database.words.deletedAt.isNull(),
+            ))
             .get();
     final newCards = newRows
         .map(

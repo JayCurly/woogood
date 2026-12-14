@@ -42,6 +42,9 @@ class Words extends Table {
   DateTimeColumn get updatedAt =>
       dateTime().clientDefault(() => DateTime.now().toUtc())();
 
+  /// 软删除时间：删除的错词保留在本地和云端，30 天内可以在回收站恢复。
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+
   @override
   Set<Column> get primaryKey => {id};
 }
@@ -371,7 +374,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 12;
+  int get schemaVersion => 13;
 
   /// 注销账号时清空本机所有表（外键约束先关掉，避免删除顺序问题）。
   Future<void> wipeAll() async {
@@ -431,6 +434,9 @@ class AppDatabase extends _$AppDatabase {
       }
       if (from < 12) {
         await migrator.createTable(dailyPosts);
+      }
+      if (from < 13) {
+        await migrator.addColumn(words, words.deletedAt);
       }
     },
   );

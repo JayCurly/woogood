@@ -60,8 +60,6 @@ class TodayPage extends StatelessWidget {
                 const SizedBox(height: AppSpacing.section),
                 _ReadingCard(
                   article: controller.article,
-                  readingEnabled: summary.readingEnabled,
-                  reservedMinutes: summary.dailyMinutes - summary.wordMinutes,
                   onOpen: onOpenReading,
                 ),
                 const SizedBox(height: AppSpacing.section),
@@ -499,14 +497,10 @@ class _LegendDot extends StatelessWidget {
 class _ReadingCard extends StatelessWidget {
   const _ReadingCard({
     required this.article,
-    required this.readingEnabled,
-    required this.reservedMinutes,
     required this.onOpen,
   });
 
   final ReadingArticle? article;
-  final bool readingEnabled;
-  final int reservedMinutes;
   final VoidCallback onOpen;
 
   @override
@@ -524,11 +518,6 @@ class _ReadingCard extends StatelessWidget {
                 const SizedBox(width: 8),
                 Text('每日阅读', style: Theme.of(context).textTheme.titleMedium),
                 const Spacer(),
-                if (reservedMinutes > 0 && readingEnabled)
-                  Text(
-                    '预留 $reservedMinutes 分钟',
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
               ],
             ),
             const SizedBox(height: 10),
@@ -649,7 +638,7 @@ class _PlanCard extends StatelessWidget {
             Text(
               finished
                   ? '没有到期或可新增的单词，可以休息，也可以继续阅读。'
-                  : '预计约 ${summary.estimatedMinutes} 分钟；单词时间预算 ${summary.wordMinutes} 分钟。',
+                  : '预计约 ${summary.estimatedMinutes} 分钟，做完就结束；到设置里可以改每天复习多少。',
             ),
             const SizedBox(height: 20),
             FilledButton.icon(

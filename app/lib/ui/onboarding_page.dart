@@ -27,7 +27,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
   var _index = 0;
   late ExamLevel _level = widget.controller.examLevel;
 
-  static const _lastIndex = 3;
+  static const _lastIndex = 5;
 
   @override
   void dispose() {
@@ -74,7 +74,9 @@ class _OnboardingPageState extends State<OnboardingPage> {
                     level: _level,
                     onChanged: (value) => setState(() => _level = value),
                   ),
+                  const _NavSlide(),
                   const _LoopSlide(),
+                  const _ShanbaySlide(),
                   const _SyncSlide(),
                   const _AiSlide(),
                 ],
@@ -285,31 +287,110 @@ class _GoalSlide extends StatelessWidget {
   }
 }
 
+class _NavSlide extends StatelessWidget {
+  const _NavSlide();
+
+  @override
+  Widget build(BuildContext context) {
+    return const _SlideScaffold(
+      icon: Icons.apps_outlined,
+      title: '五个栏目，各管一件事',
+      subtitle: '底部导航（手机上可以长按图标拖动排序）。',
+      child: Column(
+        children: [
+          _MiniRow(
+            icon: Icons.today_outlined,
+            title: '今日',
+            detail: '当天的计划、完成度、连续天数，点一下就开始',
+          ),
+          _MiniRow(
+            icon: Icons.school_outlined,
+            title: '单词',
+            detail: '错词复习，三档自评；点「中文释义」可切成英文',
+          ),
+          _MiniRow(
+            icon: Icons.edit_note_outlined,
+            title: '练习',
+            detail: '阅读、完形、七选五和写作素材，按目标出题',
+          ),
+          _MiniRow(
+            icon: Icons.newspaper_outlined,
+            title: '外刊',
+            detail: '每天 3 篇新闻 + 1 篇故事，可离线查词、看译文',
+          ),
+          _MiniRow(
+            icon: Icons.bookmark_border,
+            title: '收藏',
+            detail: '单词、句子、文章、题目都存在这里',
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _LoopSlide extends StatelessWidget {
   const _LoopSlide();
 
   @override
   Widget build(BuildContext context) {
     return const _SlideScaffold(
-      icon: Icons.today_outlined,
-      title: '每天三步：背、读、写',
-      subtitle: '不用自己安排，首页会给一份当天的计划。',
+      icon: Icons.repeat_rounded,
+      title: '每天这样用',
+      subtitle: '扇贝负责背词书，温故只复习你点过「不认识」的错词。',
       child: Column(
         children: [
           _MiniRow(
-            icon: Icons.checklist_rounded,
-            title: '今日计划',
-            detail: '按剩余时间排好要背的词，做完就结束',
+            icon: Icons.phone_android,
+            title: '先在扇贝背今天的新词',
+            detail: '点过「不认识」的词会进到温故的错词库',
           ),
           _MiniRow(
             icon: Icons.school_outlined,
-            title: '单词复习',
+            title: '回到温故复习错词',
             detail: '三档自评：不认识 / 模糊 / 认识',
           ),
           _MiniRow(
             icon: Icons.menu_book_outlined,
-            title: '阅读与写作',
-            detail: '每天一篇，答完题可以看逐段中文翻译',
+            title: '有余力再做练习和外刊',
+            detail: '每天一篇阅读或一段外刊，培养手感',
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ShanbaySlide extends StatelessWidget {
+  const _ShanbaySlide();
+
+  @override
+  Widget build(BuildContext context) {
+    return const _SlideScaffold(
+      icon: Icons.sync_alt,
+      title: '推荐绑定扇贝 API',
+      subtitle: '把扇贝的错词自动拉过来，不用每天导出 CSV。',
+      child: Column(
+        children: [
+          _MiniRow(
+            icon: Icons.link,
+            title: '在扇贝领取 API Key',
+            detail: '扇贝网页版「Skill」页面复制，30 天有效',
+          ),
+          _MiniRow(
+            icon: Icons.settings_outlined,
+            title: '填到温故里',
+            detail: '设置 → 数据与关于 → 扇贝同步',
+          ),
+          _MiniRow(
+            icon: Icons.autorenew,
+            title: '保存一次就算续期',
+            detail: 'Key 快到期时设置页会提醒，重新保存即可',
+          ),
+          _MiniRow(
+            icon: Icons.file_upload_outlined,
+            title: '不想绑也能用',
+            detail: '单词页仍然可以手动导入扇贝 CSV',
           ),
         ],
       ),
@@ -358,23 +439,23 @@ class _AiSlide extends StatelessWidget {
     return _SlideScaffold(
       icon: Icons.auto_awesome_outlined,
       title: 'AI 是可选加速器',
-      subtitle: '手机、电脑都能填 Key 生成；不填也能背单词、做已同步的题。',
+      subtitle: '手机、电脑都能填 Key 生成；登录后还有每日免费积分。',
       child: Column(
         children: [
           const _MiniRow(
+            icon: Icons.toll_outlined,
+            title: '免费积分',
+            detail: '每天 20 分，用满 15 分钟再 +10；阅读/写作 5 分，补词/翻译 1 分',
+          ),
+          const _MiniRow(
             icon: Icons.devices_other_outlined,
-            title: '任何设备都能生成',
-            detail: '设置 → AI 与云同步，填 Base URL、Key 和模型名',
+            title: '用自己的 Key',
+            detail: '设置 → 练习与 AI，填 Base URL、Key 和模型名',
           ),
           const _MiniRow(
             icon: Icons.sync,
             title: '只填一台也行',
             detail: '另一台不填 Key，直接读同步过来的文章和范文',
-          ),
-          const _MiniRow(
-            icon: Icons.sync_alt,
-            title: '扇贝 Key 可选',
-            detail: '数据与关于 → 扇贝同步，自动拉今天的错词',
           ),
           const SizedBox(height: 12),
           Container(
@@ -385,7 +466,7 @@ class _AiSlide extends StatelessWidget {
               borderRadius: BorderRadius.circular(10),
             ),
             child: Text(
-              '所有 AI 开关默认关闭，不启用不产生费用；Key 只存在填它的那台设备上。',
+              '先用免费积分，不够才用你自己的 Key；所有 AI 开关默认关闭，不启用不产生费用。',
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodySmall,
             ),

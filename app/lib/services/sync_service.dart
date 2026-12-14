@@ -65,6 +65,9 @@ class SyncService {
       throw const AuthException('尚未登录，请先登录云同步账号。');
     }
 
+    // 先应用「彻底删除」记录，避免本机还留着的行被重新推回云端。
+    await _applyTombstones();
+
     // 换了账号就重置游标，否则旧账号的进度会让新账号收不到历史数据。
     final accountChanged = await _ensureAccountCursor();
     final effectiveFull = full || accountChanged;
@@ -96,6 +99,37 @@ class SyncService {
       pulled: pulled,
       finishedAt: DateTime.now(),
     );
+  }
+
+  /// 彻底删除云端一行，并写一条删除记录。
+  ///
+  /// 只写删除记录不够：还需要真的删掉云端行，回收站里的「彻底删除」才会干净。
+  /// 本机行由调用方删除。
+  Future<void> deleteRowForever(String table, String id) async {
+    final currentUser = user;
+    if (currentUser == null) return;
+    await _client.from('deleted_rows').upsert({
+      'user_id': currentUser.id,
+      'table_name': table,
+      'row_id': id,
+      'deleted_at': DateTime.now().toUtc().toIso8601String(),
+    }, onConflict: 'user_id,table_name,row_id');
+    await _client.from(table).delete().eq('id', id);
+  }
+
+  /// 拉取其他设备的彻底删除记录，并删掉本机对应的行。
+  Future<void> _applyTombstones() async {
+    final response = await _client
+        .from('deleted_rows')
+        .select('table_name, row_id');
+    final rows = (response as List).cast<Map<String, dynamic>>();
+    final known = {for (final spec in syncTables) spec.name};
+    for (final row in rows) {
+      final table = row['table_name']?.toString() ?? '';
+      final id = row['row_id']?.toString() ?? '';
+      if (id.isEmpty || !known.contains(table)) continue;
+      await _db.customStatement('delete from $table where id = ?', [id]);
+    }
   }
 
   /// 记录当前账号；账号变化时清空所有游标并返回 true。

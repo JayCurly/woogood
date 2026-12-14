@@ -20,7 +20,7 @@ class FavoritesPage extends StatefulWidget {
 enum _FavoriteFilter {
   all('全部'),
   word('单词'),
-  sentence('句子/短语'),
+  sentence('句子'),
   article('文章'),
   question('题目');
 
@@ -47,6 +47,7 @@ enum _FavoriteFilter {
 
 class _FavoritesPageState extends State<FavoritesPage> {
   _FavoriteFilter _filter = _FavoriteFilter.all;
+  double _dragDx = 0;
 
   @override
   Widget build(BuildContext context) {
@@ -57,12 +58,16 @@ class _FavoritesPageState extends State<FavoritesPage> {
         final items = all.where(_filter.matches).toList();
 
         return GestureDetector(
+          onHorizontalDragStart: (_) => _dragDx = 0,
+          onHorizontalDragUpdate: (details) => _dragDx += details.delta.dx,
           onHorizontalDragEnd: (details) {
             final velocity = details.primaryVelocity ?? 0;
-            if (velocity.abs() < 80) return;
+            // 慢速滑动只有位移没有速度，所以两个条件满足一个就翻页。
+            if (_dragDx.abs() < 30 && velocity.abs() < 80) return;
+            final forward = _dragDx.abs() >= 30 ? _dragDx < 0 : velocity < 0;
             final values = _FavoriteFilter.values;
             final index = values.indexOf(_filter);
-            final next = (index + (velocity < 0 ? 1 : -1)).clamp(
+            final next = (index + (forward ? 1 : -1)).clamp(
               0,
               values.length - 1,
             );

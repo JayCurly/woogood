@@ -433,6 +433,59 @@ class AppController extends ChangeNotifier {
     notifyListeners();
   }
 
+  // ------------------------------------------------------------- 回收站
+
+  /// 软删除错词：复习进度、收藏、批注都还在，30 天内可恢复。
+  Future<void> deleteWords(Iterable<String> ids) async {
+    final list = ids.toList(growable: false);
+    if (list.isEmpty) return;
+    await _repository.deleteWords(list);
+    await refresh();
+  }
+
+  Future<void> restoreWord(String id) async {
+    await _repository.restoreWord(id);
+    await refresh();
+  }
+
+  Future<List<WordListItem>> recycleWords() => _repository.deletedWords();
+
+  Future<List<FavoriteItem>> recycleFavorites() => _favoritesRepo.deleted();
+
+  Future<void> restoreFavorite(String id) async {
+    await _favoritesRepo.restore(id);
+    await _refreshFavorites();
+    await refresh();
+  }
+
+  /// 彻底删除错词：云端行 + 删除记录 + 本机行，三处一起清。
+  Future<void> purgeWord(String id) async {
+    final sync = _sync;
+    if (sync != null && sync.isSignedIn) {
+      try {
+        await sync.deleteRowForever('words', id);
+      } catch (error) {
+        throw GenerationException('彻底删除需要联网，请稍后再试。');
+      }
+    }
+    await _repository.hardDeleteWord(id);
+    await refresh();
+  }
+
+  Future<void> purgeFavorite(String id) async {
+    final sync = _sync;
+    if (sync != null && sync.isSignedIn) {
+      try {
+        await sync.deleteRowForever('favorites', id);
+      } catch (error) {
+        throw GenerationException('彻底删除需要联网，请稍后再试。');
+      }
+    }
+    await _favoritesRepo.hardDelete(id);
+    await _refreshFavorites();
+    await refresh();
+  }
+
   Future<void> _refreshReading() async {
     _aiConfig = await AiConfig.load();
     _aiUsageToday = await AiConfig.usageToday();

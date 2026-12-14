@@ -12,6 +12,7 @@ import '../widgets/review_keys_card.dart';
 import '../widgets/shanbay_card.dart';
 import '../widgets/theme_picker_card.dart';
 import '../widgets/update_card.dart';
+import 'recycle_bin_page.dart';
 import 'settings_study_page.dart';
 
 /// 设置首页：按类别进入子页，避免所有选项堆在一页。
@@ -30,34 +31,75 @@ class SettingsPage extends StatelessWidget {
           children: [
             _CategoryTile(
               icon: Icons.schedule_outlined,
-              title: '学习计划',
-              subtitle: '每日时长、复习上限、记忆保持率、发音',
+              title: '学习',
+              subtitle: '每日时长、复习上限、记忆保持率、发音与键盘',
               onTap: () => _open(
                 context,
-                '学习计划',
-                StudyPlanSettings(controller: controller),
+                '学习',
+                ListView(
+                  padding: const EdgeInsets.all(AppSpacing.page),
+                  children: [
+                    StudyPlanSettings(controller: controller),
+                    const SizedBox(height: AppSpacing.section),
+                    ReviewKeysCard(controller: controller),
+                  ],
+                ),
               ),
             ),
             _CategoryTile(
-              icon: Icons.keyboard_outlined,
-              title: '复习与快捷键',
-              subtitle: '显示答案与三档评价的按键',
+              icon: Icons.auto_awesome_outlined,
+              title: '练习与 AI',
+              subtitle: '学习目标、阅读/写作开关、AI Key',
               onTap: () => _open(
                 context,
-                '复习与快捷键',
+                '练习与 AI',
                 ListView(
                   padding: const EdgeInsets.all(AppSpacing.page),
-                  children: [ReviewKeysCard(controller: controller)],
+                  children: [
+                    AiSettingsCard(controller: controller),
+                    const SizedBox(height: AppSpacing.section),
+                    const _UsageHelpCard(),
+                  ],
+                ),
+              ),
+            ),
+            _CategoryTile(
+              icon: Icons.cloud_outlined,
+              title: '同步与账号',
+              subtitle: '登录、云同步、注销账号、本机数据',
+              onTap: () => _open(
+                context,
+                '同步与账号',
+                ListView(
+                  padding: const EdgeInsets.all(AppSpacing.page),
+                  children: [
+                    CloudSyncCard(controller: controller),
+                    const SizedBox(height: AppSpacing.section),
+                    const _LocalDataCard(),
+                  ],
+                ),
+              ),
+            ),
+            _CategoryTile(
+              icon: Icons.notifications_active_outlined,
+              title: '提醒',
+              subtitle: '系统通知、学习提醒、自动生成时间',
+              onTap: () => _open(
+                context,
+                '提醒',
+                ListView(
+                  padding: const EdgeInsets.all(AppSpacing.page),
+                  children: [PushSettingsCard(controller: controller)],
                 ),
               ),
             ),
             _CategoryTile(
               icon: Icons.palette_outlined,
-              title: '外观与导航',
+              title: '外观与交互',
               subtitle: '四套主题、字体大小、导航顺序',
               onTap: () => _open(
                 context,
-                '外观与导航',
+                '外观与交互',
                 ListView(
                   padding: const EdgeInsets.all(AppSpacing.page),
                   children: [
@@ -69,56 +111,39 @@ class SettingsPage extends StatelessWidget {
               ),
             ),
             _CategoryTile(
-              icon: Icons.notifications_active_outlined,
-              title: '推送提醒',
-              subtitle: '自动生成、阅读/写作时间、学习提醒',
-              onTap: () => _open(
-                context,
-                '推送提醒',
-                ListView(
-                  padding: const EdgeInsets.all(AppSpacing.page),
-                  children: [PushSettingsCard(controller: controller)],
-                ),
-              ),
-            ),
-            _CategoryTile(
-              icon: Icons.cloud_outlined,
-              title: 'AI 与云同步',
-              subtitle: 'AI 接口、阅读/写作开关、Supabase 账号',
-              onTap: () => _open(
-                context,
-                'AI 与云同步',
-                ListView(
-                  padding: const EdgeInsets.all(AppSpacing.page),
-                  children: [
-                    AiSettingsCard(controller: controller),
-                    const SizedBox(height: AppSpacing.section),
-                    CloudSyncCard(controller: controller),
-                    const SizedBox(height: AppSpacing.section),
-                    const _UsageHelpCard(),
-                  ],
-                ),
-              ),
-            ),
-            _CategoryTile(
               icon: Icons.info_outline,
               title: '数据与关于',
-              subtitle: '词库来源、隐私与版本信息',
+              subtitle: '扇贝同步、软件更新、新手引导、词库与版本',
               onTap: () => _open(
                 context,
                 '数据与关于',
                 ListView(
                   padding: const EdgeInsets.all(AppSpacing.page),
                   children: [
+                    ShanbayCard(controller: controller),
+                    const SizedBox(height: AppSpacing.section),
                     const UpdateCard(),
                     const SizedBox(height: AppSpacing.section),
-                    ShanbayCard(controller: controller),
+                    Card(
+                      child: ListTile(
+                        leading: const Icon(Icons.delete_outline),
+                        title: const Text('回收站'),
+                        subtitle: const Text('删除的错词和收藏，30 天内可以恢复'),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (context) =>
+                                RecycleBinPage(controller: controller),
+                          ),
+                        ),
+                      ),
+                    ),
                     const SizedBox(height: AppSpacing.section),
                     Card(
                       child: ListTile(
                         leading: const Icon(Icons.waving_hand_outlined),
                         title: const Text('重新查看新手引导'),
-                        subtitle: const Text('云同步、学习目标、AI 只在本机'),
+                        subtitle: const Text('五个栏目、扇贝搭配、免费积分'),
                         trailing: const Icon(Icons.chevron_right),
                         onTap: () => Navigator.of(context).push(
                           MaterialPageRoute<void>(
@@ -131,23 +156,7 @@ class SettingsPage extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: AppSpacing.section),
-                    const Card(
-                      child: Padding(
-                        padding: EdgeInsets.all(AppSpacing.card),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text('数据与词库'),
-                            SizedBox(height: 8),
-                            Text('离线释义来自 ECDICT（MIT 许可）。'),
-                            SizedBox(height: 6),
-                            Text('扇贝数据通过本地 CSV 快照导入，仅保存在你的设备与云端。'),
-                            SizedBox(height: 6),
-                            Text('AI Key 只保存在填写它的设备上，不上传云端，也不会同步到其他设备。'),
-                          ],
-                        ),
-                      ),
-                    ),
+                    const _DataInfoCard(),
                   ],
                 ),
               ),
@@ -175,7 +184,7 @@ class SettingsPage extends StatelessWidget {
   }
 }
 
-/// 游客 / 登录的差别、两个 Key 的用途，放在 AI 与云同步页底部。
+/// 游客 / 登录的差别、两个 Key 的用途，放在「练习与 AI」页底部。
 class _UsageHelpCard extends StatelessWidget {
   const _UsageHelpCard();
 
@@ -183,31 +192,18 @@ class _UsageHelpCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     Widget line(String title, String body) => Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(Icons.circle, size: 6, color: scheme.primary),
-          const SizedBox(width: 8),
-          Expanded(
-            child: RichText(
-              text: TextSpan(
-                style: TextStyle(
-                  fontSize: 12.5,
-                  height: 1.55,
-                  color: scheme.onSurface,
-                ),
-                children: [
-                  TextSpan(
-                    text: '$title：',
-                    style: const TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                  TextSpan(text: body),
-                ],
-              ),
+      padding: const EdgeInsets.only(bottom: 6),
+      child: RichText(
+        text: TextSpan(
+          style: TextStyle(fontSize: 12.5, height: 1.55, color: scheme.onSurface),
+          children: [
+            TextSpan(
+              text: '$title：',
+              style: const TextStyle(fontWeight: FontWeight.w600),
             ),
-          ),
-        ],
+            TextSpan(text: body),
+          ],
+        ),
       ),
     );
 
@@ -225,12 +221,70 @@ class _UsageHelpCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 10),
-            line('游客', '单词复习、错词库、收藏、外刊阅读都能用；数据只在本机，没有云同步和免费积分。'),
-            line('登录', '错词、文章、范文、收藏、批注在设备之间同步；每个账号的本机数据互相独立。'),
-            line('免费积分', '每天首次打开 20 分，当天用满 15 分钟再 +10；阅读/写作 5 分，补词/翻译 1 分，每天 0 点重置。积分用完才用自己的 Key。'),
-            line('AI Key', '只保存在本机。开启后才能用 AI 出题、写作和补词；不会自动生成，自动时间在「推送提醒」里设。'),
-            line('扇贝 Key', '只保存在本机。用来拉取扇贝今日错词，不再需要导出 CSV；保存一次算续期，第 27 天会提醒。'),
-            line('推荐搭配', '每天先在扇贝按词书背单词，再回到这里复习错词、做一篇外刊阅读，效果最好。'),
+            line('游客', '数据只在本机，不上传云端。'),
+            line('登录', '跨设备同步；每个账号在本机有独立数据。'),
+            line('免费积分', '每天 20 分，用满 15 分钟再 +10；阅读/写作 5 分，补词/翻译 1 分。'),
+            line('两个 Key', 'AI Key 和扇贝 Key 都只保存在本机。'),
+            line('推荐搭配', '扇贝按词书背单词，温故只复习错词。'),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 「同步与账号」页底部：讲清楚每个账号的本机数据怎么存。
+class _LocalDataCard extends StatelessWidget {
+  const _LocalDataCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.card),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.folder_outlined, color: scheme.primary),
+                const SizedBox(width: 8),
+                Text('本机数据', style: Theme.of(context).textTheme.titleLarge),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Text(
+              '游客和每个登录账号各有一份本机数据，切换账号不会互相覆盖。\n'
+              '退出登录会回到游客数据；账号的本机数据会保留，下次登录还在。\n'
+              '登录一个新账号时，会问你要不要把这台设备上游客的错词和收藏带过去。',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(height: 1.6),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _DataInfoCard extends StatelessWidget {
+  const _DataInfoCard();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Card(
+      child: Padding(
+        padding: EdgeInsets.all(AppSpacing.card),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('数据与词库'),
+            SizedBox(height: 8),
+            Text('离线释义来自 ECDICT（MIT 许可）。'),
+            SizedBox(height: 6),
+            Text('扇贝数据通过 API 或 CSV 导入，只保存在你的设备与云端。'),
+            SizedBox(height: 6),
+            Text('AI Key 只保存在填写它的设备上，不上传云端，也不会同步到其他设备。'),
           ],
         ),
       ),

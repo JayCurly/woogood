@@ -7,6 +7,7 @@ import '../../services/free_credits.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_theme.dart';
 import '../widgets/favorite_button.dart';
+import 'recycle_bin_page.dart';
 
 class WordsPage extends StatefulWidget {
   const WordsPage({super.key, required this.controller});
@@ -21,11 +22,86 @@ class _WordsPageState extends State<WordsPage> {
   final _searchController = TextEditingController();
   _WordSort _sort = _WordSort.added;
   var _descending = true;
+  var _selecting = false;
+  final Set<String> _selected = <String>{};
 
   @override
   void dispose() {
     _searchController.dispose();
     super.dispose();
+  }
+
+  void _beginSelection(String id) {
+    setState(() {
+      _selecting = true;
+      _selected.add(id);
+    });
+  }
+
+  void _toggleSelected(String id) {
+    setState(() {
+      if (!_selected.remove(id)) _selected.add(id);
+    });
+  }
+
+  void _exitSelection() {
+    setState(() {
+      _selecting = false;
+      _selected.clear();
+    });
+  }
+
+  void _selectAll(List<WordListItem> words) {
+    setState(() {
+      _selected
+        ..clear()
+        ..addAll(words.map((item) => item.word.id));
+    });
+  }
+
+  Future<void> _deleteSelected() async {
+    if (_selected.isEmpty) return;
+    final count = _selected.length;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('删除错词'),
+        content: Text('把选中的 $count 个词放进回收站？30 天内可以恢复。'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('删除'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    try {
+      await widget.controller.deleteWords(_selected.toList());
+      if (!mounted) return;
+      _exitSelection();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('已放进回收站：$count 个词')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('删除失败：$error')));
+    }
+  }
+
+  Future<void> _openRecycleBin() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (context) => RecycleBinPage(controller: widget.controller),
+      ),
+    );
+    if (!mounted) return;
+    widget.controller.searchWords(_searchController.text);
   }
 
   List<WordListItem> _sorted(List<WordListItem> words) {
@@ -139,10 +215,16 @@ class _WordsPageState extends State<WordsPage> {
                   child: Row(
                     children: [
                       Text(
-                        '共 ${words.length} 个词',
+                        '共 ${words.length} 个词 · 长按多选',
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
                       const Spacer(),
+                      IconButton(
+                        tooltip: '回收站',
+                        visualDensity: VisualDensity.compact,
+                        onPressed: _openRecycleBin,
+                        icon: const Icon(Icons.delete_outline, size: 18),
+                      ),
                       DropdownButton<_WordSort>(
                         value: _sort,
                         underline: const SizedBox.shrink(),
@@ -178,6 +260,39 @@ class _WordsPageState extends State<WordsPage> {
                   ),
                 ),
                 const SizedBox(height: 8),
+                if (_selecting)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.page,
+                      0,
+                      AppSpacing.page,
+                      8,
+                    ),
+                    child: Row(
+                      children: [
+                        TextButton.icon(
+                          onPressed: _exitSelection,
+                          icon: const Icon(Icons.close, size: 18),
+                          label: const Text('取消'),
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          '已选 ${_selected.length} 个',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                        const Spacer(),
+                        TextButton(
+                          onPressed: () => _selectAll(words),
+                          child: const Text('全选'),
+                        ),
+                        FilledButton.icon(
+                          onPressed: _selected.isEmpty ? null : _deleteSelected,
+                          icon: const Icon(Icons.delete_outline, size: 18),
+                          label: const Text('删除'),
+                        ),
+                      ],
+                    ),
+                  ),
                 Expanded(
                   child: words.isEmpty
                       ? Center(
@@ -213,6 +328,13 @@ class _WordsPageState extends State<WordsPage> {
                             item: words[index],
                             accent:
                                 widget.controller.settings?.audioAccent ?? 'uk',
+                            selecting: _selecting,
+                            selected: _selected.contains(words[index].word.id),
+                            onLongPress: () =>
+                                _beginSelection(words[index].word.id),
+                            onTap: _selecting
+                                ? () => _toggleSelected(words[index].word.id)
+                                : null,
                             favorite: FavoriteButton(
                               controller: widget.controller,
                               draft: FavoriteDraft(
@@ -455,59 +577,89 @@ class _WordTile extends StatelessWidget {
     required this.accent,
     required this.favorite,
     required this.onSpeak,
+    this.selecting = false,
+    this.selected = false,
+    this.onLongPress,
+    this.onTap,
   });
 
   final WordListItem item;
   final String accent;
   final Widget favorite;
   final VoidCallback onSpeak;
+  final bool selecting;
+  final bool selected;
+  final VoidCallback? onLongPress;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final word = item.word;
+    final primary = Theme.of(context).colorScheme.primary;
     return Card(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 14, 8, 14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    word.word,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.titleLarge,
+      color: selected ? primary.withValues(alpha: 0.06) : null,
+      child: InkWell(
+        onTap: onTap,
+        onLongPress: onLongPress,
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 8, 14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  if (selecting) ...[
+                    Icon(
+                      selected ? Icons.check_circle : Icons.circle_outlined,
+                      size: 20,
+                      color: selected
+                          ? primary
+                          : Theme.of(context).colorScheme.outline,
+                    ),
+                    const SizedBox(width: 8),
+                  ],
+                  Expanded(
+                    child: Text(
+                      word.word,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
                   ),
+                  _DueBadge(dueAt: item.state.dueAt),
+                  if (!selecting) ...[
+                    IconButton(
+                      tooltip: accent == 'uk' ? '播放英音' : '播放美音',
+                      onPressed: onSpeak,
+                      visualDensity: VisualDensity.compact,
+                      icon: const Icon(Icons.volume_up_outlined, size: 20),
+                    ),
+                    favorite,
+                  ],
+                ],
+              ),
+              if (word.phonetic.isNotEmpty)
+                Text(
+                  word.phonetic,
+                  style: Theme.of(context).textTheme.bodySmall,
                 ),
-                _DueBadge(dueAt: item.state.dueAt),
-                IconButton(
-                  tooltip: accent == 'uk' ? '播放英音' : '播放美音',
-                  onPressed: onSpeak,
-                  visualDensity: VisualDensity.compact,
-                  icon: const Icon(Icons.volume_up_outlined, size: 20),
-                ),
-                favorite,
-              ],
-            ),
-            if (word.phonetic.isNotEmpty)
-              Text(word.phonetic, style: Theme.of(context).textTheme.bodySmall),
-            const SizedBox(height: 8),
-            Text(
-              item.summary.isEmpty ? '词库中暂无释义' : item.summary,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(height: 1.5),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              '扇贝 ${word.shanbayUnknownTotal} · '
-              'App 错 ${word.appWrongCount} · '
-              '复习 ${word.appReviewCount}',
-              style: TextStyle(fontSize: 11.5, color: context.appColors.muted),
-            ),
-          ],
+              const SizedBox(height: 8),
+              Text(
+                item.summary.isEmpty ? '词库中暂无释义' : item.summary,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(height: 1.5),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                '扇贝 ${word.shanbayUnknownTotal} · '
+                'App 错 ${word.appWrongCount} · '
+                '复习 ${word.appReviewCount}',
+                style: TextStyle(fontSize: 11.5, color: context.appColors.muted),
+              ),
+            ],
+          ),
         ),
       ),
     );

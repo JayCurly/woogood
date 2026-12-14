@@ -51,26 +51,25 @@ void main() {
     await database.close();
   });
 
-  testWidgets('设置页包含 AI 出题与云同步区块', (tester) async {
+  testWidgets('设置页按 6 类展示，练习与 AI 在分类子页里', (tester) async {
     final database = AppDatabase(NativeDatabase.memory());
     final controller = await _controller(database);
 
     await tester.pumpWidget(_wrap(SettingsPage(controller: controller)));
     await tester.pumpAndSettle();
 
-    await tester.scrollUntilVisible(
-      find.text('AI 与云同步'),
-      300,
-      scrollable: find.byType(Scrollable).first,
-    );
-    expect(find.text('AI 与云同步'), findsOneWidget);
+    for (final title in ['学习', '练习与 AI', '同步与账号', '提醒', '外观与交互', '数据与关于']) {
+      await tester.scrollUntilVisible(
+        find.text(title),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text(title), findsOneWidget);
+    }
 
-    await tester.scrollUntilVisible(
-      find.text('数据与关于'),
-      300,
-      scrollable: find.byType(Scrollable).first,
-    );
-    expect(find.text('数据与关于'), findsOneWidget);
+    await tester.tap(find.text('练习与 AI'));
+    await tester.pumpAndSettle();
+    expect(find.text('AI 出题'), findsOneWidget);
 
     await database.close();
   });

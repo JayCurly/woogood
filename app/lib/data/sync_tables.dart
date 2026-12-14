@@ -50,8 +50,9 @@ const syncTables = <SyncTableSpec>[
       'last_wrong_at',
       'created_at',
       'updated_at',
+      'deleted_at',
     ],
-    dateColumns: {'last_wrong_at', 'created_at', 'updated_at'},
+    dateColumns: {'last_wrong_at', 'created_at', 'updated_at', 'deleted_at'},
     cursorColumn: 'updated_at',
   ),
   SyncTableSpec(

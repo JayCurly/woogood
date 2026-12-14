@@ -254,6 +254,17 @@ class $WordsTable extends Words with TableInfo<$WordsTable, Word> {
     requiredDuringInsert: false,
     clientDefault: () => DateTime.now().toUtc(),
   );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -278,6 +289,7 @@ class $WordsTable extends Words with TableInfo<$WordsTable, Word> {
     lastWrongAt,
     createdAt,
     updatedAt,
+    deletedAt,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -458,6 +470,12 @@ class $WordsTable extends Words with TableInfo<$WordsTable, Word> {
         updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
       );
     }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
     return context;
   }
 
@@ -555,6 +573,10 @@ class $WordsTable extends Words with TableInfo<$WordsTable, Word> {
         DriftSqlType.dateTime,
         data['${effectivePrefix}updated_at'],
       )!,
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}deleted_at'],
+      ),
     );
   }
 
@@ -595,6 +617,9 @@ class Word extends DataClass implements Insertable<Word> {
   final DateTime? lastWrongAt;
   final DateTime createdAt;
   final DateTime updatedAt;
+
+  /// 软删除时间：删除的错词保留在本地和云端，30 天内可以在回收站恢复。
+  final DateTime? deletedAt;
   const Word({
     required this.id,
     required this.normalizedWord,
@@ -618,6 +643,7 @@ class Word extends DataClass implements Insertable<Word> {
     this.lastWrongAt,
     required this.createdAt,
     required this.updatedAt,
+    this.deletedAt,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -652,6 +678,9 @@ class Word extends DataClass implements Insertable<Word> {
     }
     map['created_at'] = Variable<DateTime>(createdAt);
     map['updated_at'] = Variable<DateTime>(updatedAt);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
     return map;
   }
 
@@ -686,6 +715,9 @@ class Word extends DataClass implements Insertable<Word> {
           : Value(lastWrongAt),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
     );
   }
 
@@ -721,6 +753,7 @@ class Word extends DataClass implements Insertable<Word> {
       lastWrongAt: serializer.fromJson<DateTime?>(json['lastWrongAt']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
     );
   }
   @override
@@ -751,6 +784,7 @@ class Word extends DataClass implements Insertable<Word> {
       'lastWrongAt': serializer.toJson<DateTime?>(lastWrongAt),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'deletedAt': serializer.toJson<DateTime?>(deletedAt),
     };
   }
 
@@ -777,6 +811,7 @@ class Word extends DataClass implements Insertable<Word> {
     Value<DateTime?> lastWrongAt = const Value.absent(),
     DateTime? createdAt,
     DateTime? updatedAt,
+    Value<DateTime?> deletedAt = const Value.absent(),
   }) => Word(
     id: id ?? this.id,
     normalizedWord: normalizedWord ?? this.normalizedWord,
@@ -804,6 +839,7 @@ class Word extends DataClass implements Insertable<Word> {
     lastWrongAt: lastWrongAt.present ? lastWrongAt.value : this.lastWrongAt,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
   );
   Word copyWithCompanion(WordsCompanion data) {
     return Word(
@@ -855,6 +891,7 @@ class Word extends DataClass implements Insertable<Word> {
           : this.lastWrongAt,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
     );
   }
 
@@ -882,7 +919,8 @@ class Word extends DataClass implements Insertable<Word> {
           ..write('appReviewCount: $appReviewCount, ')
           ..write('lastWrongAt: $lastWrongAt, ')
           ..write('createdAt: $createdAt, ')
-          ..write('updatedAt: $updatedAt')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt')
           ..write(')'))
         .toString();
   }
@@ -911,6 +949,7 @@ class Word extends DataClass implements Insertable<Word> {
     lastWrongAt,
     createdAt,
     updatedAt,
+    deletedAt,
   ]);
   @override
   bool operator ==(Object other) =>
@@ -937,7 +976,8 @@ class Word extends DataClass implements Insertable<Word> {
           other.appReviewCount == this.appReviewCount &&
           other.lastWrongAt == this.lastWrongAt &&
           other.createdAt == this.createdAt &&
-          other.updatedAt == this.updatedAt);
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt);
 }
 
 class WordsCompanion extends UpdateCompanion<Word> {
@@ -963,6 +1003,7 @@ class WordsCompanion extends UpdateCompanion<Word> {
   final Value<DateTime?> lastWrongAt;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
+  final Value<DateTime?> deletedAt;
   final Value<int> rowid;
   const WordsCompanion({
     this.id = const Value.absent(),
@@ -987,6 +1028,7 @@ class WordsCompanion extends UpdateCompanion<Word> {
     this.lastWrongAt = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   WordsCompanion.insert({
@@ -1012,6 +1054,7 @@ class WordsCompanion extends UpdateCompanion<Word> {
     this.lastWrongAt = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        normalizedWord = Value(normalizedWord),
@@ -1040,6 +1083,7 @@ class WordsCompanion extends UpdateCompanion<Word> {
     Expression<DateTime>? lastWrongAt,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
+    Expression<DateTime>? deletedAt,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -1067,6 +1111,7 @@ class WordsCompanion extends UpdateCompanion<Word> {
       if (lastWrongAt != null) 'last_wrong_at': lastWrongAt,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -1094,6 +1139,7 @@ class WordsCompanion extends UpdateCompanion<Word> {
     Value<DateTime?>? lastWrongAt,
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
+    Value<DateTime?>? deletedAt,
     Value<int>? rowid,
   }) {
     return WordsCompanion(
@@ -1120,6 +1166,7 @@ class WordsCompanion extends UpdateCompanion<Word> {
       lastWrongAt: lastWrongAt ?? this.lastWrongAt,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -1195,6 +1242,9 @@ class WordsCompanion extends UpdateCompanion<Word> {
     if (updatedAt.present) {
       map['updated_at'] = Variable<DateTime>(updatedAt.value);
     }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -1226,6 +1276,7 @@ class WordsCompanion extends UpdateCompanion<Word> {
           ..write('lastWrongAt: $lastWrongAt, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -9487,6 +9538,7 @@ typedef $$WordsTableCreateCompanionBuilder = WordsCompanion Function({
   Value<DateTime?> lastWrongAt,
   Value<DateTime> createdAt,
   Value<DateTime> updatedAt,
+  Value<DateTime?> deletedAt,
   Value<int> rowid,
 });
 typedef $$WordsTableUpdateCompanionBuilder = WordsCompanion Function({
@@ -9512,6 +9564,7 @@ typedef $$WordsTableUpdateCompanionBuilder = WordsCompanion Function({
   Value<DateTime?> lastWrongAt,
   Value<DateTime> createdAt,
   Value<DateTime> updatedAt,
+  Value<DateTime?> deletedAt,
   Value<int> rowid,
 });
 
@@ -9715,6 +9768,11 @@ class $$WordsTableFilterComposer extends Composer<_$AppDatabase, $WordsTable> {
 
   ColumnFilters<DateTime> get updatedAt => $composableBuilder(
     column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -9937,6 +9995,11 @@ class $$WordsTableOrderingComposer
     column: $table.updatedAt,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$WordsTableAnnotationComposer
@@ -10039,6 +10102,9 @@ class $$WordsTableAnnotationComposer
 
   GeneratedColumn<DateTime> get updatedAt =>
       $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
 
   Expression<T> wordSensesRefs<T extends Object>(
     Expression<T> Function($$WordSensesTableAnnotationComposer a) f,
@@ -10197,6 +10263,7 @@ class $$WordsTableTableManager
                 Value<DateTime?> lastWrongAt = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => WordsCompanion(
                 id: id,
@@ -10221,6 +10288,7 @@ class $$WordsTableTableManager
                 lastWrongAt: lastWrongAt,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
+                deletedAt: deletedAt,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -10247,6 +10315,7 @@ class $$WordsTableTableManager
                 Value<DateTime?> lastWrongAt = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => WordsCompanion.insert(
                 id: id,
@@ -10271,6 +10340,7 @@ class $$WordsTableTableManager
                 lastWrongAt: lastWrongAt,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
+                deletedAt: deletedAt,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

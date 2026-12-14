@@ -55,6 +55,7 @@ class FavoriteItem {
     required this.note,
     required this.extra,
     required this.createdAt,
+    this.updatedAt,
   });
 
   final String id;
@@ -66,6 +67,7 @@ class FavoriteItem {
   final String note;
   final Map<String, Object?> extra;
   final DateTime createdAt;
+  final DateTime? updatedAt;
 
   String get key => '${kind.id}:$refId';
 
@@ -80,6 +82,7 @@ class FavoriteItem {
       note: note,
       extra: extra,
       createdAt: createdAt,
+      updatedAt: updatedAt,
     );
   }
 }
@@ -242,6 +245,38 @@ class FavoritesRepository {
     );
   }
 
+  /// 回收站：最近 [days] 天移除的收藏。
+  Future<List<FavoriteItem>> deleted({int days = 30}) async {
+    final cutoff = DateTime.now().toUtc().subtract(Duration(days: days));
+    final rows =
+        await (_db.select(_db.favorites)..where(
+              (table) =>
+                  table.isDeleted.equals(1) &
+                  table.updatedAt.isBiggerOrEqualValue(cutoff),
+            ))
+            .get();
+    rows.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+    return rows.map(_toModel).toList();
+  }
+
+  Future<void> restore(String id) async {
+    await (_db.update(
+      _db.favorites,
+    )..where((table) => table.id.equals(id))).write(
+      FavoritesCompanion(
+        isDeleted: const Value(0),
+        updatedAt: Value(DateTime.now().toUtc()),
+      ),
+    );
+  }
+
+  /// 彻底删除：调用方需要先删云端行并写删除记录。
+  Future<void> hardDelete(String id) async {
+    await (_db.delete(
+      _db.favorites,
+    )..where((table) => table.id.equals(id))).go();
+  }
+
   Future<void> updateNote(String id, String note) async {
     await (_db.update(
       _db.favorites,
@@ -276,6 +311,7 @@ class FavoritesRepository {
       note: row.note,
       extra: extra,
       createdAt: row.createdAt,
+      updatedAt: row.updatedAt,
     );
   }
 }

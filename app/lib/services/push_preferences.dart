@@ -62,8 +62,18 @@ class PushSettings {
 }
 
 class PushPreferences {
+  /// 1.5.0 之后通知、提醒、自动生成都改成默认关闭。
+  /// 老版本存过的 true 会在升级后一次性清掉，之后用户再手动打开就不动它。
+  static const _defaultsVersionKey = 'push_defaults_v2';
+
   static Future<PushSettings> load() async {
     final prefs = await SharedPreferences.getInstance();
+    if (!(prefs.getBool(_defaultsVersionKey) ?? false)) {
+      await prefs.setBool('push_system', false);
+      await prefs.setBool('push_auto', false);
+      await prefs.setBool('push_study_enabled', false);
+      await prefs.setBool(_defaultsVersionKey, true);
+    }
     const fallback = PushSettings.defaults;
     return PushSettings(
       systemNotify: prefs.getBool('push_system') ?? fallback.systemNotify,

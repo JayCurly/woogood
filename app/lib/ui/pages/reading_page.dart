@@ -814,18 +814,19 @@ class _ArticlePaneState extends State<_ArticlePane> {
                   ),
                 ),
                 if (extras.translations.isNotEmpty)
-                  GestureDetector(
+                  InkResponse(
+                    onTap: () => setState(() {
+                      _showTranslation = !_showTranslation;
+                      _segmentMode = false;
+                    }),
                     onLongPress: () => setState(() {
                       _segmentMode = true;
                       _showTranslation = false;
                     }),
-                    child: IconButton(
-                      tooltip: _showTranslation ? '看英文' : '对照翻译（长按分段）',
-                      onPressed: () => setState(() {
-                        _showTranslation = !_showTranslation;
-                        _segmentMode = false;
-                      }),
-                      icon: Icon(
+                    radius: 24,
+                    child: Padding(
+                      padding: const EdgeInsets.all(10),
+                      child: Icon(
                         _showTranslation
                             ? Icons.translate
                             : Icons.translate_outlined,
@@ -885,21 +886,13 @@ class _ArticlePaneState extends State<_ArticlePane> {
                 Expanded(
                   child: Text(
                     _showTranslation && extras.translations.isNotEmpty
-                        ? '右上角可切回英文。'
+                        ? '右上角可切回英文；长按翻译按钮进入分段模式。'
                         : _segmentMode
                         ? '点每段右侧「译」展开中文，英文原样保留。'
-                        : '选中文字后可以高亮、划线，或加入生词本。',
+                        : '选中文字后可以高亮、划线，或加入生词本；右上角翻译短按全文、长按分段。',
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ),
-                if (extras.translations.isNotEmpty)
-                  TextButton(
-                    onPressed: () => setState(() {
-                      _segmentMode = !_segmentMode;
-                      _showTranslation = false;
-                    }),
-                    child: Text(_segmentMode ? '关闭分段翻译' : '分段翻译'),
-                  ),
               ],
             ),
             if (extras.translations.isEmpty) ...[
