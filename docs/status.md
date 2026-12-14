@@ -6,10 +6,10 @@
 ## 当前版本
 
 - 源码版本：`1.5.0-beta.6+27`（时间统计、目标四圈、收藏批量、导航精简）
-- 已发布：<https://github.com/JayCurly/woogood/releases/tag/v1.5.0-beta.5>
-  （Pre-release，arm64 24.96 MB / armeabi-v7a 22.99 MB，versionCode 2026 / 1026）
-- Windows：已构建 `app/build/windows/x64/runner/Release/Wengu.exe`（beta.4）
-- 上一版：`1.5.0-beta.2+23`（积分制、账号分库）
+- 已发布：<https://github.com/JayCurly/woogood/releases/tag/v1.5.0-beta.6>
+  （Pre-release，arm64 25.1 MB / armeabi-v7a 23.1 MB，versionCode 2027 / 1027）
+- Windows：已构建 `app/build/windows/x64/runner/Release/Wengu.exe`（beta.6）
+- 上一版：`1.5.0-beta.5+26`（更新重试、计划拉条、积分电池、提醒重排）
 - 签名：发布密钥 `CN=Wengu, OU=Personal, O=Wengu, L=Beijing, ST=Beijing, C=CN`
 - GitHub 仓库：<https://github.com/JayCurly/woogood>（已推送，`main` 跟踪 `origin/main`）
 - 正式版：<https://github.com/JayCurly/woogood/releases/tag/v1.4.8>（Latest，含两个 APK，未标 prerelease）
@@ -37,12 +37,13 @@
 1. [ ] 手机装一次 `1.2.0+4`，确认进度条乱码已修复、三档按钮文字正常、图标选择正常、引导流程顺畅。
 2. [ ] 用同学的邮箱真机走一遍引导：注册账号 → 同步 → 出题。
 3. [x] 发布 `v1.2.0` Release（两个 APK 已上传，标记 Latest）。
-4. [ ] 导航顺序改成长按拖拽（现在是上下箭头）。
+4. [x] 导航顺序改成长按拖拽（手机端已实现；电脑端仍是箭头）。
 5. [ ] 排查阅读/写作双端同步条数对不上的问题。
 6. [ ] 可选：Windows 系统通知（目前只有 App 内提示）。
 7. [ ] 测试偶发不稳定（nav_order / display_preferences / collection / reading_ui），暂未定位，单独运行可过。
 8. [ ] 真机验证 beta.3：错词长按多选、回收站恢复/彻底删除、收藏滑动、设置分类、新手引导。
 9. [ ] 观察两端同步：软删除与彻底删除是否按预期传播，不出现复活。
+10. [ ] 真机验证 beta.6：时间饼图、目标四圈、导航图标、收藏批量、Windows 字体。
 
 ## 已知问题与限制
 
