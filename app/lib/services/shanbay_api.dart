@@ -40,6 +40,7 @@ class ShanbayApi {
   static const _keyPref = 'shanbay_api_key';
   static const _autoPref = 'shanbay_auto_fetch';
   static const _savedAtPref = 'shanbay_key_saved_at';
+  static const _lastPullPref = 'shanbay_last_pull';
 
   /// 扇贝 Key 固定 30 天有效，接口不返回到期日。
   /// 按保存时间估算，第 27 天开始提醒（保存 Key 就等于续期）。
@@ -90,6 +91,17 @@ class ShanbayApi {
   static Future<bool> autoFetchEnabled() async {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getBool(_autoPref) ?? false;
+  }
+
+  static Future<DateTime?> lastPulledAt() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_lastPullPref);
+    return raw == null ? null : DateTime.tryParse(raw);
+  }
+
+  static Future<void> markPulled() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_lastPullPref, DateTime.now().toIso8601String());
   }
 
   static Future<void> setAutoFetch(bool value) async {

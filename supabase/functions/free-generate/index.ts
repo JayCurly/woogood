@@ -209,6 +209,9 @@ Deno.serve(async (req) => {
       headers: {
         Authorization: `Bearer ${secret.api_key}`,
         "Content-Type": "application/json",
+        // OpenCode Go 通道要求这个头，缺失会直接返回 400。
+        "x-opencode-session": crypto.randomUUID(),
+        "User-Agent": "Wengu/1.0",
       },
       body: JSON.stringify({
         model: secret.model,
@@ -223,10 +226,14 @@ Deno.serve(async (req) => {
     const text = await response.text();
     if (!response.ok) {
       await refund();
-      return reply(
-        { error: `生成服务返回 ${response.status}，请稍后再试。`, code: "upstream" },
-        502,
+      // 把上游的真实原因留在函数日志里，前端只显示人话。
+      console.error(
+        `上游 AI 返回 ${response.status}: ${text.slice(0, 800)}`,
       );
+      return reply({
+        error: `AI 服务暂时不可用（${response.status}），稍后再试？`,
+        code: "upstream",
+      });
     }
     let content = "";
     try {
@@ -237,7 +244,8 @@ Deno.serve(async (req) => {
     }
     if (!content.trim()) {
       await refund();
-      return reply({ error: "生成结果为空，请重试。", code: "empty" }, 502);
+      console.error(`上游返回空内容: ${text.slice(0, 400)}`);
+      return reply({ error: "这次没生成出内容，再试一次？", code: "empty" });
     }
 
     let credits = -1;
@@ -253,7 +261,10 @@ Deno.serve(async (req) => {
     return reply({ content, credits });
   } catch (_) {
     await refund();
-    return reply({ error: "生成超时或连接中断，请重试。", code: "timeout" }, 504);
+    return reply({
+      error: "生成超时或网络断了一下，再试一次？",
+      code: "timeout",
+    });
   } finally {
     clearTimeout(timer);
   }

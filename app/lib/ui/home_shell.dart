@@ -56,7 +56,12 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    widget.controller.setAppActive(state == AppLifecycleState.resumed);
+    final resumed = state == AppLifecycleState.resumed;
+    widget.controller.setAppActive(resumed);
+    if (resumed) {
+      unawaited(widget.controller.autoSync());
+      unawaited(widget.controller.maybeFetchShanbayOnResume());
+    }
   }
 
   @override

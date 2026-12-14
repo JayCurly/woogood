@@ -22,6 +22,7 @@ class _StudyPlanSettingsState extends State<StudyPlanSettings> {
   var _initialized = false;
   var _maxReviews = 50.0;
   var _newRatio = 0.2;
+  var _order = 'due_first';
   var _desiredRetention = 0.9;
   var _reviewEnabled = true;
   var _audioAccent = 'uk';
@@ -42,6 +43,11 @@ class _StudyPlanSettingsState extends State<StudyPlanSettings> {
           : settings.maxNewWords / _maxReviews;
       // 对齐到 5% 的档位，避免初始化时拉条跳动。
       _newRatio = (raw.clamp(0.0, 0.5) * 20).round() / 20;
+      _order = const {'due_first', 'random', 'ratio'}.contains(
+            settings.newWordOrder,
+          )
+          ? settings.newWordOrder
+          : 'due_first';
       _desiredRetention = settings.desiredRetention;
       _reviewEnabled = settings.reviewEnabled;
       _audioAccent = settings.audioAccent;
@@ -58,7 +64,7 @@ class _StudyPlanSettingsState extends State<StudyPlanSettings> {
           wordCount: wordCount,
           dueWords: summary?.dueWords ?? 0,
           newWords: summary?.newWords ?? 0,
-          planned: summary?.plannedWords ?? 0,
+          reviewedToday: summary?.reviewedToday ?? 0,
           enabled: _reviewEnabled,
         ),
         const SizedBox(height: AppSpacing.section),
@@ -92,7 +98,7 @@ class _StudyPlanSettingsState extends State<StudyPlanSettings> {
                   onChangeEnd: (_) => _persist(),
                 ),
                 Text(
-                  '${_maxReviews.round()} 个里最多 $_maxNewWords 个是没复习过的新词。',
+                  _newLine(summary),
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
                 if (_reviewEnabled) ...[
@@ -104,6 +110,36 @@ class _StudyPlanSettingsState extends State<StudyPlanSettings> {
                     ),
                   ),
                 ],
+                const SizedBox(height: 12),
+                Text('背词顺序', style: Theme.of(context).textTheme.titleSmall),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    for (final order in const [
+                      ('due_first', '先旧后新'),
+                      ('random', '随机混合'),
+                      ('ratio', '按比例穿插'),
+                    ])
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 2),
+                          child: _OrderTab(
+                            label: order.$2,
+                            selected: _order == order.$1,
+                            onTap: () {
+                              setState(() => _order = order.$1);
+                              _persist();
+                            },
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  _orderHint(summary),
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
                 const SizedBox(height: 4),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
@@ -193,30 +229,42 @@ class _StudyPlanSettingsState extends State<StudyPlanSettings> {
           ),
         ),
         const SizedBox(height: 8),
-        Text(
-          '修改后自动保存',
-          textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.bodySmall,
-        ),
       ],
     );
   }
 
+  String _newLine(TodaySummary? summary) {
+    final cap = _maxNewWords;
+    if (cap <= 0) return '今天不安排新词。';
+    final actual = summary?.actualNewWords ?? 0;
+    if (actual >= cap) return '实际安排 $actual 个新词。';
+    return '实际安排 $actual 个新词（上限 $cap）。';
+  }
+
+  String _orderHint(TodaySummary? summary) {
+    switch (_order) {
+      case 'random':
+        return '新旧词随机出现，不固定顺序。';
+      case 'ratio':
+        if (_newRatio <= 0) return '新词占比为 0，暂时不插入新词。';
+        final step = (1 / _newRatio).round().clamp(2, 20);
+        return '每 $step 个词里插 1 个新词（按上面的 ${(_newRatio * 100).round()}%）。';
+      default:
+        return '先复习到期的旧词，再学新词。';
+    }
+  }
+
   String _preview(TodaySummary? summary) {
     if (summary == null) return '正在估算今天的复习量…';
-    final due = summary.dueWords;
-    final fresh = summary.newWords;
-    final planned = min(
-      _maxReviews.round(),
-      due + min(_maxNewWords, fresh),
-    );
-    if (planned <= 0) return '今天没有要复习的词，可以休息一下。';
-    final perWord = summary.plannedWords > 0
-        ? summary.estimatedMinutes / summary.plannedWords
-        : 0.25;
-    final minutes = max(1, (planned * perWord).ceil());
-    return '今天会安排 $planned 个词（其中新词 ${min(_maxNewWords, fresh)} 个），'
-        '预计 $minutes 分钟。';
+    final remaining = summary.plannedWords;
+    if (remaining <= 0) {
+      return summary.reviewedToday > 0
+          ? '今天的单词计划完成了。'
+          : '今天没有要复习的词，可以休息一下。';
+    }
+    final minutes = max(1, summary.estimatedMinutes);
+    return '今天还剩 $remaining（其中新词 ${summary.plannedNewWords}）；'
+        '预计约 $minutes 分钟。';
   }
 
   Future<void> _persist() async {
@@ -225,6 +273,7 @@ class _StudyPlanSettingsState extends State<StudyPlanSettings> {
         planMode: const drift.Value('quantity'),
         maxReviews: drift.Value(_maxReviews.round()),
         maxNewWords: drift.Value(_maxNewWords),
+        newWordOrder: drift.Value(_order),
         desiredRetention: drift.Value(_desiredRetention),
         reviewEnabled: drift.Value(_reviewEnabled),
         audioAccent: drift.Value(_audioAccent),
@@ -239,14 +288,14 @@ class _TodayCard extends StatelessWidget {
     required this.wordCount,
     required this.dueWords,
     required this.newWords,
-    required this.planned,
+    required this.reviewedToday,
     required this.enabled,
   });
 
   final int wordCount;
   final int dueWords;
   final int newWords;
-  final int planned;
+  final int reviewedToday;
   final bool enabled;
 
   @override
@@ -287,10 +336,52 @@ class _TodayCard extends StatelessWidget {
                 metric('错词库', '$wordCount'),
                 metric('待复习', '$dueWords'),
                 metric('新词', '$newWords'),
-                metric('今天安排', enabled ? '$planned' : '—'),
+                metric('今日已复习', '$reviewedToday'),
               ],
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _OrderTab extends StatelessWidget {
+  const _OrderTab({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final primary = Theme.of(context).colorScheme.primary;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Container(
+        height: 34,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(8),
+          color: selected ? primary.withValues(alpha: 0.10) : null,
+          border: Border.all(
+            color: selected ? primary : Theme.of(context).dividerColor,
+          ),
+        ),
+        child: Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: 12,
+            color: selected ? primary : null,
+            fontWeight: selected ? FontWeight.w600 : FontWeight.normal,
+          ),
         ),
       ),
     );

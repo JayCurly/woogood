@@ -47,6 +47,12 @@ class SettingsPage extends StatelessWidget {
                       const SizedBox(height: AppSpacing.section),
                       ReviewKeysCard(controller: controller),
                     ],
+                    const SizedBox(height: 8),
+                    Text(
+                      '修改后自动保存',
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
                   ],
                 ),
               ),

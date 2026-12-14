@@ -631,14 +631,18 @@ class _PlanCard extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             Text(
-              finished ? '今天的单词计划已完成' : '今天计划复习 ${summary.plannedWords} 个词',
+              finished
+                  ? '今天的单词计划已完成'
+                  : summary.reviewedToday > 0
+                  ? '今天还剩 ${summary.plannedWords} 个词'
+                  : '今天计划复习 ${summary.plannedWords} 个词',
               style: Theme.of(context).textTheme.headlineSmall,
             ),
             const SizedBox(height: 8),
             Text(
               finished
                   ? '没有到期或可新增的单词，可以休息，也可以继续阅读。'
-                  : '预计约 ${summary.estimatedMinutes} 分钟，做完就结束；到设置里可以改每天复习多少。',
+                  : '今天已复习 ${summary.reviewedToday} 个 · 预计约 ${summary.estimatedMinutes} 分钟',
             ),
             const SizedBox(height: 20),
             FilledButton.icon(

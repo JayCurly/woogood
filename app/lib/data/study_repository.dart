@@ -492,6 +492,8 @@ class StudyRepository {
     final queue = settings.reviewEnabled
         ? await _buildReviewQueue(settings, now)
         : const <ReviewCardData>[];
+    final plannedNewWords = queue.where((card) => card.isNew).length;
+    final reviewedNewToday = await _reviewedNewTodayCount();
     final averageSeconds = await _averageSecondsPerWord();
 
     return TodaySummary(
@@ -500,6 +502,8 @@ class StudyRepository {
       newWords: newWords,
       reviewedToday: reviewedToday,
       plannedWords: queue.length,
+      plannedNewWords: plannedNewWords,
+      actualNewWords: reviewedNewToday + plannedNewWords,
       estimatedMinutes: queue.isEmpty
           ? 0
           : max(1, (queue.length * averageSeconds / 60).ceil()),
@@ -1027,7 +1031,60 @@ class StudyRepository {
     });
 
     selected.addAll(newCards.take(min(remainingSlots, settings.maxNewWords)));
-    return selected;
+    return _orderQueue(selected, settings);
+  }
+
+  /// 按「背词顺序」把到期词和新词排成最终队列。
+  List<ReviewCardData> _orderQueue(
+    List<ReviewCardData> due,
+    StudySetting settings,
+  ) {
+    final newCards = due.where((card) => card.isNew).toList();
+    final dueCards = due.where((card) => !card.isNew).toList();
+    switch (settings.newWordOrder) {
+      case 'random':
+        final combined = [...dueCards, ...newCards]..shuffle();
+        return combined;
+      case 'ratio':
+        return _interleave(dueCards, newCards, settings);
+      default:
+        return [...dueCards, ...newCards];
+    }
+  }
+
+  /// 按新词占比把新词均匀插进到期词里。
+  List<ReviewCardData> _interleave(
+    List<ReviewCardData> due,
+    List<ReviewCardData> news,
+    StudySetting settings,
+  ) {
+    if (news.isEmpty) return due;
+    if (due.isEmpty) return news;
+    final ratio = settings.maxReviews <= 0
+        ? 0.2
+        : settings.maxNewWords / settings.maxReviews;
+    final step = ratio <= 0 ? due.length + 1 : (1 / ratio).round().clamp(2, 20);
+    final result = <ReviewCardData>[];
+    var dueIndex = 0;
+    var newIndex = 0;
+    while (dueIndex < due.length || newIndex < news.length) {
+      for (var i = 0; i < step - 1 && dueIndex < due.length; i++) {
+        result.add(due[dueIndex++]);
+      }
+      if (newIndex < news.length) {
+        result.add(news[newIndex++]);
+      } else {
+        while (dueIndex < due.length) {
+          result.add(due[dueIndex++]);
+        }
+      }
+      if (dueIndex >= due.length) {
+        while (newIndex < news.length) {
+          result.add(news[newIndex++]);
+        }
+      }
+    }
+    return result;
   }
 
   int _compareDueCards(
@@ -1069,6 +1126,32 @@ class StudyRepository {
       _database.reviewEvents,
     )..where((table) => table.reviewedAt.isBiggerOrEqualValue(startUtc))).get();
     return events.map((event) => event.wordId).toSet().length;
+  }
+
+  /// 今天第一次被复习的词数（这些词在昨天及以前没有任何复习记录）。
+  Future<int> _reviewedNewTodayCount() async {
+    final localNow = _clock();
+    final startUtc = DateTime(
+      localNow.year,
+      localNow.month,
+      localNow.day,
+    ).toUtc();
+    final todayEvents =
+        await (_database.select(_database.reviewEvents)..where(
+              (table) => table.reviewedAt.isBiggerOrEqualValue(startUtc),
+            ))
+            .get();
+    if (todayEvents.isEmpty) return 0;
+    final ids = todayEvents.map((event) => event.wordId).toSet().toList();
+    final priorEvents =
+        await (_database.select(_database.reviewEvents)..where(
+              (table) =>
+                  table.reviewedAt.isSmallerThanValue(startUtc) &
+                  table.wordId.isIn(ids),
+            ))
+            .get();
+    final hadPrior = priorEvents.map((event) => event.wordId).toSet();
+    return ids.length - hadPrior.length;
   }
 
   Future<int> _averageSecondsPerWord() async {

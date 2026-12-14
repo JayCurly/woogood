@@ -167,6 +167,11 @@ class StudySettings extends Table {
 
   /// 发音偏好：uk 英音 / us 美音。
   TextColumn get audioAccent => text().withDefault(const Constant('uk'))();
+
+  /// 背词顺序：due_first 先旧后新 / random 随机混合 / ratio 按比例穿插。
+  TextColumn get newWordOrder =>
+      text().withDefault(const Constant('due_first'))();
+
   DateTimeColumn get updatedAt =>
       dateTime().clientDefault(() => DateTime.now().toUtc())();
 
@@ -388,7 +393,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 14;
+  int get schemaVersion => 15;
 
   /// 注销账号时清空本机所有表（外键约束先关掉，避免删除顺序问题）。
   Future<void> wipeAll() async {
@@ -454,6 +459,9 @@ class AppDatabase extends _$AppDatabase {
       }
       if (from < 14) {
         await migrator.createTable(dailyUsage);
+      }
+      if (from < 15) {
+        await migrator.addColumn(studySettings, studySettings.newWordOrder);
       }
     },
   );

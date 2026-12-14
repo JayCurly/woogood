@@ -176,8 +176,8 @@ class FreeCreditsCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    '先用免费积分，不够再用自己的 Key；每天 0 点恢复，'
-                    '所有用户当天合计最多 ${FreeCreditRules.globalDailyCap} 分。',
+                    '当天使用满 15 分钟再 +10；先用免费积分，不够再用自己的 Key；'
+                    '每天 0 点恢复，所有用户当天合计最多 ${FreeCreditRules.globalDailyCap} 分。',
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       height: 1.45,
                     ),

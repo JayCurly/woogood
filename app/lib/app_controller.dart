@@ -10,6 +10,8 @@ import 'package:file_picker/file_picker.dart';
 import 'package:fsrs/fsrs.dart' as fsrs;
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart'
+    show FunctionException, FunctionResponse;
 
 import 'data/app_database.dart';
 import 'data/annotations_repository.dart';
@@ -122,6 +124,7 @@ class AppController extends ChangeNotifier {
   Set<String> _favoriteKeys = const {};
   FreeCreditState? _freeCredits;
   Timer? _activityTimer;
+  Timer? _autoSyncTimer;
   int _activeSeconds = 0;
   bool _activeBonusClaimed = false;
   String _activeDate = '';
@@ -848,6 +851,15 @@ class AppController extends ChangeNotifier {
     );
   }
 
+  /// 前台每 10 分钟自动同步一次。
+  void startAutoSync() {
+    _autoSyncTimer?.cancel();
+    _autoSyncTimer = Timer.periodic(
+      const Duration(minutes: 10),
+      (_) => unawaited(autoSync()),
+    );
+  }
+
   /// 当前停在哪个栏目，用于统计每日使用时长。
   void setUsageSection(NavSection section) {
     _usageSection = switch (section) {
@@ -885,16 +897,33 @@ class AppController extends ChangeNotifier {
       throw FreeCreditsUnavailable('免费积分要先登录（设置 → 同步与账号）。');
     }
     await CloudConfig.initializeClient();
-    final response = await CloudConfig.client.functions.invoke(
-      'free-generate',
-      body: {
-        'action': 'generate',
-        'kind': kind,
-        'units': units,
-        'systemPrompt': systemPrompt,
-        'userPrompt': userPrompt,
-      },
-    );
+    late final FunctionResponse response;
+    try {
+      response = await CloudConfig.client.functions.invoke(
+        'free-generate',
+        body: {
+          'action': 'generate',
+          'kind': kind,
+          'units': units,
+          'systemPrompt': systemPrompt,
+          'userPrompt': userPrompt,
+        },
+      );
+    } on FunctionException catch (error) {
+      // 网关或函数返回非 2xx 时，supabase 会抛异常；尽量把里面的错误读出来。
+      final details = error.details;
+      if (details is Map && details['error'] != null) {
+        final code = details['code']?.toString() ?? '';
+        final exhausted = code == 'credits_exhausted' || code == 'daily_cap';
+        throw FreeCreditsUnavailable(
+          details['error'].toString(),
+          exhausted: exhausted,
+        );
+      }
+      throw FreeCreditsUnavailable(
+        '免费生成暂时不可用（${error.status}），稍后再试？',
+      );
+    }
     final data = response.data;
     if (data is Map) {
       final state = FreeCreditState.fromJson(data);
@@ -1443,6 +1472,7 @@ class AppController extends ChangeNotifier {
       throw ShanbayException('还没有填写扇贝 API Key');
     }
     final snapshot = await ShanbayApi.fetchToday(key);
+    await ShanbayApi.markPulled();
     if (snapshot.unknownWords == 0) {
       return ShanbayImportOutcome(snapshot: snapshot);
     }
@@ -1460,6 +1490,22 @@ class AppController extends ChangeNotifier {
     });
     await refresh();
     return ShanbayImportOutcome(snapshot: snapshot, result: result);
+  }
+
+  /// 回到前台时，距上次拉取超过 2 小时才再拉一次。
+  Future<void> maybeFetchShanbayOnResume() async {
+    if (!await ShanbayApi.autoFetchEnabled()) return;
+    if ((await ShanbayApi.loadKey()).isEmpty) return;
+    final last = await ShanbayApi.lastPulledAt();
+    if (last != null &&
+        DateTime.now().difference(last) < const Duration(hours: 2)) {
+      return;
+    }
+    try {
+      await fetchShanbayToday();
+    } catch (error) {
+      debugPrint('回到前台拉取扇贝失败：$error');
+    }
   }
 
   /// 开发辅助：启动时导入一次 CSV 快照（按「日期 + 单词」去重）。
@@ -1569,7 +1615,9 @@ class AppController extends ChangeNotifier {
   /// 启动时静默同步：未配置、未登录或网络失败都不打扰用户。
   Future<void> autoSync() async {
     final service = _sync;
-    if (service == null || !service.isSignedIn) return;
+    if (service == null || !service.isSignedIn || _syncing) return;
+    _syncing = true;
+    notifyListeners();
     try {
       final report = await service.sync();
       _lastSyncAt = report.finishedAt;
@@ -1578,6 +1626,9 @@ class AppController extends ChangeNotifier {
     } catch (error) {
       // 离线时静默失败，不打断学习；日志里保留原因便于排查。
       debugPrint('自动同步失败：$error');
+    } finally {
+      _syncing = false;
+      notifyListeners();
     }
   }
 
@@ -1599,6 +1650,7 @@ class AppController extends ChangeNotifier {
   @override
   void dispose() {
     _activityTimer?.cancel();
+    _autoSyncTimer?.cancel();
     pronunciation.dispose();
     super.dispose();
   }

@@ -4243,6 +4243,18 @@ class $StudySettingsTable extends StudySettings
     requiredDuringInsert: false,
     defaultValue: const Constant('uk'),
   );
+  static const VerificationMeta _newWordOrderMeta = const VerificationMeta(
+    'newWordOrder',
+  );
+  @override
+  late final GeneratedColumn<String> newWordOrder = GeneratedColumn<String>(
+    'new_word_order',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('due_first'),
+  );
   static const VerificationMeta _updatedAtMeta = const VerificationMeta(
     'updatedAt',
   );
@@ -4268,6 +4280,7 @@ class $StudySettingsTable extends StudySettings
     reviewEnabled,
     readingEnabled,
     audioAccent,
+    newWordOrder,
     updatedAt,
   ];
   @override
@@ -4369,6 +4382,15 @@ class $StudySettingsTable extends StudySettings
         ),
       );
     }
+    if (data.containsKey('new_word_order')) {
+      context.handle(
+        _newWordOrderMeta,
+        newWordOrder.isAcceptableOrUnknown(
+          data['new_word_order']!,
+          _newWordOrderMeta,
+        ),
+      );
+    }
     if (data.containsKey('updated_at')) {
       context.handle(
         _updatedAtMeta,
@@ -4428,6 +4450,10 @@ class $StudySettingsTable extends StudySettings
         DriftSqlType.string,
         data['${effectivePrefix}audio_accent'],
       )!,
+      newWordOrder: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}new_word_order'],
+      )!,
       updatedAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}updated_at'],
@@ -4455,6 +4481,9 @@ class StudySetting extends DataClass implements Insertable<StudySetting> {
 
   /// 发音偏好：uk 英音 / us 美音。
   final String audioAccent;
+
+  /// 背词顺序：due_first 先旧后新 / random 随机混合 / ratio 按比例穿插。
+  final String newWordOrder;
   final DateTime updatedAt;
   const StudySetting({
     required this.id,
@@ -4468,6 +4497,7 @@ class StudySetting extends DataClass implements Insertable<StudySetting> {
     required this.reviewEnabled,
     required this.readingEnabled,
     required this.audioAccent,
+    required this.newWordOrder,
     required this.updatedAt,
   });
   @override
@@ -4484,6 +4514,7 @@ class StudySetting extends DataClass implements Insertable<StudySetting> {
     map['review_enabled'] = Variable<bool>(reviewEnabled);
     map['reading_enabled'] = Variable<bool>(readingEnabled);
     map['audio_accent'] = Variable<String>(audioAccent);
+    map['new_word_order'] = Variable<String>(newWordOrder);
     map['updated_at'] = Variable<DateTime>(updatedAt);
     return map;
   }
@@ -4501,6 +4532,7 @@ class StudySetting extends DataClass implements Insertable<StudySetting> {
       reviewEnabled: Value(reviewEnabled),
       readingEnabled: Value(readingEnabled),
       audioAccent: Value(audioAccent),
+      newWordOrder: Value(newWordOrder),
       updatedAt: Value(updatedAt),
     );
   }
@@ -4524,6 +4556,7 @@ class StudySetting extends DataClass implements Insertable<StudySetting> {
       reviewEnabled: serializer.fromJson<bool>(json['reviewEnabled']),
       readingEnabled: serializer.fromJson<bool>(json['readingEnabled']),
       audioAccent: serializer.fromJson<String>(json['audioAccent']),
+      newWordOrder: serializer.fromJson<String>(json['newWordOrder']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
     );
   }
@@ -4542,6 +4575,7 @@ class StudySetting extends DataClass implements Insertable<StudySetting> {
       'reviewEnabled': serializer.toJson<bool>(reviewEnabled),
       'readingEnabled': serializer.toJson<bool>(readingEnabled),
       'audioAccent': serializer.toJson<String>(audioAccent),
+      'newWordOrder': serializer.toJson<String>(newWordOrder),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
     };
   }
@@ -4558,6 +4592,7 @@ class StudySetting extends DataClass implements Insertable<StudySetting> {
     bool? reviewEnabled,
     bool? readingEnabled,
     String? audioAccent,
+    String? newWordOrder,
     DateTime? updatedAt,
   }) => StudySetting(
     id: id ?? this.id,
@@ -4571,6 +4606,7 @@ class StudySetting extends DataClass implements Insertable<StudySetting> {
     reviewEnabled: reviewEnabled ?? this.reviewEnabled,
     readingEnabled: readingEnabled ?? this.readingEnabled,
     audioAccent: audioAccent ?? this.audioAccent,
+    newWordOrder: newWordOrder ?? this.newWordOrder,
     updatedAt: updatedAt ?? this.updatedAt,
   );
   StudySetting copyWithCompanion(StudySettingsCompanion data) {
@@ -4604,6 +4640,9 @@ class StudySetting extends DataClass implements Insertable<StudySetting> {
       audioAccent: data.audioAccent.present
           ? data.audioAccent.value
           : this.audioAccent,
+      newWordOrder: data.newWordOrder.present
+          ? data.newWordOrder.value
+          : this.newWordOrder,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
     );
   }
@@ -4622,6 +4661,7 @@ class StudySetting extends DataClass implements Insertable<StudySetting> {
           ..write('reviewEnabled: $reviewEnabled, ')
           ..write('readingEnabled: $readingEnabled, ')
           ..write('audioAccent: $audioAccent, ')
+          ..write('newWordOrder: $newWordOrder, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
         .toString();
@@ -4640,6 +4680,7 @@ class StudySetting extends DataClass implements Insertable<StudySetting> {
     reviewEnabled,
     readingEnabled,
     audioAccent,
+    newWordOrder,
     updatedAt,
   );
   @override
@@ -4657,6 +4698,7 @@ class StudySetting extends DataClass implements Insertable<StudySetting> {
           other.reviewEnabled == this.reviewEnabled &&
           other.readingEnabled == this.readingEnabled &&
           other.audioAccent == this.audioAccent &&
+          other.newWordOrder == this.newWordOrder &&
           other.updatedAt == this.updatedAt);
 }
 
@@ -4672,6 +4714,7 @@ class StudySettingsCompanion extends UpdateCompanion<StudySetting> {
   final Value<bool> reviewEnabled;
   final Value<bool> readingEnabled;
   final Value<String> audioAccent;
+  final Value<String> newWordOrder;
   final Value<DateTime> updatedAt;
   const StudySettingsCompanion({
     this.id = const Value.absent(),
@@ -4685,6 +4728,7 @@ class StudySettingsCompanion extends UpdateCompanion<StudySetting> {
     this.reviewEnabled = const Value.absent(),
     this.readingEnabled = const Value.absent(),
     this.audioAccent = const Value.absent(),
+    this.newWordOrder = const Value.absent(),
     this.updatedAt = const Value.absent(),
   });
   StudySettingsCompanion.insert({
@@ -4699,6 +4743,7 @@ class StudySettingsCompanion extends UpdateCompanion<StudySetting> {
     this.reviewEnabled = const Value.absent(),
     this.readingEnabled = const Value.absent(),
     this.audioAccent = const Value.absent(),
+    this.newWordOrder = const Value.absent(),
     this.updatedAt = const Value.absent(),
   });
   static Insertable<StudySetting> custom({
@@ -4713,6 +4758,7 @@ class StudySettingsCompanion extends UpdateCompanion<StudySetting> {
     Expression<bool>? reviewEnabled,
     Expression<bool>? readingEnabled,
     Expression<String>? audioAccent,
+    Expression<String>? newWordOrder,
     Expression<DateTime>? updatedAt,
   }) {
     return RawValuesInsertable({
@@ -4728,6 +4774,7 @@ class StudySettingsCompanion extends UpdateCompanion<StudySetting> {
       if (reviewEnabled != null) 'review_enabled': reviewEnabled,
       if (readingEnabled != null) 'reading_enabled': readingEnabled,
       if (audioAccent != null) 'audio_accent': audioAccent,
+      if (newWordOrder != null) 'new_word_order': newWordOrder,
       if (updatedAt != null) 'updated_at': updatedAt,
     });
   }
@@ -4744,6 +4791,7 @@ class StudySettingsCompanion extends UpdateCompanion<StudySetting> {
     Value<bool>? reviewEnabled,
     Value<bool>? readingEnabled,
     Value<String>? audioAccent,
+    Value<String>? newWordOrder,
     Value<DateTime>? updatedAt,
   }) {
     return StudySettingsCompanion(
@@ -4758,6 +4806,7 @@ class StudySettingsCompanion extends UpdateCompanion<StudySetting> {
       reviewEnabled: reviewEnabled ?? this.reviewEnabled,
       readingEnabled: readingEnabled ?? this.readingEnabled,
       audioAccent: audioAccent ?? this.audioAccent,
+      newWordOrder: newWordOrder ?? this.newWordOrder,
       updatedAt: updatedAt ?? this.updatedAt,
     );
   }
@@ -4798,6 +4847,9 @@ class StudySettingsCompanion extends UpdateCompanion<StudySetting> {
     if (audioAccent.present) {
       map['audio_accent'] = Variable<String>(audioAccent.value);
     }
+    if (newWordOrder.present) {
+      map['new_word_order'] = Variable<String>(newWordOrder.value);
+    }
     if (updatedAt.present) {
       map['updated_at'] = Variable<DateTime>(updatedAt.value);
     }
@@ -4818,6 +4870,7 @@ class StudySettingsCompanion extends UpdateCompanion<StudySetting> {
           ..write('reviewEnabled: $reviewEnabled, ')
           ..write('readingEnabled: $readingEnabled, ')
           ..write('audioAccent: $audioAccent, ')
+          ..write('newWordOrder: $newWordOrder, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
         .toString();
@@ -12650,6 +12703,7 @@ typedef $$StudySettingsTableCreateCompanionBuilder =
       Value<bool> reviewEnabled,
       Value<bool> readingEnabled,
       Value<String> audioAccent,
+      Value<String> newWordOrder,
       Value<DateTime> updatedAt,
     });
 typedef $$StudySettingsTableUpdateCompanionBuilder =
@@ -12665,6 +12719,7 @@ typedef $$StudySettingsTableUpdateCompanionBuilder =
       Value<bool> reviewEnabled,
       Value<bool> readingEnabled,
       Value<String> audioAccent,
+      Value<String> newWordOrder,
       Value<DateTime> updatedAt,
     });
 
@@ -12729,6 +12784,11 @@ class $$StudySettingsTableFilterComposer
 
   ColumnFilters<String> get audioAccent => $composableBuilder(
     column: $table.audioAccent,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get newWordOrder => $composableBuilder(
+    column: $table.newWordOrder,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -12802,6 +12862,11 @@ class $$StudySettingsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get newWordOrder => $composableBuilder(
+    column: $table.newWordOrder,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
     column: $table.updatedAt,
     builder: (column) => ColumnOrderings(column),
@@ -12868,6 +12933,11 @@ class $$StudySettingsTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<String> get newWordOrder => $composableBuilder(
+    column: $table.newWordOrder,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<DateTime> get updatedAt =>
       $composableBuilder(column: $table.updatedAt, builder: (column) => column);
 }
@@ -12914,6 +12984,7 @@ class $$StudySettingsTableTableManager
                 Value<bool> reviewEnabled = const Value.absent(),
                 Value<bool> readingEnabled = const Value.absent(),
                 Value<String> audioAccent = const Value.absent(),
+                Value<String> newWordOrder = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
               }) => StudySettingsCompanion(
                 id: id,
@@ -12927,6 +12998,7 @@ class $$StudySettingsTableTableManager
                 reviewEnabled: reviewEnabled,
                 readingEnabled: readingEnabled,
                 audioAccent: audioAccent,
+                newWordOrder: newWordOrder,
                 updatedAt: updatedAt,
               ),
           createCompanionCallback:
@@ -12942,6 +13014,7 @@ class $$StudySettingsTableTableManager
                 Value<bool> reviewEnabled = const Value.absent(),
                 Value<bool> readingEnabled = const Value.absent(),
                 Value<String> audioAccent = const Value.absent(),
+                Value<String> newWordOrder = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
               }) => StudySettingsCompanion.insert(
                 id: id,
@@ -12955,6 +13028,7 @@ class $$StudySettingsTableTableManager
                 reviewEnabled: reviewEnabled,
                 readingEnabled: readingEnabled,
                 audioAccent: audioAccent,
+                newWordOrder: newWordOrder,
                 updatedAt: updatedAt,
               ),
           withReferenceMapper: (p0) => p0

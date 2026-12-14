@@ -78,6 +78,7 @@ class AppSession {
     controller.onAuthChanged = _handleAuthChanged;
     await controller.initialize();
     controller.startActivityTracking();
+    controller.startAutoSync();
 
     _database = db;
     _controller = controller;

@@ -93,8 +93,6 @@ class StatsPage extends StatelessWidget {
                 const SizedBox(height: 16),
                 _RatingBreakdownCard(stats: stats),
                 const SizedBox(height: 16),
-                UsageTimeCard(days: controller.usageDays),
-                const SizedBox(height: 16),
                 UsageTableCard(days: controller.usageDays),
                 const SizedBox(height: 16),
                 _ChartCard(
