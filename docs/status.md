@@ -5,10 +5,11 @@
 
 ## 当前版本
 
-- 源码版本：`1.5.0-beta.3+24`（错词删除/回收站、设置重排、新手引导）
-- 已发布：<https://github.com/JayCurly/woogood/releases/tag/v1.5.0-beta.2>
-  （Pre-release，arm64 24.89 MB / armeabi-v7a 22.9 MB，versionCode 2023 / 1023）
-- 上一版：`1.5.0-beta.1+22`（交互修复与定时外刊；Release 页没有附件，可忽略）
+- 源码版本：`1.5.0-beta.3+24`（回收站、设置重排、学习计划改版）
+- 已发布：<https://github.com/JayCurly/woogood/releases/tag/v1.5.0-beta.3>
+  （Pre-release，arm64 24.96 MB / armeabi-v7a 22.96 MB，versionCode 2024 / 1024）
+- Windows：已构建 `app/build/windows/x64/runner/Release/Wengu.exe`（beta.3）
+- 上一版：`1.5.0-beta.2+23`（积分制、账号分库）
 - 签名：发布密钥 `CN=Wengu, OU=Personal, O=Wengu, L=Beijing, ST=Beijing, C=CN`
 - GitHub 仓库：<https://github.com/JayCurly/woogood>（已推送，`main` 跟踪 `origin/main`）
 - 正式版：<https://github.com/JayCurly/woogood/releases/tag/v1.4.8>（Latest，含两个 APK，未标 prerelease）
@@ -67,6 +68,9 @@
 - 手机翻译按钮：短按全文、长按分段；去掉了长按弹出的提示文字（之前 Tooltip 抢了长按）。
 - 删除文末的「分段翻译」按钮，电脑端也统一用右上角按钮。
 - 设置重排为 6 类：学习 / 练习与 AI / 同步与账号 / 提醒 / 外观与交互 / 数据与关于。
+- 学习计划改版：顶部显示今天的数据（错词库/待复习/新词/今天安排）；
+  复习上限二选一（按数量或按时间），发音集中一卡，记忆保持率收进「进阶」；
+  今日页去掉「为阅读预留时间」的旧文案。
 - 新手引导重做：目标、五个栏目、每天怎么用、扇贝搭配、同步、AI 与积分，共 6 页。
 - 系统通知、学习提醒、每日自动生成：升级后一次性强制关闭（之后用户再打开不受影响）。
 - 云端迁移见 `docs/supabase-migration-11-soft-delete.sql`（已执行）。
