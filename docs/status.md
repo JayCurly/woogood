@@ -6,10 +6,12 @@
 ## 当前版本
 
 - 源码版本：`1.5.0-beta.2+23`（测试版：积分制、账号分库）
-- 上一版：`1.5.0-beta.1+22`（交互修复与定时外刊）
+- 已发布：<https://github.com/JayCurly/woogood/releases/tag/v1.5.0-beta.2>
+  （Pre-release，arm64 24.89 MB / armeabi-v7a 22.9 MB，versionCode 2023 / 1023）
+- 上一版：`1.5.0-beta.1+22`（交互修复与定时外刊；Release 页没有附件，可忽略）
 - 签名：发布密钥 `CN=Wengu, OU=Personal, O=Wengu, L=Beijing, ST=Beijing, C=CN`
 - GitHub 仓库：<https://github.com/JayCurly/woogood>（已推送，`main` 跟踪 `origin/main`）
-- Release：<https://github.com/JayCurly/woogood/releases/tag/v1.4.8>（Latest，含两个 APK，未标 prerelease）
+- 正式版：<https://github.com/JayCurly/woogood/releases/tag/v1.4.8>（Latest，含两个 APK，未标 prerelease）
 
 ## 已完成
 
@@ -38,6 +40,10 @@
 5. [ ] 排查阅读/写作双端同步条数对不上的问题。
 6. [ ] 可选：Windows 系统通知（目前只有 App 内提示）。
 7. [ ] 测试偶发不稳定（nav_order / display_preferences / collection / reading_ui），暂未定位，单独运行可过。
+8. [ ] beta.3：错词软删除 + 回收站（30 天）+ `deleted_rows` 删除记录（本地与云端同加）。
+9. [ ] beta.3：新手引导重做（5 个栏目 + 扇贝推荐）。
+10. [ ] beta.3：设置重排为 6 类，外刊发布只对发布者显示。
+11. [ ] 真机验证 beta.2：积分余额、活跃 +10、账号切换（带入/保留/清除）、注销后登录界面。
 
 ## 已知问题与限制
 
