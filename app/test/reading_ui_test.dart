@@ -46,7 +46,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('练习功能未启用'), findsOneWidget);
-    expect(find.textContaining('每日免费额度'), findsOneWidget);
+    expect(find.textContaining('每日免费积分'), findsOneWidget);
 
     await database.close();
   });
