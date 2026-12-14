@@ -70,7 +70,15 @@ class _UpdateCardState extends State<UpdateCard> {
       _upToDate = false;
     });
     try {
-      final update = await _service.checkForUpdate(includeBeta: _beta);
+      // 装的是测试版就自动跟随测试通道，避免「beta.2 说已是最新」。
+      final current = await _service.currentVersion();
+      var includeBeta = _beta;
+      if (!includeBeta && current.contains('-')) {
+        includeBeta = true;
+        await UpdatePreferences.saveBeta(true);
+        if (mounted) setState(() => _beta = true);
+      }
+      final update = await _service.checkForUpdate(includeBeta: includeBeta);
       if (!mounted) return;
       setState(() {
         _checking = false;
@@ -283,8 +291,10 @@ class _UpdateCardState extends State<UpdateCard> {
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: const Text('接收测试版'),
-              subtitle: const Text(
-                '打开后会把 GitHub 的 Pre-release 也算作更新；不打开只收正式版。',
+              subtitle: Text(
+                _currentVersion.contains('-')
+                    ? '当前装的是测试版，会自动接收后续测试版；关掉只收正式版。'
+                    : '打开后会把 GitHub 的 Pre-release 也算作更新；不打开只收正式版。',
               ),
               value: _beta,
               onChanged: (value) async {

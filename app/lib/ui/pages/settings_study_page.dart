@@ -45,8 +45,9 @@ class _StudyPlanSettingsState extends State<StudyPlanSettings> {
     final summary = widget.controller.summary;
     final wordCount = widget.controller.words.length;
 
-    return ListView(
-      padding: const EdgeInsets.all(AppSpacing.page),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _TodayCard(
           wordCount: wordCount,

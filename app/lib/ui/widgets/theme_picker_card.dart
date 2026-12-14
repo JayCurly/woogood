@@ -94,7 +94,7 @@ class ThemePickerCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  '拖动后所有页面文字立即放大；只影响本机，电脑和手机可分别设置。',
+                  '拖动后所有页面文字立即放大；只影响本机，不同设备可以分别设置。',
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
               ],

@@ -5,10 +5,10 @@
 
 ## 当前版本
 
-- 源码版本：`1.5.0-beta.3+24`（回收站、设置重排、学习计划改版）
+- 源码版本：`1.5.0-beta.4+25`（更新通道修复、学习页空白修复、桌面端多选）
 - 已发布：<https://github.com/JayCurly/woogood/releases/tag/v1.5.0-beta.3>
   （Pre-release，arm64 24.96 MB / armeabi-v7a 22.96 MB，versionCode 2024 / 1024）
-- Windows：已构建 `app/build/windows/x64/runner/Release/Wengu.exe`（beta.3）
+- Windows：已构建 `app/build/windows/x64/runner/Release/Wengu.exe`（beta.4）
 - 上一版：`1.5.0-beta.2+23`（积分制、账号分库）
 - 签名：发布密钥 `CN=Wengu, OU=Personal, O=Wengu, L=Beijing, ST=Beijing, C=CN`
 - GitHub 仓库：<https://github.com/JayCurly/woogood>（已推送，`main` 跟踪 `origin/main`）
@@ -58,6 +58,17 @@
 - **构建警告**：`flutter_tts` 仍使用 Kotlin Gradle Plugin，未来 Flutter 版本可能拒绝构建。
 
 ## 最近会话记录
+
+### 2026-12-14（1.5.0-beta.4：更新通道与细节修复）
+
+- 更新检查：装的是测试版时自动跟随测试通道；GitHub API 限流时改读发布页 Atom 源
+  （含 Pre-release），不再退化成「已是最新」。
+- 修复「学习」设置页空白：`StudyPlanSettings` 不再嵌套 ListView。
+- 电脑端错词库新增「多选删除」按钮，不依赖长按。
+- 设置顺序调整：同步与账号改为倒数第二，扇贝同步移入该栏目。
+- 手机长按翻译按钮可再次长按退出分段模式。
+- 电脑端恢复文末「分段翻译」按钮；手机端仍用长按。
+- 去掉与当前终端不符的文案（手机端不再提示「键盘」「电脑」等）。
 
 ### 2026-12-14（1.5.0-beta.3：删除与回收站、设置重排、新手引导）
 

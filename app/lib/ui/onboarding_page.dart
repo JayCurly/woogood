@@ -295,7 +295,7 @@ class _NavSlide extends StatelessWidget {
     return const _SlideScaffold(
       icon: Icons.apps_outlined,
       title: '五个栏目，各管一件事',
-      subtitle: '底部导航（手机上可以长按图标拖动排序）。',
+      subtitle: '五个栏目，导航顺序可以在「设置 → 外观与交互」里调整。',
       child: Column(
         children: [
           _MiniRow(
@@ -406,7 +406,7 @@ class _SyncSlide extends StatelessWidget {
     return const _SlideScaffold(
       icon: Icons.devices_outlined,
       title: '记录跟着你走',
-      subtitle: '手机和电脑用同一个账号，背到哪同步到哪。',
+      subtitle: '登录同一个账号，换设备也能接着背。',
       child: Column(
         children: [
           _MiniRow(
@@ -439,7 +439,7 @@ class _AiSlide extends StatelessWidget {
     return _SlideScaffold(
       icon: Icons.auto_awesome_outlined,
       title: 'AI 是可选加速器',
-      subtitle: '手机、电脑都能填 Key 生成；登录后还有每日免费积分。',
+      subtitle: '每台设备都能单独填 Key 生成；登录后还有每日免费积分。',
       child: Column(
         children: [
           const _MiniRow(

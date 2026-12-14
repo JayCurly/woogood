@@ -320,7 +320,7 @@ class _AiSettingsCardState extends State<AiSettingsCard> {
                   const SizedBox(height: 10),
                   Text(
                     '只用 OpenAI 兼容接口（/v1/chat/completions）。'
-                    'Key 只保存在本机，不会随云同步上传，也不会进入手机端。',
+                    'Key 只保存在本机，不会随云同步上传，也不会同步到其他设备。',
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                   if (widget.controller.signedIn &&

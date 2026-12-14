@@ -220,6 +220,17 @@ class _WordsPageState extends State<WordsPage> {
                       ),
                       const Spacer(),
                       IconButton(
+                        tooltip: _selecting ? '正在多选' : '多选删除',
+                        visualDensity: VisualDensity.compact,
+                        onPressed: _selecting
+                            ? null
+                            : () => setState(() {
+                                _selecting = true;
+                                _selected.clear();
+                              }),
+                        icon: const Icon(Icons.checklist, size: 18),
+                      ),
+                      IconButton(
                         tooltip: '回收站',
                         visualDensity: VisualDensity.compact,
                         onPressed: _openRecycleBin,

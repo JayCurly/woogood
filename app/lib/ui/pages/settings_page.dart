@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../app_controller.dart';
@@ -32,7 +34,7 @@ class SettingsPage extends StatelessWidget {
             _CategoryTile(
               icon: Icons.schedule_outlined,
               title: '学习',
-              subtitle: '每日时长、复习上限、记忆保持率、发音与键盘',
+              subtitle: '每天复习多少、发音与记忆保持率',
               onTap: () => _open(
                 context,
                 '学习',
@@ -40,8 +42,10 @@ class SettingsPage extends StatelessWidget {
                   padding: const EdgeInsets.all(AppSpacing.page),
                   children: [
                     StudyPlanSettings(controller: controller),
-                    const SizedBox(height: AppSpacing.section),
-                    ReviewKeysCard(controller: controller),
+                    if (Platform.isWindows) ...[
+                      const SizedBox(height: AppSpacing.section),
+                      ReviewKeysCard(controller: controller),
+                    ],
                   ],
                 ),
               ),
@@ -59,23 +63,6 @@ class SettingsPage extends StatelessWidget {
                     AiSettingsCard(controller: controller),
                     const SizedBox(height: AppSpacing.section),
                     const _UsageHelpCard(),
-                  ],
-                ),
-              ),
-            ),
-            _CategoryTile(
-              icon: Icons.cloud_outlined,
-              title: '同步与账号',
-              subtitle: '登录、云同步、注销账号、本机数据',
-              onTap: () => _open(
-                context,
-                '同步与账号',
-                ListView(
-                  padding: const EdgeInsets.all(AppSpacing.page),
-                  children: [
-                    CloudSyncCard(controller: controller),
-                    const SizedBox(height: AppSpacing.section),
-                    const _LocalDataCard(),
                   ],
                 ),
               ),
@@ -111,17 +98,34 @@ class SettingsPage extends StatelessWidget {
               ),
             ),
             _CategoryTile(
+              icon: Icons.cloud_outlined,
+              title: '同步与账号',
+              subtitle: '登录、云同步、扇贝同步、注销与本机数据',
+              onTap: () => _open(
+                context,
+                '同步与账号',
+                ListView(
+                  padding: const EdgeInsets.all(AppSpacing.page),
+                  children: [
+                    CloudSyncCard(controller: controller),
+                    const SizedBox(height: AppSpacing.section),
+                    ShanbayCard(controller: controller),
+                    const SizedBox(height: AppSpacing.section),
+                    const _LocalDataCard(),
+                  ],
+                ),
+              ),
+            ),
+            _CategoryTile(
               icon: Icons.info_outline,
               title: '数据与关于',
-              subtitle: '扇贝同步、软件更新、新手引导、词库与版本',
+              subtitle: '软件更新、回收站、新手引导、词库与版本',
               onTap: () => _open(
                 context,
                 '数据与关于',
                 ListView(
                   padding: const EdgeInsets.all(AppSpacing.page),
                   children: [
-                    ShanbayCard(controller: controller),
-                    const SizedBox(height: AppSpacing.section),
                     const UpdateCard(),
                     const SizedBox(height: AppSpacing.section),
                     Card(

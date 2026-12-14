@@ -200,17 +200,98 @@ class UpdateService {
           ? await _fromGitHubApiList(repo)
           : await _fromGitHubApi(repo);
     } on _RateLimited catch (error) {
-      // 接口限额用完时改走网页跳转（不消耗 API 配额），别让用户卡在“访问受限”。
+      // 接口限额用完时改走发布页（Atom 源），不消耗 API 配额。
+      // 以前这里跳到 releases/latest，只能拿到正式版，测试用户会误以为已是最新。
       try {
-        return await _fromGitHubWeb(repo);
+        return await _fromGitHubAtom(repo, includeBeta: includeBeta);
       } catch (_) {
-        throw UpdateException(
-          '${error.message}；也可以自己在浏览器打开发布页下载：'
-          'https://github.com/$repo/releases/latest',
-        );
+        if (includeBeta) {
+          throw UpdateException(
+            '${error.message}；测试版列表暂时读不到，可以自己在浏览器打开发布页：'
+            'https://github.com/$repo/releases',
+          );
+        }
+        try {
+          return await _fromGitHubWeb(repo);
+        } catch (_) {
+          throw UpdateException(
+            '${error.message}；也可以自己在浏览器打开发布页下载：'
+            'https://github.com/$repo/releases/latest',
+          );
+        }
       }
     }
   }
+
+  /// 从发布页的 Atom 源读版本（含 Pre-release），不走 API。
+  Future<AppUpdate> _fromGitHubAtom(
+    String repo, {
+    required bool includeBeta,
+  }) async {
+    final response = await http
+        .get(
+          Uri.parse('https://github.com/$repo/releases.atom'),
+          headers: const {'User-Agent': _userAgent},
+        )
+        .timeout(const Duration(seconds: 20));
+    if (response.statusCode != 200) {
+      throw UpdateException('读取发布页失败（HTTP ${response.statusCode}）');
+    }
+    final body = utf8.decode(response.bodyBytes);
+    final entries = RegExp(r'<entry>([\s\S]*?)</entry>').allMatches(body);
+
+    String? bestTag;
+    String? bestVersion;
+    for (final entry in entries) {
+      final block = entry.group(1) ?? '';
+      // 以 releases/tag/xxx 链接为准；Release 标题可以随便填。
+      final link = RegExp(
+        r'releases/tag/([^"]+)',
+      ).firstMatch(block)?.group(1);
+      final title = _decodeXml(
+        RegExp(r'<title>([\s\S]*?)</title>').firstMatch(block)?.group(1) ?? '',
+      ).trim();
+      final tag = link == null
+          ? title
+          : Uri.decodeComponent(link).trim();
+      if (tag.isEmpty) continue;
+      final version = tag.replaceFirst(RegExp(r'^[vV]'), '');
+      if (version.isEmpty) continue;
+      if (!includeBeta && version.contains('-')) continue;
+      if (bestVersion == null || compareVersions(version, bestVersion) > 0) {
+        bestTag = tag;
+        bestVersion = version;
+      }
+    }
+    if (bestTag == null || bestVersion == null) {
+      throw UpdateException('发布页里没有可用的版本');
+    }
+
+    final tag = Uri.encodeComponent(bestTag);
+    final page = Uri.parse('https://github.com/$repo/releases/tag/$tag');
+    if (!Platform.isAndroid) {
+      return AppUpdate(version: bestVersion, downloadUrl: page, pageUrl: page);
+    }
+    final abi = await _currentAbi();
+    final name = UpdateConfig.apkNames[abi];
+    if (name == null) {
+      throw UpdateException('这个版本没有适用于当前设备的安装包');
+    }
+    return AppUpdate(
+      version: bestVersion,
+      downloadUrl: Uri.parse(
+        'https://github.com/$repo/releases/download/$tag/$name',
+      ),
+      pageUrl: page,
+    );
+  }
+
+  String _decodeXml(String value) => value
+      .replaceAll('&amp;', '&')
+      .replaceAll('&lt;', '<')
+      .replaceAll('&gt;', '>')
+      .replaceAll('&quot;', '"')
+      .replaceAll('&#39;', "'");
 
   /// 测试通道：列出最近 20 个 Release（含 Pre-release），挑版本最高的。
   Future<AppUpdate> _fromGitHubApiList(String repo) async {
