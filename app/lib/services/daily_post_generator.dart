@@ -70,6 +70,7 @@ class DailyPostGenerator {
     required bool news,
     required int index,
     String? id,
+    String? day,
   }) async {
     final prompt = news ? _newsPrompt(index) : _storyPrompt();
     final content = await _request(prompt);
@@ -99,7 +100,7 @@ class DailyPostGenerator {
 
     return DailyPostDraft(
       id: id ?? _uuid.v4(),
-      day: _today(),
+      day: day ?? _today(),
       kind: news ? 'news' : 'story',
       title: title,
       summary: summary,

@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../services/update_config.dart';
+import '../../services/update_preferences.dart';
 import '../../services/update_service.dart';
 import '../theme/app_spacing.dart';
 
@@ -24,6 +25,7 @@ class _UpdateCardState extends State<UpdateCard> {
   var _currentVersion = '';
   var _checking = false;
   var _downloading = false;
+  var _beta = false;
   var _upToDate = false;
   var _received = 0;
   var _total = 0;
@@ -34,10 +36,17 @@ class _UpdateCardState extends State<UpdateCard> {
   void initState() {
     super.initState();
     _loadVersion();
+    _loadBeta();
     if (!_autoChecked && UpdateConfig.hasSource) {
       _autoChecked = true;
       WidgetsBinding.instance.addPostFrameCallback((_) => _check(silent: true));
     }
+  }
+
+  Future<void> _loadBeta() async {
+    final beta = await UpdatePreferences.loadBeta();
+    if (!mounted) return;
+    setState(() => _beta = beta);
   }
 
   Future<void> _loadVersion() async {
@@ -61,7 +70,7 @@ class _UpdateCardState extends State<UpdateCard> {
       _upToDate = false;
     });
     try {
-      final update = await _service.checkForUpdate();
+      final update = await _service.checkForUpdate(includeBeta: _beta);
       if (!mounted) return;
       setState(() {
         _checking = false;
@@ -270,6 +279,20 @@ class _UpdateCardState extends State<UpdateCard> {
                 style: theme.textTheme.bodySmall,
               ),
             ],
+            const Divider(height: 24),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('接收测试版'),
+              subtitle: const Text(
+                '打开后会把 GitHub 的 Pre-release 也算作更新；不打开只收正式版。',
+              ),
+              value: _beta,
+              onChanged: (value) async {
+                setState(() => _beta = value);
+                await UpdatePreferences.saveBeta(value);
+                await _check();
+              },
+            ),
           ],
         ),
       ),

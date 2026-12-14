@@ -31,6 +31,7 @@ class ExternalReaderPage extends StatefulWidget {
 class _ExternalReaderPageState extends State<ExternalReaderPage> {
   List<AnnotationItem> _annotations = const [];
   var _showChinese = false;
+  var _segmentMode = false;
   var _speaking = false;
   var _progress = 0.0;
 
@@ -215,7 +216,8 @@ class _ExternalReaderPageState extends State<ExternalReaderPage> {
                 style: Theme.of(context).textTheme.bodySmall,
               ),
               const Divider(height: 28),
-              if (_showChinese && extras.translations.isNotEmpty)
+              if ((_showChinese || _segmentMode) &&
+                  extras.translations.isNotEmpty)
                 BilingualParagraphs(
                   paragraphs: splitParagraphs(extras.body),
                   translations: extras.translations,
@@ -233,9 +235,27 @@ class _ExternalReaderPageState extends State<ExternalReaderPage> {
                   onLookup: _lookup,
                 ),
               const SizedBox(height: 24),
-              Text(
-                _showChinese ? '右上角可切回英文。' : '选中文字可高亮、划线、复制或收藏；选中单词可查离线词典。',
-                style: Theme.of(context).textTheme.bodySmall,
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      _showChinese
+                          ? '右上角可切回英文。'
+                          : _segmentMode
+                          ? '点每段右侧「译」展开中文，英文原样保留。'
+                          : '选中文字可高亮、划线、复制或收藏；选中单词可查离线词典。',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
+                  if (extras.translations.isNotEmpty)
+                    TextButton(
+                      onPressed: () => setState(() {
+                        _segmentMode = !_segmentMode;
+                        _showChinese = false;
+                      }),
+                      child: Text(_segmentMode ? '关闭分段翻译' : '分段翻译'),
+                    ),
+                ],
               ),
             ],
           ),

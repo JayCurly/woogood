@@ -94,6 +94,8 @@ class SettingsPage extends StatelessWidget {
                     AiSettingsCard(controller: controller),
                     const SizedBox(height: AppSpacing.section),
                     CloudSyncCard(controller: controller),
+                    const SizedBox(height: AppSpacing.section),
+                    const _UsageHelpCard(),
                   ],
                 ),
               ),
@@ -167,6 +169,68 @@ class SettingsPage extends StatelessWidget {
               child: child,
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 游客 / 登录的差别、两个 Key 的用途，放在 AI 与云同步页底部。
+class _UsageHelpCard extends StatelessWidget {
+  const _UsageHelpCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    Widget line(String title, String body) => Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.circle, size: 6, color: scheme.primary),
+          const SizedBox(width: 8),
+          Expanded(
+            child: RichText(
+              text: TextSpan(
+                style: TextStyle(
+                  fontSize: 12.5,
+                  height: 1.55,
+                  color: scheme.onSurface,
+                ),
+                children: [
+                  TextSpan(
+                    text: '$title：',
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  TextSpan(text: body),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.card),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.help_outline, color: scheme.primary),
+                const SizedBox(width: 8),
+                Text('使用说明', style: Theme.of(context).textTheme.titleLarge),
+              ],
+            ),
+            const SizedBox(height: 10),
+            line('游客', '单词复习、错词库、收藏、外刊阅读都能用；数据只在本机，没有云同步和免费积分。'),
+            line('登录', '错词、文章、范文、收藏、批注在设备之间同步；每天可用免费积分生成内容；可以注销账号。'),
+            line('AI Key', '只保存在本机。开启后才能用 AI 出题、写作和补词；不会自动生成，自动时间在「推送提醒」里设。'),
+            line('扇贝 Key', '只保存在本机。用来拉取扇贝今日错词，不再需要导出 CSV。'),
+            line('推荐搭配', '每天先在扇贝背单词，再回到这里复习错词、做一篇外刊阅读，效果最好。'),
+          ],
         ),
       ),
     );

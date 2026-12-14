@@ -116,20 +116,7 @@ class _HomeShellState extends State<HomeShell> {
                     ],
                   ),
                 Expanded(
-                  // 手机上左右滑动切换板块；平板/电脑保持原样。
-                  child: wide
-                      ? IndexedStack(index: currentIndex, children: pages)
-                      : GestureDetector(
-                          onHorizontalDragEnd: (details) {
-                            final velocity = details.primaryVelocity ?? 0;
-                            if (velocity.abs() < 80) return;
-                            _swipePages(velocity < 0 ? 1 : -1);
-                          },
-                          child: IndexedStack(
-                            index: currentIndex,
-                            children: pages,
-                          ),
-                        ),
+                  child: IndexedStack(index: currentIndex, children: pages),
                 ),
               ],
             );
@@ -312,16 +299,6 @@ class _HomeShellState extends State<HomeShell> {
       _selected = section;
       _showSettings = false;
     });
-  }
-
-  void _swipePages(int direction) {
-    final order = widget.controller.navOrder
-        .where((section) => section != NavSection.stats)
-        .toList();
-    final index = order.indexOf(_selected);
-    if (index < 0) return;
-    final next = (index + direction).clamp(0, order.length - 1);
-    if (next != index) _select(order[next]);
   }
 
   void _openStats(BuildContext context) {

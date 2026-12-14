@@ -159,7 +159,7 @@ class _AiSettingsCardState extends State<AiSettingsCard> {
                     Expanded(
                       child: _ToggleTile(
                         title: '阅读题',
-                        subtitle: '文章 + 5 道题',
+                        subtitle: '允许 AI 生成阅读题，不会自动生成',
                         value: _enabled,
                         onChanged: (value) => _toggle(reading: value),
                       ),
@@ -168,7 +168,7 @@ class _AiSettingsCardState extends State<AiSettingsCard> {
                     Expanded(
                       child: _ToggleTile(
                         title: '写作素材',
-                        subtitle: '范文 + 好词好句',
+                        subtitle: '允许 AI 生成范文，不会自动生成',
                         value: _writingEnabled,
                         onChanged: (value) => _toggle(writing: value),
                       ),
@@ -178,14 +178,20 @@ class _AiSettingsCardState extends State<AiSettingsCard> {
                 const SizedBox(height: 8),
                 _ToggleTile(
                   title: '生词补全',
-                  subtitle: '词典没有音标或释义时，用 AI 补齐',
+                  subtitle: '词典没有音标或释义时，允许用 AI 补齐',
                   value: _enrichEnabled,
                   onChanged: (value) => _toggle(enrich: value),
                 ),
                 const SizedBox(height: 6),
                 Text(
+                  '这里是「是否允许用 AI」的开关，不会自动生成。'
+                  '想每天自动出题，到「设置 → 推送提醒 → 每日推送」设置时间。',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                const SizedBox(height: 6),
+                Text(
                   _enabled || _writingEnabled || _enrichEnabled
-                      ? '已启用。每次生成会调用一次接口；额度用完当天不再请求。Key 只保存在这台设备上，另一台设备不填 Key 也能看到同步过去的文章和范文。'
+                      ? '已启用。每次生成会调用一次接口。Key 只保存在这台设备上，另一台设备不填 Key 也能看到同步过去的文章和范文。'
                       : '默认全部关闭。关闭时不会调用任何 AI 接口，也不产生费用。Key 只保存在这台设备上，不会同步。',
                   style: Theme.of(context).textTheme.bodySmall,
                 ),

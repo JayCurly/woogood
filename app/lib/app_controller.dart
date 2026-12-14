@@ -933,7 +933,7 @@ class AppController extends ChangeNotifier {
   }
 
   /// 发布今日外刊：3 篇新闻 + 1 篇故事，只有登录的发布者会调用。
-  Future<int> publishDailyPosts() async {
+  Future<int> publishDailyPosts({bool tomorrow = false}) async {
     final config = _aiConfig ?? await AiConfig.load();
     if (!config.isConfigured) {
       throw GenerationException('先在设置里填好 AI 接口，再发布外刊。');
@@ -942,7 +942,7 @@ class AppController extends ChangeNotifier {
       throw GenerationException('发布外刊需要先登录（内容要写到云端）。');
     }
 
-    final day = _day(DateTime.now());
+    final day = _day(DateTime.now().add(Duration(days: tomorrow ? 1 : 0)));
     final generator = DailyPostGenerator(config: config);
     final drafts = <DailyPostDraft>[];
     for (var index = 0; index < 3; index++) {
@@ -951,11 +951,17 @@ class AppController extends ChangeNotifier {
           news: true,
           index: index,
           id: '$day-news-$index',
+          day: day,
         ),
       );
     }
     drafts.add(
-      await generator.generate(news: false, index: 3, id: '$day-story-0'),
+      await generator.generate(
+        news: false,
+        index: 3,
+        id: '$day-story-0',
+        day: day,
+      ),
     );
 
     await CloudConfig.initializeClient();

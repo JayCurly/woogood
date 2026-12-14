@@ -83,14 +83,15 @@ class UpdateService {
   }
 
   /// 有更新时返回新版本信息，已是最新则返回 null。
-  Future<AppUpdate?> checkForUpdate() async {
+  /// [includeBeta] 为 true 时把 Pre-release 也算进来。
+  Future<AppUpdate?> checkForUpdate({bool includeBeta = false}) async {
     if (!UpdateConfig.hasSource) {
       throw UpdateException('尚未配置更新地址');
     }
     final current = await currentVersion();
     try {
       final latest = UpdateConfig.githubRepo.trim().isNotEmpty
-          ? await _fromGitHub()
+          ? await _fromGitHub(includeBeta: includeBeta)
           : await _fromManifest();
       return compareVersions(latest.version, current) > 0 ? latest : null;
     } on SocketException {
@@ -192,10 +193,12 @@ class UpdateService {
   // 更新源
   // ---------------------------------------------------------------------------
 
-  Future<AppUpdate> _fromGitHub() async {
+  Future<AppUpdate> _fromGitHub({bool includeBeta = false}) async {
     final repo = UpdateConfig.githubRepo.trim();
     try {
-      return await _fromGitHubApi(repo);
+      return includeBeta
+          ? await _fromGitHubApiList(repo)
+          : await _fromGitHubApi(repo);
     } on _RateLimited catch (error) {
       // 接口限额用完时改走网页跳转（不消耗 API 配额），别让用户卡在“访问受限”。
       try {
@@ -207,6 +210,57 @@ class UpdateService {
         );
       }
     }
+  }
+
+  /// 测试通道：列出最近 20 个 Release（含 Pre-release），挑版本最高的。
+  Future<AppUpdate> _fromGitHubApiList(String repo) async {
+    final uri = Uri.parse(
+      'https://api.github.com/repos/$repo/releases?per_page=20',
+    );
+    final response = await http
+        .get(
+          uri,
+          headers: const {
+            'Accept': 'application/vnd.github+json',
+            'User-Agent': _userAgent,
+          },
+        )
+        .timeout(const Duration(seconds: 20));
+
+    if (response.statusCode == 404) {
+      throw UpdateException('找不到仓库 $repo 的 Release');
+    }
+    if (response.statusCode == 403 || response.statusCode == 429) {
+      throw _RateLimited(_rateLimitMessage(response));
+    }
+    if (response.statusCode != 200) {
+      throw UpdateException(
+        '读取 GitHub Release 失败（HTTP ${response.statusCode}）',
+      );
+    }
+
+    final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+    if (decoded is! List) {
+      throw UpdateException('GitHub 返回的 Release 列表格式不正确');
+    }
+    Map<String, dynamic>? best;
+    var bestVersion = '';
+    for (final item in decoded) {
+      if (item is! Map) continue;
+      final release = Map<String, dynamic>.from(item);
+      if (release['draft'] == true) continue;
+      final tag = (release['tag_name'] ?? '').toString().trim();
+      final version = tag.replaceFirst(RegExp(r'^[vV]'), '');
+      if (version.isEmpty) continue;
+      if (best == null || compareVersions(version, bestVersion) > 0) {
+        best = release;
+        bestVersion = version;
+      }
+    }
+    if (best == null) {
+      throw UpdateException('仓库里还没有可用的 Release');
+    }
+    return _buildFromRelease(best, repo);
   }
 
   Future<AppUpdate> _fromGitHubApi(String repo) async {
@@ -237,7 +291,13 @@ class UpdateService {
     if (decoded is! Map<String, dynamic>) {
       throw UpdateException('GitHub 返回的 Release 格式不正确');
     }
+    return _buildFromRelease(decoded, repo);
+  }
 
+  Future<AppUpdate> _buildFromRelease(
+    Map<String, dynamic> decoded,
+    String repo,
+  ) async {
     final tag = (decoded['tag_name'] ?? '').toString().trim();
     final version = tag.replaceFirst(RegExp(r'^[vV]'), '');
     if (version.isEmpty) {
@@ -532,27 +592,59 @@ class UpdateService {
   }
 }
 
-/// 比较两个版本号，忽略开头的 v 和 +build 后缀。
+/// 比较两个版本号：忽略开头的 v 和 +build 后缀；
+/// 同一主版本下，正式版大于 beta/rc 等预发布版本。
 int compareVersions(String a, String b) {
-  final left = _versionParts(a);
-  final right = _versionParts(b);
-  final length = left.length > right.length ? left.length : right.length;
+  final left = _parseVersion(a);
+  final right = _parseVersion(b);
+  final length = left.core.length > right.core.length
+      ? left.core.length
+      : right.core.length;
   for (var i = 0; i < length; i++) {
-    final l = i < left.length ? left[i] : 0;
-    final r = i < right.length ? right[i] : 0;
+    final l = i < left.core.length ? left.core[i] : 0;
+    final r = i < right.core.length ? right.core[i] : 0;
     if (l != r) return l.compareTo(r);
+  }
+  return _comparePre(left.pre, right.pre);
+}
+
+int _comparePre(String? left, String? right) {
+  if (left == null && right == null) return 0;
+  if (left == null) return 1; // 正式版更新
+  if (right == null) return -1;
+  final l = left.split('.');
+  final r = right.split('.');
+  final length = l.length > r.length ? l.length : r.length;
+  for (var i = 0; i < length; i++) {
+    if (i >= l.length) return -1;
+    if (i >= r.length) return 1;
+    final ln = int.tryParse(l[i]);
+    final rn = int.tryParse(r[i]);
+    if (ln != null && rn != null) {
+      if (ln != rn) return ln.compareTo(rn);
+    } else {
+      final cmp = l[i].compareTo(r[i]);
+      if (cmp != 0) return cmp;
+    }
   }
   return 0;
 }
 
-List<int> _versionParts(String value) {
-  final cleaned = value
+({List<int> core, String? pre}) _parseVersion(String value) {
+  var cleaned = value
       .trim()
       .replaceFirst(RegExp(r'^[vV]'), '')
       .split('+')
       .first;
-  return cleaned
+  String? pre;
+  final dash = cleaned.indexOf('-');
+  if (dash >= 0) {
+    pre = cleaned.substring(dash + 1);
+    cleaned = cleaned.substring(0, dash);
+  }
+  final core = cleaned
       .split('.')
       .map((part) => int.tryParse(part.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0)
       .toList();
+  return (core: core, pre: pre);
 }

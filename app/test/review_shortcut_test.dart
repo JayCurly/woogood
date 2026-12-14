@@ -43,7 +43,7 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.digit3);
     await tester.pumpAndSettle();
     // 只有一个词，评价后进入「复习完成」。
-    expect(find.text('当前没有待复习单词'), findsOneWidget);
+    expect(find.text('今天的单词复习完成了'), findsOneWidget);
 
     await database.close();
   });
@@ -61,7 +61,7 @@ void main() {
 
     await tester.sendKeyEvent(LogicalKeyboardKey.space);
     await tester.pumpAndSettle();
-    expect(find.text('当前没有待复习单词'), findsOneWidget);
+    expect(find.text('今天的单词复习完成了'), findsOneWidget);
 
     await database.close();
   });
@@ -93,7 +93,7 @@ void main() {
 
     await tester.sendKeyEvent(LogicalKeyboardKey.keyD);
     await tester.pumpAndSettle();
-    expect(find.text('当前没有待复习单词'), findsOneWidget);
+    expect(find.text('今天的单词复习完成了'), findsOneWidget);
 
     await database.close();
   });
@@ -126,7 +126,7 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.keyR);
     await tester.pumpAndSettle();
     expect(find.text('中文释义'), findsOneWidget);
-    expect(find.text('当前没有待复习单词'), findsNothing);
+    expect(find.text('今天的单词复习完成了'), findsNothing);
 
     await database.close();
   });

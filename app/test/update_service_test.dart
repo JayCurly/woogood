@@ -20,5 +20,12 @@ void main() {
       expect(compareVersions('1.2', '1.2.0'), 0);
       expect(compareVersions('1.2.1', '1.2'), greaterThan(0));
     });
+
+    test('beta 版本低于同主版本的正式版', () {
+      expect(compareVersions('1.4.9', '1.4.9-beta.1'), greaterThan(0));
+      expect(compareVersions('1.4.9-beta.1', '1.4.9'), lessThan(0));
+      expect(compareVersions('1.4.9-beta.2', '1.4.9-beta.1'), greaterThan(0));
+      expect(compareVersions('1.4.9-beta.1', '1.4.8'), greaterThan(0));
+    });
   });
 }

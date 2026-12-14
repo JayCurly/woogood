@@ -46,24 +46,32 @@ class _ExternalPostsPageState extends State<ExternalPostsPage> {
   }
 
   Future<void> _publish() async {
-    final confirmed = await showDialog<bool>(
+    final choice = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('发布今日外刊'),
-        content: const Text('会生成 3 篇新闻 + 1 篇故事并上传，所有人可见。大约需要 1–3 分钟。'),
+        title: const Text('发布外刊'),
+        content: const Text(
+          '「准备明天」会按明天的日期生成并上传，今天不会显示，第二天自动出现。\n'
+          '大约需要 1–3 分钟。',
+        ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
+            onPressed: () => Navigator.of(context).pop(),
             child: const Text('取消'),
           ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop('tomorrow'),
+            child: const Text('准备明天'),
+          ),
           FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('开始'),
+            onPressed: () => Navigator.of(context).pop('today'),
+            child: const Text('发布今天'),
           ),
         ],
       ),
     );
-    if (confirmed != true || !mounted) return;
+    if (choice == null || !mounted) return;
+    final tomorrow = choice == 'tomorrow';
 
     showDialog<void>(
       context: context,
@@ -79,11 +87,14 @@ class _ExternalPostsPageState extends State<ExternalPostsPage> {
       ),
     );
     try {
-      final count = await widget.controller.publishDailyPosts();
+      final count = await widget.controller.publishDailyPosts(
+        tomorrow: tomorrow,
+      );
       if (!mounted) return;
       Navigator.of(context).pop();
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('已发布 $count 篇')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(tomorrow ? '已准备明天 $count 篇' : '已发布 $count 篇')),
+      );
     } catch (error) {
       if (!mounted) return;
       Navigator.of(context).pop();
@@ -97,7 +108,12 @@ class _ExternalPostsPageState extends State<ExternalPostsPage> {
     return ListenableBuilder(
       listenable: widget.controller,
       builder: (context, _) {
-        final posts = widget.controller.externalPosts;
+        final now = DateTime.now();
+        String two(int v) => v.toString().padLeft(2, '0');
+        final today = '${now.year}-${two(now.month)}-${two(now.day)}';
+        final posts = widget.controller.externalPosts
+            .where((post) => post.day.compareTo(today) <= 0)
+            .toList();
         final isOwner =
             widget.controller.accountEmail == _ownerEmail &&
             widget.controller.signedIn;

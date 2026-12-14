@@ -60,6 +60,17 @@ static const githubRepo = String.fromEnvironment(
 
 发布完打开 App 设置页，点「检查更新」就能看到。
 
+### 测试版（Pre-release）
+
+正式发版前可以先发测试版，正式版用户不会收到：
+
+1. `app/pubspec.yaml` 版本用预发布号，例如 `1.4.9-beta.1+21`（versionName 会变成 `1.4.9-beta.1`）。
+2. GitHub 新建 Release，tag 同样用 `v1.4.9-beta.1`，勾选 **Pre-release**。
+3. 测试用户在「设置 → 数据与关于 → 软件更新」里打开 **接收测试版**，再点检查更新。
+4. 正式发布时把版本号改成 `1.4.9+22`，Release 不要勾 Pre-release；测试用户打开测试通道也能自动升级到正式版（同主版本下正式版优先级更高）。
+
+`releases/latest` 不含 Pre-release，所以默认通道始终只拿正式版。
+
 ### 注意
 
 - 未登录的 GitHub API 限额是每小时 60 次（按 IP）。手机流量和校园网常常是很多人

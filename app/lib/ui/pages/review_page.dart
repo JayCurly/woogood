@@ -7,6 +7,7 @@ import '../../data/favorites_repository.dart';
 import '../../data/study_models.dart';
 import '../../services/review_key_preferences.dart';
 import '../theme/app_theme.dart';
+import '../widgets/face_icon.dart';
 import '../widgets/favorite_button.dart';
 
 class ReviewPage extends StatefulWidget {
@@ -121,6 +122,7 @@ class _ReviewPageState extends State<ReviewPage> {
         if (card == null) {
           _stopwatch.stop();
           return _ReviewFinished(
+            paletteId: widget.controller.themeId,
             onExtraRound: _startExtraRound,
             onOpenLibrary: widget.onOpenLibrary,
           );
@@ -826,7 +828,7 @@ class _RatingButtons extends StatelessWidget {
       builder: (context, constraints) {
         final width = vertical
             ? constraints.maxWidth
-            : ((constraints.maxWidth - 16) / 3).clamp(96.0, 170.0);
+            : (constraints.maxWidth - 16) / 3;
         final buttons = [
           _RatingButton(
             width: width,
@@ -868,7 +870,7 @@ class _RatingButtons extends StatelessWidget {
         if (vertical) {
           return Column(
             children: [
-              for (final button in buttons)
+              for (final button in buttons.reversed)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
                   child: button,
@@ -1004,8 +1006,13 @@ class _RatingButton extends StatelessWidget {
 }
 
 class _ReviewFinished extends StatelessWidget {
-  const _ReviewFinished({required this.onExtraRound, this.onOpenLibrary});
+  const _ReviewFinished({
+    required this.paletteId,
+    required this.onExtraRound,
+    this.onOpenLibrary,
+  });
 
+  final String paletteId;
   final Future<void> Function() onExtraRound;
   final VoidCallback? onOpenLibrary;
 
@@ -1017,15 +1024,14 @@ class _ReviewFinished extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              Icons.check_circle_outline,
-              size: 72,
-              color: Theme.of(context).colorScheme.primary,
-            ),
+            FaceIcon(iconId: faceIdForPalette(paletteId), size: 96),
             const SizedBox(height: 16),
-            Text('当前没有待复习单词', style: Theme.of(context).textTheme.headlineSmall),
+            Text(
+              '今天的单词复习完成了',
+              style: Theme.of(context).textTheme.headlineSmall,
+            ),
             const SizedBox(height: 8),
-            const Text('今天的时间计划已经完成，或者还没有导入错词。'),
+            const Text('温故而知新，明天继续保持。'),
             const SizedBox(height: 20),
             FilledButton.icon(
               onPressed: () => onExtraRound(),

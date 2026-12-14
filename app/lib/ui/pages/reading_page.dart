@@ -13,12 +13,9 @@ import '../../services/exam_level.dart';
 import '../../services/reading_types.dart';
 
 class ReadingPage extends StatefulWidget {
-  const ReadingPage({super.key, required this.controller, this.onSwipeSection});
+  const ReadingPage({super.key, required this.controller});
 
   final AppController controller;
-
-  /// 在子页面最边缘还要往外滑时，切到导航栏的上一/下一板块。
-  final ValueChanged<int>? onSwipeSection;
 
   @override
   State<ReadingPage> createState() => _ReadingPageState();
@@ -165,8 +162,6 @@ class _ReadingPageState extends State<ReadingPage> {
                   setState(() => _mobilePane = 0);
                   return;
                 }
-                // 已经在最边缘，继续往外滑就换导航板块。
-                widget.onSwipeSection?.call(toNext ? 1 : -1);
               },
               child: SingleChildScrollView(
                 padding: const EdgeInsets.all(AppSpacing.page),
@@ -692,6 +687,7 @@ class _ArticlePaneState extends State<_ArticlePane> {
   List<AnnotationItem> _annotations = const [];
   var _translating = false;
   var _showTranslation = false;
+  var _segmentMode = false;
 
   Future<void> _generateTranslation() async {
     if (_translating) return;
@@ -861,7 +857,8 @@ class _ArticlePaneState extends State<_ArticlePane> {
               ),
             ],
             const Divider(height: 24),
-            if (_showTranslation && extras.translations.isNotEmpty)
+            if ((_showTranslation || _segmentMode) &&
+                extras.translations.isNotEmpty)
               BilingualParagraphs(
                 paragraphs: splitParagraphs(displayBody),
                 translations: extras.translations,
@@ -880,11 +877,27 @@ class _ArticlePaneState extends State<_ArticlePane> {
                 onClear: _clear,
               ),
             const SizedBox(height: 10),
-            Text(
-              _showTranslation && extras.translations.isNotEmpty
-                  ? '右上角可切回英文。'
-                  : '选中文字后可以高亮、划线，或加入生词本。',
-              style: Theme.of(context).textTheme.bodySmall,
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    _showTranslation && extras.translations.isNotEmpty
+                        ? '右上角可切回英文。'
+                        : _segmentMode
+                        ? '点每段右侧「译」展开中文，英文原样保留。'
+                        : '选中文字后可以高亮、划线，或加入生词本。',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ),
+                if (extras.translations.isNotEmpty)
+                  TextButton(
+                    onPressed: () => setState(() {
+                      _segmentMode = !_segmentMode;
+                      _showTranslation = false;
+                    }),
+                    child: Text(_segmentMode ? '关闭分段翻译' : '分段翻译'),
+                  ),
+              ],
             ),
             if (extras.translations.isEmpty) ...[
               const Divider(height: 32),

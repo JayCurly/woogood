@@ -5,7 +5,7 @@
 
 ## 当前版本
 
-- 源码版本：`1.4.8+20`（`app/pubspec.yaml`，已发布）
+- 源码版本：`1.5.0-beta.1+22`（测试版，交互修复与定时外刊）
 - 已构建发布包：`app/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk`（24.6 MB，versionCode 2004）
 - 已构建发布包：`app/build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk`（22.6 MB，versionCode 1004）
 - 签名：发布密钥 `CN=Wengu, OU=Personal, O=Wengu, L=Beijing, ST=Beijing, C=CN`
@@ -54,6 +54,19 @@
 - **构建警告**：`flutter_tts` 仍使用 Kotlin Gradle Plugin，未来 Flutter 版本可能拒绝构建。
 
 ## 最近会话记录
+
+### 2026-12-14（1.5.0-beta.1）
+
+- 取消手机滑动切导航；单词页、收藏页恢复子栏目滑动。
+- 收藏夹单词加发音按钮。
+- 复习按钮：横排「不认识 / 模糊 / 认识」，竖排「认识 / 模糊 / 不认识」，等高并尽量一屏完成。
+- 完成今日单词后显示当前主题的脸和鼓励语。
+- 设置：AI 开关文案说明「只是允许 AI，不会自动生成」；新增使用说明卡（游客/登录差异、AI Key、扇贝 Key、推荐搭配扇贝）。
+- 分段翻译：英文原样保留，每段右侧「译」展开中文；翻译全文仍保留。
+- 外刊支持「准备明天」：按明天日期生成上传，第二天自动显示。
+- 注销账号：补齐 service_role 全表授权，修复 permission denied。
+- 测试版通道：设置里可接收 Pre-release。
+- **尚未包含积分制**（下一版 beta.2）。
 
 ### 2026-12-13（v1.4.0：外刊 + 免费额度）
 
