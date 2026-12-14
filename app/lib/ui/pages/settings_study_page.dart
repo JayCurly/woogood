@@ -1,11 +1,14 @@
+import 'dart:math';
+
 import 'package:drift/drift.dart' as drift;
 import 'package:material_ui/material_ui.dart';
 
 import '../../app_controller.dart';
 import '../../data/app_database.dart';
+import '../../data/study_models.dart';
 import '../theme/app_spacing.dart';
 
-/// 设置子页：每天复习多少、发音、复习算法。改动自动保存。
+/// 设置子页：复习单词的数量、新词占比、发音和复习算法。改动自动保存。
 class StudyPlanSettings extends StatefulWidget {
   const StudyPlanSettings({super.key, required this.controller});
 
@@ -17,13 +20,13 @@ class StudyPlanSettings extends StatefulWidget {
 
 class _StudyPlanSettingsState extends State<StudyPlanSettings> {
   var _initialized = false;
-  var _planMode = 'quantity';
-  var _wordMinutes = 20.0;
   var _maxReviews = 50.0;
-  var _maxNewWords = 10.0;
+  var _newRatio = 0.2;
   var _desiredRetention = 0.9;
   var _reviewEnabled = true;
   var _audioAccent = 'uk';
+
+  int get _maxNewWords => (_maxReviews * _newRatio).round();
 
   @override
   Widget build(BuildContext context) {
@@ -33,10 +36,12 @@ class _StudyPlanSettingsState extends State<StudyPlanSettings> {
     }
     if (!_initialized) {
       _initialized = true;
-      _planMode = settings.planMode == 'time' ? 'time' : 'quantity';
-      _wordMinutes = settings.wordMinutes.toDouble();
       _maxReviews = settings.maxReviews.toDouble();
-      _maxNewWords = settings.maxNewWords.toDouble();
+      final raw = _maxReviews <= 0
+          ? 0.2
+          : settings.maxNewWords / _maxReviews;
+      // 对齐到 5% 的档位，避免初始化时拉条跳动。
+      _newRatio = (raw.clamp(0.0, 0.5) * 20).round() / 20;
       _desiredRetention = settings.desiredRetention;
       _reviewEnabled = settings.reviewEnabled;
       _audioAccent = settings.audioAccent;
@@ -63,70 +68,47 @@ class _StudyPlanSettingsState extends State<StudyPlanSettings> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('每天复习多少', style: Theme.of(context).textTheme.titleLarge),
-                const SizedBox(height: 6),
-                Text(
-                  '到上限就结束，没复习完的顺延到明天。不用担心攒下的错词太多。',
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
+                Text('复习单词', style: Theme.of(context).textTheme.titleLarge),
                 const SizedBox(height: 12),
-                SegmentedButton<String>(
-                  segments: const [
-                    ButtonSegment(value: 'quantity', label: Text('按数量')),
-                    ButtonSegment(value: 'time', label: Text('按时间')),
-                  ],
-                  selected: {_planMode},
-                  onSelectionChanged: (selection) {
-                    setState(() => _planMode = selection.first);
-                    _persist();
-                  },
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  _planMode == 'quantity'
-                      ? '按个数安排，适合每天时间不固定。'
-                      : '按分钟安排，时间到就结束。',
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-                const SizedBox(height: 12),
-                if (_planMode == 'quantity')
-                  _SliderSetting(
-                    title: '每天最多复习',
-                    valueLabel: '${_maxReviews.round()} 词',
-                    value: _maxReviews,
-                    min: 10,
-                    max: 200,
-                    divisions: 38,
-                    onChanged: (value) => setState(() => _maxReviews = value),
-                    onChangeEnd: (_) => _persist(),
-                  )
-                else
-                  _SliderSetting(
-                    title: '每天复习时间',
-                    valueLabel: '${_wordMinutes.round()} 分钟',
-                    value: _wordMinutes,
-                    min: 5,
-                    max: 60,
-                    divisions: 55,
-                    onChanged: (value) => setState(() => _wordMinutes = value),
-                    onChangeEnd: (_) => _persist(),
-                  ),
                 _SliderSetting(
-                  title: '每天最多新增',
-                  valueLabel: _maxNewWords <= 0
-                      ? '不学新词'
-                      : '${_maxNewWords.round()} 词',
-                  value: _maxNewWords,
-                  min: 0,
-                  max: 50,
-                  divisions: 50,
-                  onChanged: (value) => setState(() => _maxNewWords = value),
+                  title: '每天最多复习',
+                  valueLabel: '${_maxReviews.round()} 词',
+                  value: _maxReviews,
+                  min: 10,
+                  max: 200,
+                  divisions: 38,
+                  onChanged: (value) => setState(() => _maxReviews = value),
                   onChangeEnd: (_) => _persist(),
                 ),
+                _SliderSetting(
+                  title: '新词占比',
+                  valueLabel:
+                      '${(_newRatio * 100).round()}% · 新词 $_maxNewWords 个',
+                  value: _newRatio,
+                  min: 0,
+                  max: 0.5,
+                  divisions: 10,
+                  onChanged: (value) => setState(() => _newRatio = value),
+                  onChangeEnd: (_) => _persist(),
+                ),
+                Text(
+                  '${_maxReviews.round()} 个里最多 $_maxNewWords 个是没复习过的新词。',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                if (_reviewEnabled) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    _preview(summary),
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 4),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: const Text('启用单词复习'),
-                  subtitle: const Text('关闭后今日页不再安排单词，只看练习和外刊'),
+                  subtitle: const Text('关闭后今日页不再安排单词，练习和外刊仍可打开'),
                   value: _reviewEnabled,
                   onChanged: (value) {
                     setState(() => _reviewEnabled = value);
@@ -220,13 +202,29 @@ class _StudyPlanSettingsState extends State<StudyPlanSettings> {
     );
   }
 
+  String _preview(TodaySummary? summary) {
+    if (summary == null) return '正在估算今天的复习量…';
+    final due = summary.dueWords;
+    final fresh = summary.newWords;
+    final planned = min(
+      _maxReviews.round(),
+      due + min(_maxNewWords, fresh),
+    );
+    if (planned <= 0) return '今天没有要复习的词，可以休息一下。';
+    final perWord = summary.plannedWords > 0
+        ? summary.estimatedMinutes / summary.plannedWords
+        : 0.25;
+    final minutes = max(1, (planned * perWord).ceil());
+    return '今天会安排 $planned 个词（其中新词 ${min(_maxNewWords, fresh)} 个），'
+        '预计 $minutes 分钟。';
+  }
+
   Future<void> _persist() async {
     await widget.controller.saveSettings(
       StudySettingsCompanion(
-        planMode: drift.Value(_planMode),
-        wordMinutes: drift.Value(_wordMinutes.round()),
+        planMode: const drift.Value('quantity'),
         maxReviews: drift.Value(_maxReviews.round()),
-        maxNewWords: drift.Value(_maxNewWords.round()),
+        maxNewWords: drift.Value(_maxNewWords),
         desiredRetention: drift.Value(_desiredRetention),
         reviewEnabled: drift.Value(_reviewEnabled),
         audioAccent: drift.Value(_audioAccent),
@@ -280,9 +278,7 @@ class _TodayCard extends StatelessWidget {
             Text('今天', style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 4),
             Text(
-              enabled
-                  ? '扇贝负责背词书，温故只复习你点过「不认识」的词。'
-                  : '单词复习已关闭，今日页只显示练习和外刊。',
+              enabled ? '扇贝负责背词书，温故只复习你点过「不认识」的词。' : '单词复习已关闭。',
               style: Theme.of(context).textTheme.bodySmall,
             ),
             const SizedBox(height: 14),

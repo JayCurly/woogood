@@ -247,11 +247,11 @@ class _CloudSyncCardState extends State<CloudSyncCard> {
     final url = CloudConfig.normalizeUrl(_urlController.text);
     final key = _keyController.text.trim();
     if (url.isEmpty || key.isEmpty) {
-      _toast('地址和 key 都要填写。');
+      _toast('地址和 key 都填一下吧');
       return;
     }
     if (!url.startsWith('https://')) {
-      _toast('地址应以 https:// 开头。');
+      _toast('地址要以 https:// 开头');
       return;
     }
     await CloudConfig.save(url: url, anonKey: key);
@@ -264,13 +264,13 @@ class _CloudSyncCardState extends State<CloudSyncCard> {
     final email = _emailController.text.trim();
     final password = _passwordController.text;
     if (email.isEmpty || password.isEmpty) {
-      _toast('请填写邮箱和密码。');
+      _toast('邮箱和密码都填一下吧');
       return;
     }
     try {
       await widget.controller.signInToCloud(email, password);
     } catch (error) {
-      _toast('登录失败：$error');
+      _toast('登录没成功：$error，检查一下再试？');
       return;
     }
     await _enterAccount();
@@ -280,13 +280,13 @@ class _CloudSyncCardState extends State<CloudSyncCard> {
     final email = _emailController.text.trim();
     final password = _passwordController.text;
     if (email.isEmpty || password.length < 6) {
-      _toast('请填写邮箱，密码至少 6 位。');
+      _toast('邮箱填一下，密码至少 6 位');
       return;
     }
     try {
       await widget.controller.signUpToCloud(email, password);
     } catch (error) {
-      _toast('注册失败：$error');
+      _toast('注册没成功：$error');
       return;
     }
     await _enterAccount();
@@ -350,7 +350,7 @@ class _CloudSyncCardState extends State<CloudSyncCard> {
     try {
       await widget.controller.signOutFromCloud();
     } catch (error) {
-      _toast('退出失败：$error');
+      _toast('退出没成功：$error');
     }
   }
 
@@ -386,7 +386,7 @@ class _CloudSyncCardState extends State<CloudSyncCard> {
       if (!mounted) return;
       _toast('账号已注销，本机数据已清空');
     } catch (error) {
-      _toast('注销失败：$error');
+      _toast('注销没成功：$error');
     }
   }
 
@@ -395,7 +395,7 @@ class _CloudSyncCardState extends State<CloudSyncCard> {
       final report = await widget.controller.syncNow();
       _toast('同步完成：上传 ${report.pushed} 条，下载 ${report.pulled} 条');
     } catch (error) {
-      _toast('同步失败：$error');
+      _toast('这次没同步上：$error');
     }
   }
 

@@ -14,13 +14,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'test_doubles.dart';
 
-/// 开关和连接信息必须自动保存，不能再让用户猜「要不要点保存」。
+/// 连接信息必须自动保存；阅读/写作不再需要开关，配好就能生成。
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  testWidgets('打开阅读开关立即生效，填写连接信息后自动可生成', (tester) async {
+  testWidgets('连接信息自动保存，配好即可生成', (tester) async {
     final database = AppDatabase(NativeDatabase.memory());
     final controller = AppController(
       repository: StudyRepository(
@@ -47,13 +47,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // 不再有「保存 AI 设置」按钮，避免误解成只保存连接信息。
     expect(find.text('保存 AI 设置'), findsNothing);
-
-    await tester.tap(find.text('阅读题'));
-    await tester.pumpAndSettle();
-
-    expect(controller.aiConfig?.enabled, isTrue);
     expect(find.textContaining('还差'), findsOneWidget);
 
     final fields = find.byType(TextField);
@@ -66,12 +60,16 @@ void main() {
 
     expect(controller.aiConfig?.isConfigured, isTrue);
     expect(controller.aiConfig?.isReadingUsable, isTrue);
+    expect(controller.aiConfig?.isWritingUsable, isTrue);
 
     final reloaded = await AiConfig.load();
     expect(reloaded.baseUrl, 'https://api.example.com');
     expect(reloaded.apiKey, 'sk-test');
     expect(reloaded.model, 'test-model');
-    expect(reloaded.enabled, isTrue);
+
+    await tester.tap(find.text('收藏生词时自动补全'));
+    await tester.pumpAndSettle();
+    expect((await AiConfig.load()).enrichEnabled, isTrue);
 
     await database.close();
   });

@@ -1,0 +1,207 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../app_controller.dart';
+import '../../services/free_credits.dart';
+import '../theme/app_spacing.dart';
+import '../theme/app_theme.dart';
+import 'cloud_sync_card.dart';
+
+/// 像素风小电池：10 格，每格 3 分，满格 30 分。
+class CreditBattery extends StatelessWidget {
+  const CreditBattery({
+    super.key,
+    required this.credits,
+    this.max = 30,
+    this.unlimited = false,
+    this.enabled = true,
+  });
+
+  final int credits;
+  final int max;
+
+  /// 发布者不限次数：全部点亮，旁边显示 ∞。
+  final bool unlimited;
+
+  /// 未登录时电池是空的，但仍然画出来，提示去登录。
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final perCell = (max / 10).ceil();
+    final safe = credits.clamp(0, max);
+    final filled = unlimited
+        ? 10
+        : ((safe + perCell - 1) ~/ perCell).clamp(0, 10);
+    final low = !unlimited && enabled && safe > 0 && safe <= 6;
+    final fillColor = unlimited
+        ? scheme.primary
+        : low
+        ? context.appColors.danger
+        : enabled
+        ? scheme.primary
+        : scheme.outlineVariant;
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(3),
+          decoration: BoxDecoration(
+            border: Border.all(
+              color: enabled ? scheme.outline : scheme.outlineVariant,
+              width: 2,
+            ),
+            borderRadius: BorderRadius.circular(2),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (var i = 0; i < 10; i++)
+                Container(
+                  width: 9,
+                  height: 20,
+                  margin: const EdgeInsets.symmetric(horizontal: 1.5),
+                  color: i < filled
+                      ? fillColor
+                      : scheme.outlineVariant.withValues(alpha: 0.35),
+                ),
+            ],
+          ),
+        ),
+        Container(
+          width: 4,
+          height: 10,
+          decoration: BoxDecoration(
+            color: enabled ? scheme.outline : scheme.outlineVariant,
+            borderRadius: const BorderRadius.horizontal(
+              right: Radius.circular(1),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// 设置页「练习与 AI」顶部的免费积分卡。
+class FreeCreditsCard extends StatelessWidget {
+  const FreeCreditsCard({super.key, required this.controller});
+
+  final AppController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) {
+        final scheme = Theme.of(context).colorScheme;
+        final signedIn = controller.signedIn;
+        final state = controller.freeCredits;
+        final unlimited = signedIn && (state?.unlimited ?? false);
+        final credits = signedIn ? (state?.credits ?? 0) : 0;
+        final used = signedIn ? (state?.used ?? 0) : 0;
+
+        return Card(
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.card),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(Icons.bolt_outlined, color: scheme.primary),
+                    const SizedBox(width: 8),
+                    Text('免费积分', style: Theme.of(context).textTheme.titleLarge),
+                    const Spacer(),
+                    if (signedIn)
+                      IconButton(
+                        tooltip: '刷新',
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () => controller.refreshFreeCredits(),
+                        icon: const Icon(Icons.refresh, size: 18),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    CreditBattery(
+                      credits: credits,
+                      unlimited: unlimited,
+                      enabled: signedIn,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        !signedIn
+                            ? '登录后每天有 20 分'
+                            : unlimited
+                            ? '不限次数'
+                            : state == null
+                            ? '正在读取…'
+                            : '剩余 $credits / 30 分',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: signedIn
+                              ? scheme.onSurface
+                              : scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                if (!signedIn) ...[
+                  Text(
+                    '登录后每天首次打开送 20 分，当天用满 15 分钟再 +10；'
+                    '阅读/写作 5 分，补词/翻译 1 分，每天 0 点重置。',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      height: 1.5,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  FilledButton.tonalIcon(
+                    onPressed: () => _openLogin(context),
+                    icon: const Icon(Icons.login, size: 18),
+                    label: const Text('去登录'),
+                  ),
+                ] else ...[
+                  Text(
+                    unlimited
+                        ? '发布者账号不扣分，也不计入全局上限。'
+                        : '已用 $used 分 · 阅读/写作 5 分，补词 1 分/词，翻译 1 篇',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '先用免费积分，不够再用自己的 Key；每天 0 点恢复，'
+                    '所有用户当天合计最多 ${FreeCreditRules.globalDailyCap} 分。',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      height: 1.45,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  void _openLogin(BuildContext context) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (context) => Scaffold(
+          appBar: AppBar(title: const Text('登录账号')),
+          body: ListView(
+            padding: const EdgeInsets.all(AppSpacing.page),
+            children: [CloudSyncCard(controller: controller)],
+          ),
+        ),
+      ),
+    );
+  }
+}

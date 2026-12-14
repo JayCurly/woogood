@@ -63,7 +63,7 @@ class _ShanbayCardState extends State<ShanbayCard> {
     if (_busy) return;
     if (_keyController.text.trim().isEmpty) {
       setState(() {
-        _error = '先填写扇贝 API Key';
+        _error = '先填一下扇贝 API Key';
         _message = null;
       });
       return;

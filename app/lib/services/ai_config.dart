@@ -38,13 +38,13 @@ class AiConfig {
   bool get isConfigured =>
       baseUrl.isNotEmpty && apiKey.isNotEmpty && model.isNotEmpty;
 
-  /// 阅读题是否可用（需要连接完整且单独开启）。
-  bool get isReadingUsable => enabled && isConfigured;
+  /// 阅读题是否可用：只要连接信息完整就行，由用户在生成按钮处主动触发。
+  bool get isReadingUsable => isConfigured;
 
-  /// 写作素材是否可用，与阅读开关互不影响。
-  bool get isWritingUsable => writingEnabled && isConfigured;
+  /// 写作素材是否可用，和阅读共用同一套连接信息。
+  bool get isWritingUsable => isConfigured;
 
-  /// 是否允许用 AI 补全词典里缺失的音标和释义。
+  /// 收藏生词时是否自动补全，这是唯一会自动调用 AI 的动作，单独开关。
   bool get isEnrichUsable => enrichEnabled && isConfigured;
 
   /// 请求头。

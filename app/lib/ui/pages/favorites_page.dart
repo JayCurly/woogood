@@ -47,7 +47,13 @@ enum _FavoriteFilter {
 
 class _FavoritesPageState extends State<FavoritesPage> {
   _FavoriteFilter _filter = _FavoriteFilter.all;
-  double _dragDx = 0;
+  final _pageController = PageController();
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -55,95 +61,93 @@ class _FavoritesPageState extends State<FavoritesPage> {
       listenable: widget.controller,
       builder: (context, _) {
         final all = widget.controller.favorites;
-        final items = all.where(_filter.matches).toList();
+        final values = _FavoriteFilter.values;
 
-        return GestureDetector(
-          onHorizontalDragStart: (_) => _dragDx = 0,
-          onHorizontalDragUpdate: (details) => _dragDx += details.delta.dx,
-          onHorizontalDragEnd: (details) {
-            final velocity = details.primaryVelocity ?? 0;
-            // 慢速滑动只有位移没有速度，所以两个条件满足一个就翻页。
-            if (_dragDx.abs() < 30 && velocity.abs() < 80) return;
-            final forward = _dragDx.abs() >= 30 ? _dragDx < 0 : velocity < 0;
-            final values = _FavoriteFilter.values;
-            final index = values.indexOf(_filter);
-            final next = (index + (forward ? 1 : -1)).clamp(
-              0,
-              values.length - 1,
-            );
-            if (next != index) setState(() => _filter = values[next]);
-          },
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 900),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.page,
-                      AppSpacing.page,
-                      AppSpacing.page,
-                      AppSpacing.small,
-                    ),
-                    child: Row(
-                      children: [
-                        Text(
-                          '我的收藏',
-                          style: Theme.of(context).textTheme.titleLarge,
+        return Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 900),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.page,
+                    AppSpacing.page,
+                    AppSpacing.page,
+                    AppSpacing.small,
+                  ),
+                  child: Row(
+                    children: [
+                      Text(
+                        '我的收藏',
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.page,
+                  ),
+                  child: Row(
+                    children: [
+                      for (var index = 0; index < values.length; index++)
+                        Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 2),
+                            child: _FilterTab(
+                              label: values[index].label,
+                              selected: _filter == values[index],
+                              onTap: () {
+                                setState(() => _filter = values[index]);
+                                _pageController.animateToPage(
+                                  index,
+                                  duration: const Duration(milliseconds: 220),
+                                  curve: Curves.easeOut,
+                                );
+                              },
+                            ),
+                          ),
                         ),
-                      ],
-                    ),
+                    ],
                   ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.page,
-                    ),
-                    child: Row(
-                      children: [
-                        for (final filter in _FavoriteFilter.values)
-                          Expanded(
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 2,
-                              ),
-                              child: _FilterTab(
-                                label: filter.label,
-                                selected: _filter == filter,
-                                onTap: () => setState(() => _filter = filter),
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
+                ),
+                const SizedBox(height: 12),
+                Expanded(
+                  child: PageView.builder(
+                    controller: _pageController,
+                    itemCount: values.length,
+                    onPageChanged: (index) =>
+                        setState(() => _filter = values[index]),
+                    itemBuilder: (context, index) {
+                      final filter = values[index];
+                      final items = all.where(filter.matches).toList();
+                      if (items.isEmpty) {
+                        return _EmptyFavorites(
+                          filtered: filter != _FavoriteFilter.all,
+                        );
+                      }
+                      return ListView.separated(
+                        padding: const EdgeInsets.fromLTRB(
+                          AppSpacing.page,
+                          0,
+                          AppSpacing.page,
+                          AppSpacing.cardLarge,
+                        ),
+                        itemCount: items.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 10),
+                        itemBuilder: (context, itemIndex) => _FavoriteTile(
+                          item: items[itemIndex],
+                          controller: widget.controller,
+                          onOpen: () => _showDetail(items[itemIndex]),
+                          onNote: () => _editNote(items[itemIndex]),
+                          onDelete: () => _delete(items[itemIndex]),
+                        ),
+                      );
+                    },
                   ),
-                  const SizedBox(height: 12),
-                  Expanded(
-                    child: items.isEmpty
-                        ? _EmptyFavorites(
-                            filtered: _filter != _FavoriteFilter.all,
-                          )
-                        : ListView.separated(
-                            padding: const EdgeInsets.fromLTRB(
-                              AppSpacing.page,
-                              0,
-                              AppSpacing.page,
-                              AppSpacing.cardLarge,
-                            ),
-                            itemCount: items.length,
-                            separatorBuilder: (_, _) =>
-                                const SizedBox(height: 10),
-                            itemBuilder: (context, index) => _FavoriteTile(
-                              item: items[index],
-                              controller: widget.controller,
-                              onOpen: () => _showDetail(items[index]),
-                              onNote: () => _editNote(items[index]),
-                              onDelete: () => _delete(items[index]),
-                            ),
-                          ),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         );

@@ -53,6 +53,36 @@ class AppUpdate {
   final int? sizeBytes;
   final String? sha256;
   final bool mandatory;
+
+  Map<String, dynamic> toJson() => {
+    'version': version,
+    'downloadUrl': downloadUrl.toString(),
+    'pageUrl': pageUrl?.toString(),
+    'notes': notes,
+    'sizeBytes': sizeBytes,
+    'sha256': sha256,
+    'mandatory': mandatory,
+  };
+
+  static AppUpdate? fromJson(Map<String, dynamic> json) {
+    final version = (json['version'] ?? '').toString().trim();
+    final download = Uri.tryParse((json['downloadUrl'] ?? '').toString());
+    if (version.isEmpty || download == null) return null;
+    final page = Uri.tryParse((json['pageUrl'] ?? '').toString());
+    return AppUpdate(
+      version: version,
+      downloadUrl: download,
+      pageUrl: page,
+      notes: (json['notes'] ?? '').toString(),
+      sizeBytes: json['sizeBytes'] is num
+          ? (json['sizeBytes'] as num).toInt()
+          : null,
+      sha256: (json['sha256'] ?? '').toString().isEmpty
+          ? null
+          : json['sha256'].toString(),
+      mandatory: json['mandatory'] == true,
+    );
+  }
 }
 
 typedef DownloadProgress = void Function(int received, int total);
@@ -95,11 +125,11 @@ class UpdateService {
           : await _fromManifest();
       return compareVersions(latest.version, current) > 0 ? latest : null;
     } on SocketException {
-      throw UpdateException('连不上 GitHub，请检查网络后重试');
+      throw UpdateException('暂时连不上 GitHub，检查一下网络再试试？');
     } on TimeoutException {
-      throw UpdateException('连接 GitHub 超时，请检查网络后重试');
+      throw UpdateException('GitHub 等得有点久，检查一下网络再试试？');
     } on HandshakeException {
-      throw UpdateException('和 GitHub 建立安全连接失败，请检查网络或代理');
+      throw UpdateException('和 GitHub 的安全连接没建立起来，看看网络或代理？');
     }
   }
 
@@ -131,7 +161,7 @@ class UpdateService {
           .send(request)
           .timeout(const Duration(seconds: 30));
       if (response.statusCode != 200) {
-        throw UpdateException('下载失败（HTTP ${response.statusCode}）');
+        throw UpdateException('这次没下载成功（HTTP ${response.statusCode}）');
       }
 
       final total = response.contentLength ?? update.sizeBytes ?? 0;
@@ -153,7 +183,7 @@ class UpdateService {
         final digest = await sha256.bind(file.openRead()).first;
         if (digest.toString().toLowerCase() != expected) {
           await file.delete();
-          throw UpdateException('安装包校验失败，请重新下载');
+          throw UpdateException('安装包好像不完整，重新下载一次？');
         }
       }
       return file;

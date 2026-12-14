@@ -29,6 +29,7 @@ class _UpdateCardState extends State<UpdateCard> {
   var _upToDate = false;
   var _received = 0;
   var _total = 0;
+  DateTime? _lastCheckedAt;
   AppUpdate? _update;
   String? _error;
 
@@ -37,10 +38,23 @@ class _UpdateCardState extends State<UpdateCard> {
     super.initState();
     _loadVersion();
     _loadBeta();
+    _loadCache();
     if (!_autoChecked && UpdateConfig.hasSource) {
       _autoChecked = true;
       WidgetsBinding.instance.addPostFrameCallback((_) => _check(silent: true));
     }
+  }
+
+  Future<void> _loadCache() async {
+    final cached = await UpdatePreferences.loadCache();
+    if (cached == null || !cached.fresh) return;
+    final current = await _service.currentVersion();
+    if (compareVersions(cached.update.version, current) <= 0) return;
+    if (!mounted) return;
+    setState(() {
+      _update = cached.update;
+      _lastCheckedAt = cached.checkedAt;
+    });
   }
 
   Future<void> _loadBeta() async {
@@ -66,7 +80,6 @@ class _UpdateCardState extends State<UpdateCard> {
     setState(() {
       _checking = true;
       _error = null;
-      _update = null;
       _upToDate = false;
     });
     try {
@@ -80,17 +93,47 @@ class _UpdateCardState extends State<UpdateCard> {
       }
       final update = await _service.checkForUpdate(includeBeta: includeBeta);
       if (!mounted) return;
+      if (update != null) {
+        await UpdatePreferences.saveCache(update);
+        setState(() {
+          _checking = false;
+          _update = update;
+          _upToDate = false;
+          _lastCheckedAt = DateTime.now();
+        });
+        return;
+      }
+      // 没查到更新时，可能只是 GitHub 列表缓存还没刷新：
+      // 如果 24 小时内确实找到过更高版本，就沿用它，不误报「已是最新」。
+      final cached = await UpdatePreferences.loadCache();
+      final reuse =
+          cached != null &&
+          cached.fresh &&
+          compareVersions(cached.update.version, current) > 0;
       setState(() {
         _checking = false;
-        _update = update;
-        _upToDate = update == null;
+        _update = reuse ? cached.update : null;
+        _upToDate = !reuse;
+        _lastCheckedAt = DateTime.now();
       });
+      if (!reuse) await UpdatePreferences.clearCache();
     } catch (error) {
       if (!mounted) return;
+      final cached = await UpdatePreferences.loadCache();
+      final current = await _service.currentVersion();
+      final reuse =
+          cached != null &&
+          cached.fresh &&
+          compareVersions(cached.update.version, current) > 0;
       setState(() {
         _checking = false;
-        // 启动时的静默检查失败不打扰用户。
-        if (!silent) _error = '$error';
+        if (reuse) {
+          _update = cached.update;
+          _upToDate = false;
+          _error = '这次没连上，先显示上次找到的版本';
+        } else if (!silent) {
+          _error = '$error';
+        }
       });
     }
   }
@@ -154,7 +197,7 @@ class _UpdateCardState extends State<UpdateCard> {
       if (!mounted) return;
       setState(() {
         _downloading = false;
-        _error = '$error';
+        _error = '这次没下载完：$error。可以再点一次「重试下载」。';
       });
     }
   }
@@ -203,6 +246,13 @@ class _UpdateCardState extends State<UpdateCard> {
             ),
             const SizedBox(height: 6),
             Text(_subtitle(), style: theme.textTheme.bodySmall),
+            if (_lastCheckedAt != null) ...[
+              const SizedBox(height: 2),
+              Text(
+                '上次检查 ${_time(_lastCheckedAt!)}',
+                style: theme.textTheme.bodySmall,
+              ),
+            ],
             if (_error != null) ...[
               const SizedBox(height: 10),
               Text(
@@ -264,7 +314,13 @@ class _UpdateCardState extends State<UpdateCard> {
                   FilledButton.tonalIcon(
                     onPressed: _downloading ? null : _startUpdate,
                     icon: const Icon(Icons.download, size: 18),
-                    label: Text(_downloading ? '更新中…' : '立即更新'),
+                    label: Text(
+                      _downloading
+                          ? '更新中…'
+                          : _error != null
+                          ? '重试下载'
+                          : '立即更新',
+                    ),
                   ),
                 if (update != null && !Platform.isAndroid)
                   OutlinedButton.icon(
@@ -323,5 +379,11 @@ class _UpdateCardState extends State<UpdateCard> {
   String _formatBytes(int bytes) {
     final mb = bytes / (1024 * 1024);
     return '${mb.toStringAsFixed(1)} MB';
+  }
+
+  String _time(DateTime value) {
+    final local = value.toLocal();
+    String two(int v) => v.toString().padLeft(2, '0');
+    return '${two(local.hour)}:${two(local.minute)}';
   }
 }

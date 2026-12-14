@@ -12,20 +12,18 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'test_doubles.dart';
 
-/// 只打开写作、不打开阅读时，写作页必须给出生成入口。
+/// 配好 Key 后，写作页必须直接给出生成入口（不再需要单独开关）。
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({
       'flutter.ai_base_url': 'https://api.deepseek.com',
       'flutter.ai_api_key': 'sk-test',
       'flutter.ai_model': 'deepseek-chat',
-      'flutter.ai_enabled': false,
-      'flutter.ai_writing_enabled': true,
       'flutter.ai_daily_limit': 1,
     });
   });
 
-  testWidgets('仅启用写作时，写作页可以生成', (tester) async {
+  testWidgets('配好 Key 后，写作页可以生成', (tester) async {
     final database = AppDatabase(NativeDatabase.memory());
     final controller = AppController(
       repository: StudyRepository(
@@ -40,7 +38,6 @@ void main() {
     );
     await controller.initialize();
 
-    expect(controller.aiConfig?.isReadingUsable, isFalse);
     expect(controller.aiConfig?.isWritingUsable, isTrue);
 
     await tester.pumpWidget(

@@ -173,28 +173,31 @@ class AppController extends ChangeNotifier {
       await NotificationService.cancel(13);
       return;
     }
-    if (settings.autoGenerate) {
+    if (settings.readingReminder) {
       await NotificationService.scheduleDaily(
         11,
-        '今日阅读',
-        '打开温故查看今天的阅读练习',
+        '今天的阅读',
+        '还没做阅读？来一篇，10 分钟就行。',
         settings.readingMinutes,
-      );
-      await NotificationService.scheduleDaily(
-        12,
-        '今日写作',
-        '打开温故查看今天的写作素材',
-        settings.writingMinutes,
       );
     } else {
       await NotificationService.cancel(11);
+    }
+    if (settings.writingReminder) {
+      await NotificationService.scheduleDaily(
+        12,
+        '写作素材',
+        '今天的素材可以生成了，来看看？',
+        settings.writingMinutes,
+      );
+    } else {
       await NotificationService.cancel(12);
     }
     if (settings.studyReminder) {
       await NotificationService.scheduleDaily(
         13,
-        '该复习了',
-        '今天的单词还在等你',
+        '错词在等你',
+        '花 10 分钟，把今天的错词过一遍？',
         settings.studyMinutes,
       );
     } else {
@@ -213,38 +216,46 @@ class AppController extends ChangeNotifier {
       var settings = _pushSettings;
       final messages = <String>[];
 
-      if (settings.autoGenerate &&
-          Platform.isWindows &&
-          minutes >= settings.readingMinutes &&
+      if (minutes >= settings.readingMinutes &&
           settings.lastReadingDate != today) {
         final config = _aiConfig ?? await AiConfig.load();
-        if (config.isReadingUsable) {
+        final canGenerate =
+            settings.autoGenerate &&
+            Platform.isWindows &&
+            config.isReadingUsable;
+        if (canGenerate) {
           try {
             if (!_createdToday(_article?.createdAt, now)) {
               await generateArticle(ExerciseType.reading);
-              messages.add('今日阅读已生成');
+              messages.add('今天的阅读已经准备好了');
             }
           } catch (error) {
             debugPrint('自动生成阅读失败：$error');
           }
+        } else if (settings.readingReminder) {
+          messages.add('今天还没做阅读，来一篇？');
         }
         settings = settings.copyWith(lastReadingDate: today);
       }
 
-      if (settings.autoGenerate &&
-          Platform.isWindows &&
-          minutes >= settings.writingMinutes &&
+      if (minutes >= settings.writingMinutes &&
           settings.lastWritingDate != today) {
         final config = _aiConfig ?? await AiConfig.load();
-        if (config.isWritingUsable) {
+        final canGenerate =
+            settings.autoGenerate &&
+            Platform.isWindows &&
+            config.isWritingUsable;
+        if (canGenerate) {
           try {
             if (!_createdToday(_writingLesson?.createdAt, now)) {
               await generateWriting();
-              messages.add('今日写作已生成');
+              messages.add('今天的写作素材已经准备好了');
             }
           } catch (error) {
             debugPrint('自动生成写作失败：$error');
           }
+        } else if (settings.writingReminder) {
+          messages.add('今天的写作素材可以生成了，来看看？');
         }
         settings = settings.copyWith(lastWritingDate: today);
       }
@@ -252,7 +263,7 @@ class AppController extends ChangeNotifier {
       if (settings.studyReminder &&
           minutes >= settings.studyMinutes &&
           settings.lastStudyDate != today) {
-        messages.add('该复习今天的单词了');
+        messages.add('错词在等你，花 10 分钟过一遍？');
         settings = settings.copyWith(lastStudyDate: today);
       }
 
@@ -465,7 +476,7 @@ class AppController extends ChangeNotifier {
       try {
         await sync.deleteRowForever('words', id);
       } catch (error) {
-        throw GenerationException('彻底删除需要联网，请稍后再试。');
+        throw GenerationException('彻底删除要先联网，稍后再试？');
       }
     }
     await _repository.hardDeleteWord(id);
@@ -478,7 +489,7 @@ class AppController extends ChangeNotifier {
       try {
         await sync.deleteRowForever('favorites', id);
       } catch (error) {
-        throw GenerationException('彻底删除需要联网，请稍后再试。');
+        throw GenerationException('彻底删除要先联网，稍后再试？');
       }
     }
     await _favoritesRepo.hardDelete(id);
@@ -805,7 +816,7 @@ class AppController extends ChangeNotifier {
     int units = 1,
   }) async {
     if (!signedIn) {
-      throw FreeCreditsUnavailable('免费积分需要先登录账号（设置 → AI 与云同步）。');
+      throw FreeCreditsUnavailable('免费积分要先登录（设置 → 同步与账号）。');
     }
     await CloudConfig.initializeClient();
     final response = await CloudConfig.client.functions.invoke(
@@ -834,7 +845,7 @@ class AppController extends ChangeNotifier {
       final content = data['content'];
       if (content is String && content.trim().isNotEmpty) return content;
     }
-    throw GenerationException('免费生成失败（${response.status}），请稍后再试');
+    throw GenerationException('免费生成没成功（HTTP ${response.status}），稍后再试？');
   }
 
   /// 还有免费积分时先扣积分，不足再回落到自己的 Key。
@@ -899,7 +910,7 @@ class AppController extends ChangeNotifier {
         text.contains('connection abort') ||
         text.contains('ClientException') ||
         text.contains('SocketException')) {
-      return GenerationException('免费生成连接中断，可能是网络波动或生成超时，请重试。');
+      return GenerationException('网络好像断了一下，再试一次？');
     }
     return GenerationException(text);
   }
@@ -1089,7 +1100,7 @@ class AppController extends ChangeNotifier {
       throw GenerationException(data['error'].toString());
     }
     if (response.status != 200) {
-      throw GenerationException('注销失败（${response.status}），请稍后再试。');
+      throw GenerationException('注销没成功（HTTP ${response.status}），稍后再试？');
     }
 
     await _database.wipeAll();
@@ -1135,7 +1146,7 @@ class AppController extends ChangeNotifier {
       free: () => _invokeFree('enrich', system, word),
       own: () async {
         final enriched = await WordEnricher(config: config).enrich(word);
-        if (enriched == null) throw GenerationException('查词失败，请重试');
+        if (enriched == null) throw GenerationException('这次没查到，再试一次？');
         await AiConfig.recordUsage(kind: 'enrich');
         return jsonEncode({
           'phonetic': enriched.phonetic,
@@ -1150,10 +1161,10 @@ class AppController extends ChangeNotifier {
     final start = text.indexOf('{');
     final end = text.lastIndexOf('}');
     if (start < 0 || end <= start) {
-      throw GenerationException('查词失败，请重试');
+      throw GenerationException('这次没查到，再试一次？');
     }
     final decoded = jsonDecode(text.substring(start, end + 1));
-    if (decoded is! Map) throw GenerationException('查词失败，请重试');
+    if (decoded is! Map) throw GenerationException('这次没查到，再试一次？');
     return DictionaryEntry(
       word: word,
       phonetic: (decoded['phonetic'] ?? '').toString(),
@@ -1225,7 +1236,7 @@ class AppController extends ChangeNotifier {
     List<String> translations,
   ) async {
     if (translations.isEmpty) {
-      throw GenerationException('没有拿到译文，请重试。');
+      throw GenerationException('这次没拿到译文，再试一次？');
     }
     final buffer = StringBuffer(extras.body);
     if (extras.bank.isNotEmpty) {
@@ -1298,7 +1309,7 @@ class AppController extends ChangeNotifier {
       throw GenerationException('先在设置里填好 AI 接口，再发布外刊。');
     }
     if (!signedIn) {
-      throw GenerationException('发布外刊需要先登录（内容要写到云端）。');
+      throw GenerationException('发布外刊要先登录（内容要写到云端）');
     }
 
     final day = _day(DateTime.now().add(Duration(days: tomorrow ? 1 : 0)));

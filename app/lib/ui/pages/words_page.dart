@@ -90,7 +90,7 @@ class _WordsPageState extends State<WordsPage> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('删除失败：$error')));
+          .showSnackBar(SnackBar(content: Text('没能删除：$error，稍后再试一次？')));
     }
   }
 
@@ -395,12 +395,12 @@ class _WordsPageState extends State<WordsPage> {
       final word = await widget.controller.addWord(result.$1, note: result.$2);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(word == null ? '请输入有效单词' : '已保存 ${word.word}')),
+        SnackBar(content: Text(word == null ? '这个词好像不太对，换一个试试？' : '已保存 ${word.word}')),
       );
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('添加失败：$error')));
+          .showSnackBar(SnackBar(content: Text('没能添加：$error')));
     }
   }
 
@@ -411,7 +411,7 @@ class _WordsPageState extends State<WordsPage> {
         .toList(growable: false);
     if (missing.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('所有单词都已经有音标和释义了')),
+        const SnackBar(content: Text('每个词都有音标和释义啦')),
       );
       return;
     }
@@ -486,7 +486,7 @@ class _WordsPageState extends State<WordsPage> {
         SnackBar(
           content: Text(
             updated == 0
-                ? '没有补到新内容，请稍后再试'
+                ? '这次没补到新内容，稍后再试？'
                 : '补全完成：更新 $updated 个词',
           ),
         ),
@@ -495,7 +495,7 @@ class _WordsPageState extends State<WordsPage> {
       closeProgress();
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('补全失败：$error')));
+          .showSnackBar(SnackBar(content: Text('这次没补全：$error，稍后再试？')));
     }
   }
 
@@ -522,7 +522,7 @@ class _WordsPageState extends State<WordsPage> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('导入失败：$error')));
+          .showSnackBar(SnackBar(content: Text('这次没导入成功：$error')));
     }
   }
 }

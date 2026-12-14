@@ -69,7 +69,7 @@ void main() {
 
     await tester.tap(find.text('练习与 AI'));
     await tester.pumpAndSettle();
-    expect(find.text('AI 出题'), findsOneWidget);
+    expect(find.text('AI 连接'), findsOneWidget);
 
     await database.close();
   });

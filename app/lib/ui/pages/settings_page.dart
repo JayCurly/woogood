@@ -8,6 +8,7 @@ import '../theme/app_spacing.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ai_settings_card.dart';
 import '../widgets/cloud_sync_card.dart';
+import '../widgets/free_credits_card.dart';
 import '../widgets/nav_order_card.dart';
 import '../widgets/push_settings_card.dart';
 import '../widgets/review_keys_card.dart';
@@ -60,9 +61,11 @@ class SettingsPage extends StatelessWidget {
                 ListView(
                   padding: const EdgeInsets.all(AppSpacing.page),
                   children: [
-                    AiSettingsCard(controller: controller),
+                    FreeCreditsCard(controller: controller),
                     const SizedBox(height: AppSpacing.section),
-                    const _UsageHelpCard(),
+                    ExamLevelCard(controller: controller),
+                    const SizedBox(height: AppSpacing.section),
+                    AiSettingsCard(controller: controller),
                   ],
                 ),
               ),
@@ -160,7 +163,26 @@ class SettingsPage extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: AppSpacing.section),
-                    const _DataInfoCard(),
+                    Card(
+                      child: ListTile(
+                        leading: const Icon(Icons.menu_book_outlined),
+                        title: const Text('使用说明与词库'),
+                        subtitle: const Text('账号、积分、两个 Key、词库来源'),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => _open(
+                          context,
+                          '使用说明与词库',
+                          ListView(
+                            padding: const EdgeInsets.all(AppSpacing.page),
+                            children: const [
+                              _UsageHelpCard(),
+                              SizedBox(height: AppSpacing.section),
+                              _DataInfoCard(),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
                   ],
                 ),
               ),
