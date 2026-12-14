@@ -6,8 +6,8 @@
 ## 当前版本
 
 - 源码版本：`1.5.0-beta.4+25`（更新通道修复、学习页空白修复、桌面端多选）
-- 已发布：<https://github.com/JayCurly/woogood/releases/tag/v1.5.0-beta.3>
-  （Pre-release，arm64 24.96 MB / armeabi-v7a 22.96 MB，versionCode 2024 / 1024）
+- 已发布：<https://github.com/JayCurly/woogood/releases/tag/v1.5.0-beta.4>
+  （Pre-release，arm64 24.96 MB / armeabi-v7a 22.96 MB，versionCode 2025 / 1025）
 - Windows：已构建 `app/build/windows/x64/runner/Release/Wengu.exe`（beta.4）
 - 上一版：`1.5.0-beta.2+23`（积分制、账号分库）
 - 签名：发布密钥 `CN=Wengu, OU=Personal, O=Wengu, L=Beijing, ST=Beijing, C=CN`
