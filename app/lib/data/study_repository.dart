@@ -504,6 +504,7 @@ class StudyRepository {
       plannedWords: queue.length,
       plannedNewWords: plannedNewWords,
       actualNewWords: reviewedNewToday + plannedNewWords,
+      reviewedNewWords: reviewedNewToday,
       estimatedMinutes: queue.isEmpty
           ? 0
           : max(1, (queue.length * averageSeconds / 60).ceil()),
@@ -989,7 +990,12 @@ class StudyRepository {
 
     final selected = dueCards.take(limit).toList();
     final remainingSlots = limit - selected.length;
-    if (remainingSlots <= 0 || settings.maxNewWords <= 0) return selected;
+    // 每天的新词额度要扣掉今天已经复习过的新词，避免反复补新词。
+    final reviewedNewToday = await _reviewedNewTodayCount();
+    final newQuota = max(0, settings.maxNewWords - reviewedNewToday);
+    if (remainingSlots <= 0 || newQuota <= 0) {
+      return _orderQueue(selected, settings);
+    }
 
     final newJoined = _database.select(_database.words).join([
       innerJoin(
@@ -1030,7 +1036,7 @@ class StudyRepository {
       return left.word.word.compareTo(right.word.word);
     });
 
-    selected.addAll(newCards.take(min(remainingSlots, settings.maxNewWords)));
+    selected.addAll(newCards.take(min(remainingSlots, newQuota)));
     return _orderQueue(selected, settings);
   }
 

@@ -234,6 +234,95 @@ JSON 格式：
   String buildUserPrompt() =>
       '请生成一组新的${readingTypeLabel(_level, _type)}练习，主题不要与常见真题重复。';
 
+  /// 第一步：只生成文章和逐段翻译。
+  String buildArticleSystemPrompt() =>
+      '$_systemPrompt\n'
+      '重要：这次只生成文章部分。JSON 只包含 title、body、instructions（如有）、'
+      'wordBank（如有）、translations；绝对不要输出 questions。';
+
+  String buildArticleUserPrompt() => buildUserPrompt();
+
+  /// 第二步：基于已经生成的文章出题。
+  String buildQuestionsSystemPrompt() {
+    final label = readingTypeLabel(_level, _type);
+    final count = _expectedQuestionCount;
+    final specifics = switch (_type) {
+      ExerciseType.reading =>
+        '每题 4 个选项（A-D）；题型从细节、推断、主旨、态度、词义里搭配；主旨题放最后；'
+            '干扰项用偷换概念、扩大范围、因果倒置、过度推断；不要出现“以上都对/都不对”。',
+      ExerciseType.cloze =>
+        '每题 4 个选项，词性一致；对应正文的 (1)-(20)；evidence 填该空所在整句；'
+            'explanation 说明为什么不选另外三个。',
+      ExerciseType.bankedCloze =>
+        '每题选项固定为 15 个字母 ["A"..."O"]，不要写单词；10 个答案互不重复；'
+            'evidence 填该空所在整句；explanation 说明词义、词性和搭配。',
+      ExerciseType.matching =>
+        '选项使用正文段落的字母编号（A、B、C…），数量与段落数一致；10 题答案互不重复；'
+            'evidence 填对应段落的首句。',
+      ExerciseType.newType =>
+        '每题 7 个选项（A-G）；对应正文的 [41]-[45]；5 个答案互不重复；'
+            'evidence 填对应空白前后的原句。',
+    };
+    return '''
+你是${_level.examName}命题专家。根据用户给出的$label文章，出 $count 道题。
+
+要求：
+1. 只依据这篇文章，不要改写文章，不要添加文章没有的信息。
+2. 恰好 $count 道题，顺序与行文顺序一致。
+3. $specifics
+4. explanation 用中文，说明正确依据和干扰项问题。
+5. 只输出 JSON，不要 markdown，不要解释性文字。
+
+JSON：
+{"questions":[{"stem":"题干","options":["选项A","选项B"],"answer":0,"evidence":"原文依据","explanation":"中文解析"}]}
+''';
+  }
+
+  String buildQuestionsUserPrompt(Map<String, dynamic> article) {
+    final body = (article['body'] ?? '').toString().trim();
+    final instructions = (article['instructions'] ?? '').toString().trim();
+    final buffer = StringBuffer('文章正文：\n$body\n');
+    if (instructions.isNotEmpty) {
+      buffer.write('\n题目说明：$instructions\n');
+    }
+    buffer.write('\n请根据这篇文章出题。');
+    return buffer.toString();
+  }
+
+  /// 解析第一步的文章部分，要求逐段翻译齐全。
+  Map<String, dynamic> parseArticle(String raw) {
+    final payload = _parse(raw);
+    final title = (payload['title'] as String? ?? '').trim();
+    final body = (payload['body'] as String? ?? '').trim();
+    if (title.isEmpty || body.isEmpty) {
+      throw GenerationException('这次生成的内容缺少标题或正文，已丢弃。');
+    }
+    if (_readTranslations(payload, body).isEmpty) {
+      throw GenerationException('这次没有拿到逐段中文翻译，已丢弃。');
+    }
+    return payload;
+  }
+
+  List<dynamic> parseQuestions(String raw) {
+    final payload = _parse(raw);
+    final questions = payload['questions'];
+    if (questions is! List || questions.length != _expectedQuestionCount) {
+      throw GenerationException(
+        '题目数量应为 $_expectedQuestionCount 道，实际为 '
+        '${questions is List ? questions.length : 0} 道，已丢弃。',
+      );
+    }
+    return questions;
+  }
+
+  /// 两部分都拿到后一次性入库，避免留下“有文章没题目”的半成品。
+  Future<ReadingArticle> persistSplit(
+    Map<String, dynamic> article,
+    List<dynamic> questions,
+  ) {
+    return _persist({...article, 'questions': questions});
+  }
+
   /// 免费生成拿到模型原始输出后，复用同一套校验与落库逻辑。
   Future<ReadingArticle> persistContent(String raw) async {
     final payload = _parse(raw);
@@ -248,9 +337,17 @@ JSON 格式：
     if (!_config.isReadingUsable) {
       throw GenerationException('阅读类练习未启用，或接口配置不完整。请到设置页检查。');
     }
-    final content = await _request(_systemPrompt);
+    var content = await _request(_systemPrompt);
+    Map<String, dynamic> payload;
+    try {
+      payload = _parse(content);
+    } on GenerationException {
+      content = await _request(
+        '$_systemPrompt\n上一次输出不是合法 JSON。请只输出 JSON，不要解释。',
+      );
+      payload = _parse(content);
+    }
     await AiConfig.recordUsage();
-    final payload = _parse(content);
     return _persist(payload);
   }
 
@@ -272,6 +369,7 @@ JSON 格式：
                 },
               ],
               'temperature': 0.8,
+              'max_tokens': 8000,
             }),
           )
           .timeout(const Duration(seconds: 240));
@@ -315,7 +413,7 @@ JSON 格式：
     try {
       decoded = jsonDecode(text.substring(start, end + 1));
     } on FormatException {
-      throw GenerationException('模型返回的 JSON 无法解析。');
+      throw GenerationException('这次生成的内容格式不对，再试一次？');
     }
     if (decoded is! Map<String, dynamic>) {
       throw GenerationException('模型返回的 JSON 结构不正确。');

@@ -22,6 +22,7 @@ const COST: Record<string, number> = {
   writing: 5,
   translate: 1,
   enrich: 1,
+  reading_questions: 0,
 };
 
 const cors = {
@@ -143,6 +144,39 @@ Deno.serve(async (req) => {
   const kind = String(body.kind ?? "");
   const units = Math.max(1, Math.min(Number(body.units ?? 1) || 1, 20));
   const cost = (COST[kind] ?? 1) * (kind === "enrich" ? units : 1);
+  const deferCharge = body.deferCharge === true;
+
+  if (action === "charge") {
+    if (isPublisher) return reply({ credits: -1, unlimited: true });
+    const row = await ensureDay();
+    if (!row) {
+      return reply({ error: "积分记录初始化失败，稍后重试？", code: "internal" });
+    }
+    const { data: balance, error } = await admin.rpc("free_credits_consume", {
+      p_user: user.id,
+      p_day: day,
+      p_cost: cost,
+      p_cap: GLOBAL_DAILY_CAP,
+    });
+    if (error) return reply({ error: error.message, code: "internal" });
+    const value = Number(balance);
+    if (value === -1) {
+      return reply({
+        error: "今天的免费积分已经被大家用完了，明天再来，或在设置里填自己的 AI Key。",
+        code: "daily_cap",
+        credits: 0,
+      });
+    }
+    if (value === -2) {
+      return reply({
+        error: "今天的免费积分用完了（阅读/写作 5 分，补词/翻译 1 分，每天 0 点恢复）。",
+        code: "credits_exhausted",
+        credits: Math.max((row.granted ?? 0) - (row.used ?? 0), 0),
+      });
+    }
+    return reply({ credits: Math.max(value, 0) });
+  }
+
   const systemPrompt = String(body.systemPrompt ?? "");
   const userPrompt = String(body.userPrompt ?? "");
   if (!systemPrompt || !userPrompt) {
@@ -150,7 +184,7 @@ Deno.serve(async (req) => {
   }
 
   let charged = 0;
-  if (!isPublisher) {
+  if (!isPublisher && !deferCharge) {
     const row = await ensureDay();
     if (!row) return reply({ error: "积分记录初始化失败，请稍后重试。", code: "internal" }, 500);
     const { data: balance, error } = await admin.rpc("free_credits_consume", {
@@ -220,6 +254,7 @@ Deno.serve(async (req) => {
           { role: "user", content: userPrompt },
         ],
         temperature: 0.7,
+        max_tokens: 8000,
       }),
       signal: controller.signal,
     });

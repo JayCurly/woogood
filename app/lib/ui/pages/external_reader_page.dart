@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app_controller.dart';
@@ -34,6 +35,30 @@ class _ExternalReaderPageState extends State<ExternalReaderPage> {
   var _segmentMode = false;
   var _speaking = false;
   var _progress = 0.0;
+
+  String _sourceLabel(String source) {
+    final parts = source.split(' · ');
+    if (parts.length >= 3 && parts.last.startsWith('http')) {
+      return parts.take(parts.length - 1).join(' · ');
+    }
+    return source;
+  }
+
+  String? _sourceUrl(String source) {
+    final parts = source.split(' · ');
+    if (parts.isEmpty) return null;
+    final last = parts.last.trim();
+    return last.startsWith('http') ? last : null;
+  }
+
+  Future<void> _copySource(String source) async {
+    final url = _sourceUrl(source);
+    if (url == null) return;
+    await Clipboard.setData(ClipboardData(text: url));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('原文链接已复制')));
+  }
 
   ExternalPost get _post => widget.post;
 
@@ -225,9 +250,22 @@ class _ExternalReaderPageState extends State<ExternalReaderPage> {
                 style: Theme.of(context).textTheme.headlineSmall,
               ),
               const SizedBox(height: 6),
-              Text(
-                '${_post.day} · ${_post.wordCount} 词 · ${_post.source}',
-                style: Theme.of(context).textTheme.bodySmall,
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '${_post.day} · ${_post.wordCount} 词 · ${_sourceLabel(_post.source)}',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
+                  if (_sourceUrl(_post.source) != null)
+                    IconButton(
+                      tooltip: '复制原文链接',
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => _copySource(_post.source),
+                      icon: const Icon(Icons.link, size: 18),
+                    ),
+                ],
               ),
               const Divider(height: 28),
               if ((_showChinese || _segmentMode) &&

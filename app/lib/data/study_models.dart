@@ -187,6 +187,7 @@ class TodaySummary {
     required this.plannedWords,
     required this.plannedNewWords,
     required this.actualNewWords,
+    required this.reviewedNewWords,
     required this.estimatedMinutes,
     required this.reviewEnabled,
     required this.readingEnabled,
@@ -205,6 +206,9 @@ class TodaySummary {
 
   /// 今天实际安排的新词：已复习的新词 + 剩余队列里的新词。
   final int actualNewWords;
+
+  /// 今天已经复习过的新词数。
+  final int reviewedNewWords;
 
   final int estimatedMinutes;
   final bool reviewEnabled;

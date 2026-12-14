@@ -30,6 +30,7 @@ import 'services/display_preferences.dart';
 import 'services/exam_level.dart';
 import 'services/free_credits.dart';
 import 'services/nav_preferences.dart';
+import 'services/news_source.dart';
 import 'services/notification_service.dart';
 import 'services/pronunciation_service.dart';
 import 'services/push_preferences.dart';
@@ -892,6 +893,7 @@ class AppController extends ChangeNotifier {
     String systemPrompt,
     String userPrompt, {
     int units = 1,
+    bool deferCharge = false,
   }) async {
     if (!signedIn) {
       throw FreeCreditsUnavailable('免费积分要先登录（设置 → 同步与账号）。');
@@ -907,6 +909,7 @@ class AppController extends ChangeNotifier {
           'units': units,
           'systemPrompt': systemPrompt,
           'userPrompt': userPrompt,
+          'deferCharge': deferCharge,
         },
       );
     } on FunctionException catch (error) {
@@ -973,28 +976,104 @@ class AppController extends ChangeNotifier {
     _generatingArticle = true;
     notifyListeners();
     try {
-      final content = await _invokeFree(
+      final credits = _freeCredits;
+      if (credits != null &&
+          !credits.unlimited &&
+          credits.credits < FreeCreditRules.readingCost) {
+        throw FreeCreditsUnavailable(
+          '今天的免费积分用完了（阅读一次 5 分，每天 0 点恢复）。',
+          exhausted: true,
+        );
+      }
+
+      // 第一步：文章 + 逐段翻译。
+      final articlePayload = await _invokeFreeJson(
         'reading',
-        generator.buildSystemPrompt(),
-        generator.buildUserPrompt(),
+        generator.buildArticleSystemPrompt,
+        generator.buildArticleUserPrompt,
+        generator.parseArticle,
+        deferCharge: true,
       );
-      final article = await generator.persistContent(content);
+
+      // 第二步：题目 + 解析。
+      final questions = await _invokeFreeJson(
+        'reading_questions',
+        generator.buildQuestionsSystemPrompt,
+        () => generator.buildQuestionsUserPrompt(articlePayload),
+        generator.parseQuestions,
+        deferCharge: true,
+      );
+
+      // 两部分都成功才扣分、入库。
+      await _chargeFree('reading');
+      final article = await generator.persistSplit(articlePayload, questions);
       _article = article;
       await _refreshReading();
       _article = article;
-      if (parseArticleBody(article.body).translations.isEmpty) {
-        try {
-          await translateArticle(article);
-        } catch (_) {
-          // 自动补译文失败不阻塞文章生成，用户可以稍后手动点「生成翻译」。
-        }
-      }
       return _article ?? article;
     } catch (error) {
       _throwFriendlyFree(error);
     } finally {
       _generatingArticle = false;
       notifyListeners();
+    }
+  }
+
+  /// 调免费生成并解析；解析失败时把「只输出 JSON」再交代一次后重试。
+  Future<T> _invokeFreeJson<T>(
+    String kind,
+    String Function() system,
+    String Function() user,
+    T Function(String) parse, {
+    bool deferCharge = false,
+  }) async {
+    var content = await _invokeFree(
+      kind,
+      system(),
+      user(),
+      deferCharge: deferCharge,
+    );
+    try {
+      return parse(content);
+    } on GenerationException {
+      content = await _invokeFree(
+        kind,
+        '${system()}\n上一次输出不是合法 JSON。请只输出合法 JSON，不要解释。',
+        user(),
+        deferCharge: deferCharge,
+      );
+      return parse(content);
+    }
+  }
+
+  /// 两部分都成功后再扣分，避免生成失败也扣积分。
+  Future<void> _chargeFree(String kind, {int units = 1}) async {
+    if (!signedIn) return;
+    await CloudConfig.initializeClient();
+    late final FunctionResponse response;
+    try {
+      response = await CloudConfig.client.functions.invoke(
+        'free-generate',
+        body: {'action': 'charge', 'kind': kind, 'units': units},
+      );
+    } on FunctionException catch (error) {
+      final details = error.details;
+      if (details is Map && details['error'] != null) {
+        throw FreeCreditsUnavailable(details['error'].toString());
+      }
+      throw FreeCreditsUnavailable('扣积分时连不上服务器，稍后再试？');
+    }
+    final data = response.data;
+    if (data is Map) {
+      final state = FreeCreditState.fromJson(data);
+      if (state != null) {
+        _freeCredits = state;
+        notifyListeners();
+      }
+      final error = data['error'];
+      if (error != null) {
+        throw FreeCreditsUnavailable(error.toString());
+      }
     }
   }
 
@@ -1389,7 +1468,10 @@ class AppController extends ChangeNotifier {
   }
 
   /// 发布今日外刊：3 篇新闻 + 1 篇故事，只有登录的发布者会调用。
-  Future<int> publishDailyPosts({bool tomorrow = false}) async {
+  /// 抓新闻并改写，返回待发布的 4 篇（3 新闻 + 1 故事）；不写云端。
+  Future<List<DailyPostDraft>> buildExternalDrafts({
+    required bool tomorrow,
+  }) async {
     final config = _aiConfig ?? await AiConfig.load();
     if (!config.isConfigured) {
       throw GenerationException('先在设置里填好 AI 接口，再发布外刊。');
@@ -1400,17 +1482,44 @@ class AppController extends ChangeNotifier {
 
     final day = _day(DateTime.now().add(Duration(days: tomorrow ? 1 : 0)));
     final generator = DailyPostGenerator(config: config);
+    final avoidTitles = {for (final post in _externalPosts) post.title};
+    final candidates = await NewsSource.fetch(
+      limit: 12,
+      avoidTitles: avoidTitles,
+    );
+    if (candidates.isEmpty) {
+      throw GenerationException('这次没抓到新闻，检查网络后再试？');
+    }
+
     final drafts = <DailyPostDraft>[];
-    for (var index = 0; index < 3; index++) {
-      drafts.add(
-        await generator.generate(
-          news: true,
-          index: index,
-          id: '$day-news-$index',
+    final usedTopics = <String>{};
+    for (final candidate in candidates) {
+      if (drafts.length >= 3) break;
+      if (usedTopics.contains(candidate.topic)) continue;
+      try {
+        final draft = await generator.rewriteNews(
+          candidate,
+          id: '$day-news-${drafts.length}',
           day: day,
-        ),
+          index: drafts.length,
+        );
+        if (draft.warnings.isNotEmpty) {
+          debugPrint('新闻未通过事实检查：${draft.warnings.join('；')}');
+          continue;
+        }
+        usedTopics.add(candidate.topic);
+        drafts.add(draft);
+      } catch (error) {
+        debugPrint('改写新闻失败：$error');
+      }
+    }
+
+    if (drafts.length < 3) {
+      throw GenerationException(
+        '今天只有 ${drafts.length} 条新闻通过事实检查，还不够 3 条；稍后再试或换一批新闻。',
       );
     }
+
     drafts.add(
       await generator.generate(
         news: false,
@@ -1419,7 +1528,12 @@ class AppController extends ChangeNotifier {
         day: day,
       ),
     );
+    return drafts;
+  }
 
+  /// 把预览确认过的外刊写入云端和本机。
+  Future<int> uploadExternalDrafts(List<DailyPostDraft> drafts) async {
+    if (drafts.isEmpty) return 0;
     await CloudConfig.initializeClient();
     await CloudConfig.client.from('daily_posts').upsert([
       for (final draft in drafts) draft.toRemote(),

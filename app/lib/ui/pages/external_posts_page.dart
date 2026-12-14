@@ -1,7 +1,10 @@
+import 'dart:io';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../app_controller.dart';
 import '../../data/daily_post_repository.dart';
+import '../../services/daily_post_generator.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_theme.dart';
 import 'external_reader_page.dart';
@@ -50,9 +53,10 @@ class _ExternalPostsPageState extends State<ExternalPostsPage> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('发布外刊'),
-        content: const Text(
+        content: Text(
           '「准备明天」会按明天的日期生成并上传，今天不会显示，第二天自动出现。\n'
-          '大约需要 1–3 分钟。',
+          '大约需要 1–3 分钟。'
+          '${Platform.isAndroid ? '\n\n发布需要联网和 AI 生成，请保持温故在前台；建议在电脑上发布。' : ''}',
         ),
         actions: [
           TextButton(
@@ -81,25 +85,47 @@ class _ExternalPostsPageState extends State<ExternalPostsPage> {
           children: [
             CircularProgressIndicator(),
             SizedBox(width: 16),
-            Expanded(child: Text('正在生成并上传，请不要关闭 App…')),
+            Expanded(
+              child: Text('正在抓取新闻并改写，请保持温故在前台，可以先去外刊看看…'),
+            ),
           ],
         ),
       ),
     );
+
+    List<DailyPostDraft> drafts;
     try {
-      final count = await widget.controller.publishDailyPosts(
+      drafts = await widget.controller.buildExternalDrafts(
         tomorrow: tomorrow,
       );
+    } catch (error) {
       if (!mounted) return;
-      Navigator.of(context).pop();
+      Navigator.of(context, rootNavigator: true).pop();
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('这次没生成成功：$error')));
+      return;
+    }
+    if (!mounted) return;
+    Navigator.of(context, rootNavigator: true).pop();
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => _DraftPreviewDialog(drafts: drafts),
+    );
+    if (confirmed != true || !mounted) return;
+
+    try {
+      final count = await widget.controller.uploadExternalDrafts(drafts);
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(tomorrow ? '已准备明天 $count 篇' : '已发布 $count 篇')),
       );
     } catch (error) {
       if (!mounted) return;
-      Navigator.of(context).pop();
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('发布失败：$error')));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('这次没发布成功：$error')));
     }
   }
 
@@ -458,6 +484,102 @@ class _Kicker extends StatelessWidget {
         fontWeight: FontWeight.w700,
         color: color,
       ),
+    );
+  }
+}
+
+/// 发布前预览：看改写后的标题、摘要、来源和自查提醒。
+class _DraftPreviewDialog extends StatelessWidget {
+  const _DraftPreviewDialog({required this.drafts});
+
+  final List<DailyPostDraft> drafts;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return AlertDialog(
+      title: const Text('发布前预览'),
+      content: SizedBox(
+        width: 640,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: 520),
+          child: ListView.separated(
+            shrinkWrap: true,
+            itemCount: drafts.length,
+            separatorBuilder: (_, _) => const Divider(height: 20),
+            itemBuilder: (context, index) {
+              final draft = drafts[index];
+              final isStory = draft.kind == 'story';
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: scheme.primary.withValues(alpha: 0.10),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          isStory ? '故事' : '新闻',
+                          style: TextStyle(fontSize: 11, color: scheme.primary),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          draft.source,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    draft.title,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  if (draft.summary.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      draft.summary,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                  const SizedBox(height: 4),
+                  Text(
+                    '${draft.wordCount} 词',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  if (draft.warnings.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      '⚠ ${draft.warnings.join('；')}',
+                      style: TextStyle(fontSize: 12, color: scheme.error),
+                    ),
+                  ],
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: const Text('取消'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(true),
+          child: const Text('发布'),
+        ),
+      ],
     );
   }
 }

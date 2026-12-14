@@ -36,6 +36,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    widget.controller.addListener(_onControllerChanged);
     widget.controller.setUsageSection(_selected);
     if (Platform.environment['FLUTTER_TEST'] == 'true') return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -67,6 +68,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    widget.controller.removeListener(_onControllerChanged);
     _pushTimer?.cancel();
     super.dispose();
   }
@@ -108,6 +110,12 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
               children: [
                 if (controller.busy)
                   const LinearProgressIndicator(minHeight: 2),
+                if (controller.generatingArticle)
+                  const _GeneratingBar(
+                    text: '正在生成阅读，请保持温故在前台，可以先去外刊看看',
+                  )
+                else if (controller.generatingWriting)
+                  const _GeneratingBar(text: '正在生成写作，请保持温故在前台'),
                 if (controller.reminderMessage case final message?)
                   MaterialBanner(
                     content: Text(message),
@@ -309,6 +317,26 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     }
   }
 
+  bool _wasGeneratingArticle = false;
+
+  void _onControllerChanged() {
+    final generating = widget.controller.generatingArticle;
+    final finished = _wasGeneratingArticle && !generating;
+    _wasGeneratingArticle = generating;
+    if (!finished || !mounted) return;
+    if (widget.controller.article == null) return;
+    if (_selected == NavSection.practice) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: const Text('阅读练习已生成'),
+        action: SnackBarAction(
+          label: '查看',
+          onPressed: () => _select(NavSection.practice),
+        ),
+      ),
+    );
+  }
+
   void _select(NavSection section) {
     setState(() {
       _selected = section;
@@ -362,7 +390,42 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   }
 }
 
-/// 手机底部导航：一行图标，长按拖动换位。
+/// 生成期间在顶部显示一条细提示，允许用户先去别的页面。
+class _GeneratingBar extends StatelessWidget {
+  const _GeneratingBar({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final primary = Theme.of(context).colorScheme.primary;
+    return Material(
+      color: primary.withValues(alpha: 0.08),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 14,
+              height: 14,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: primary,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                text,
+                style: TextStyle(fontSize: 12, color: primary),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
 class _MobileNavBar extends StatelessWidget {
   const _MobileNavBar({
     required this.sections,

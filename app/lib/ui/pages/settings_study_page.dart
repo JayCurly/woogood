@@ -236,7 +236,14 @@ class _StudyPlanSettingsState extends State<StudyPlanSettings> {
   String _newLine(TodaySummary? summary) {
     final cap = _maxNewWords;
     if (cap <= 0) return '今天不安排新词。';
+    final reviewed = summary?.reviewedNewWords ?? 0;
+    if (reviewed > cap) {
+      return '今天已复习 $reviewed 个新词（上限 $cap）。';
+    }
     final actual = summary?.actualNewWords ?? 0;
+    if (actual <= 0 && (summary?.newWords ?? 0) > 0) {
+      return '到期词较多，今天先复习旧词。想学新词，可以把每天最多复习调高。';
+    }
     if (actual >= cap) return '实际安排 $actual 个新词。';
     return '实际安排 $actual 个新词（上限 $cap）。';
   }

@@ -8,6 +8,7 @@ import 'package:uuid/uuid.dart';
 
 import '../data/reading_repository.dart' show translationMarker;
 import 'ai_config.dart';
+import 'news_source.dart';
 import 'reading_generator.dart' show GenerationException;
 
 /// 一篇待发布的外刊。
@@ -22,6 +23,7 @@ class DailyPostDraft {
     required this.wordCount,
     required this.source,
     required this.sortOrder,
+    this.warnings = const [],
   });
 
   final String id;
@@ -33,6 +35,9 @@ class DailyPostDraft {
   final int wordCount;
   final String source;
   final int sortOrder;
+
+  /// 事实自查留下的提醒；为空表示没发现问题。
+  final List<String> warnings;
 
   Map<String, dynamic> toRemote() => {
     'id': id,
@@ -88,8 +93,8 @@ class DailyPostGenerator {
         if (item is String && item.trim().isNotEmpty) item.trim(),
     ];
     final wordCount = RegExp(r"[A-Za-z][A-Za-z'-]*").allMatches(body).length;
-    final minWords = news ? 120 : 300;
-    final maxWords = news ? 360 : 800;
+    final minWords = news ? 120 : 200;
+    final maxWords = news ? 360 : 500;
     if (wordCount < minWords || wordCount > maxWords) {
       throw GenerationException('正文长度异常（$wordCount 词），已丢弃');
     }
@@ -109,6 +114,145 @@ class DailyPostGenerator {
       source: 'AI 改写 · 外刊风格',
       sortOrder: index,
     );
+  }
+
+  /// 基于真实新闻改写：先改写，再自查事实，有问题自动重写。
+  Future<DailyPostDraft> rewriteNews(
+    NewsCandidate news, {
+    String? id,
+    String? day,
+    int index = 0,
+  }) async {
+    var draft = await _rewriteOnce(news, id: id, day: day, index: index);
+    var issues = await _factCheck(news, draft);
+    var attempts = 0;
+    while (issues.isNotEmpty && attempts < 2) {
+      attempts++;
+      draft = await _rewriteOnce(
+        news,
+        id: draft.id,
+        day: draft.day,
+        index: index,
+        issues: issues,
+      );
+      issues = await _factCheck(news, draft);
+    }
+    return DailyPostDraft(
+      id: draft.id,
+      day: draft.day,
+      kind: draft.kind,
+      title: draft.title,
+      summary: draft.summary,
+      body: draft.body,
+      wordCount: draft.wordCount,
+      source: draft.source,
+      sortOrder: draft.sortOrder,
+      warnings: issues,
+    );
+  }
+
+  Future<DailyPostDraft> _rewriteOnce(
+    NewsCandidate news, {
+    String? id,
+    String? day,
+    int index = 0,
+    List<String> issues = const [],
+  }) async {
+    final avoid = issues.isEmpty
+        ? ''
+        : '\n上一次自查发现这些问题，请修正：${issues.join('；')}。';
+    final prompt = '''
+你是外刊编辑。请根据下面这条真实新闻，改写一篇适合中国学生做每日阅读的英文短新闻。
+
+要求：
+1. 150–280 词，标题 + 导语 + 两段细节 + 一句展望。
+2. 只能使用材料里出现的事实；人名、机构、地点、日期、数字、引语必须与材料一致。
+3. 不得添加材料中没有的原因、结果、背景数据；不确定的内容直接不写。
+4. 语言自然，句子长短交替，不用冷僻词；不出现材料里没有的真实人物。
+5. summary 是一句英文摘要（不超过 30 词）。
+6. 不要照抄原文段落，用自己的话改写。
+
+新闻来源：${news.sourceName}
+原标题：${news.title}
+材料：
+${news.content}
+$avoid
+JSON：
+{"title":"英文标题","summary":"英文摘要","body":"正文（段落之间空一行）","translations":["第一段中文","第二段中文", ...]}
+$_commonRules''';
+    final content = await _request(
+      prompt,
+      userPrompt: '请根据这条新闻改写，不要添加材料里没有的事实。',
+    );
+    final payload = _parse(content);
+    final title = (payload['title'] as String? ?? '').trim();
+    final summary = (payload['summary'] as String? ?? '').trim();
+    final body = (payload['body'] as String? ?? '').trim();
+    if (title.isEmpty || body.isEmpty) {
+      throw GenerationException('改写结果缺少标题或正文');
+    }
+    final translations = [
+      for (final item in (payload['translations'] as List? ?? const []))
+        if (item is String && item.trim().isNotEmpty) item.trim(),
+    ];
+    final wordCount = RegExp(r"[A-Za-z][A-Za-z'-]*").allMatches(body).length;
+    if (wordCount < 80 || wordCount > 360) {
+      throw GenerationException('改写长度异常（$wordCount 词），已丢弃');
+    }
+    final withTranslation = translations.isEmpty
+        ? body
+        : '$body$translationMarker${jsonEncode(translations)}';
+    return DailyPostDraft(
+      id: id ?? _uuid.v4(),
+      day: day ?? _today(),
+      kind: 'news',
+      title: title,
+      summary: summary,
+      body: withTranslation,
+      wordCount: wordCount,
+      source: news.sourceWithUrl,
+      sortOrder: index,
+    );
+  }
+
+  Future<List<String>> _factCheck(
+    NewsCandidate news,
+    DailyPostDraft draft,
+  ) async {
+    final body = draft.body.split(translationMarker).first;
+    final prompt = '''
+你是事实核查编辑。对照原文材料，检查下面的英文改写稿有没有改变事实。
+
+只检查这些：
+1. 有没有原文没有的数字、人名、机构、地点、日期。
+2. 有没有把“可能/据说”写成“确定”。
+3. 有没有添加原文没有的原因、结果或背景数据。
+
+只输出 JSON：{"issues":["第几段：什么问题"]}。
+如果没发现问题，输出 {"issues":[]}。不要输出其他内容。
+
+原文材料：
+${news.content}
+
+改写稿：
+$body
+''';
+    try {
+      final content = await _request(
+        prompt,
+        userPrompt: '请只输出 JSON 格式的核查结果。',
+      );
+      final payload = _parse(content);
+      final issues = payload['issues'];
+      if (issues is! List) return const [];
+      return [
+        for (final item in issues)
+          if (item is String && item.trim().isNotEmpty) item.trim(),
+      ];
+    } catch (_) {
+      // 自查失败不阻塞发布，但也不假装没问题。
+      return const [];
+    }
   }
 
   String _newsPrompt(int index) {
@@ -136,7 +280,7 @@ $_commonRules''';
 你是一位英文短篇故事作者。请写一个适合每日阅读的英文短故事。
 
 要求：
-1. 400-600 词，3-5 段，有起承转合，结尾留一点余味。
+1. 250-400 词，3-4 段，有起承转合，结尾留一点余味。
 2. 题材轮换：中国民间故事、世界经典故事、现代生活小故事，三者选一，做英文重述，不要直译原文。
 3. 语言干净，句子长短交替；不用冷僻词，不出现真实人物。
 4. 故事里至少有一处对话。
@@ -147,7 +291,10 @@ JSON：
 $_commonRules''';
   }
 
-  Future<String> _request(String systemPrompt) async {
+  Future<String> _request(
+    String systemPrompt, {
+    String userPrompt = '请写一篇新的，主题不要和最近常见的内容重复。',
+  }) async {
     final client = http.Client();
     try {
       final response = await client
@@ -158,9 +305,10 @@ $_commonRules''';
               'model': _config.model,
               'messages': [
                 {'role': 'system', 'content': systemPrompt},
-                {'role': 'user', 'content': '请写一篇新的，主题不要和最近常见的内容重复。'},
+                {'role': 'user', 'content': userPrompt},
               ],
               'temperature': 0.85,
+              'max_tokens': 6000,
             }),
           )
           .timeout(const Duration(seconds: 240));

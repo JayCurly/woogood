@@ -5,7 +5,7 @@
 
 ## 当前版本
 
-- 源码版本：`1.5.0-beta.7+28`（免费积分修复、背词顺序、每日时间表）
+- 源码版本：`1.5.0-beta.8+29`（阅读拆分生成、新词按天上限、外刊真实新闻）
 - 已发布：<https://github.com/JayCurly/woogood/releases/tag/v1.5.0-beta.7>
   （Pre-release，arm64 25.09 MB / armeabi-v7a 23.09 MB，versionCode 2028 / 1028）
 - Windows：已构建 `app/build/windows/x64/runner/Release/Wengu.exe`（beta.7）
@@ -60,6 +60,18 @@
 - **构建警告**：`flutter_tts` 仍使用 Kotlin Gradle Plugin，未来 Flutter 版本可能拒绝构建。
 
 ## 最近会话记录
+
+### 2026-12-14（1.5.0-beta.8：阅读拆分、新词上限、真实外刊）
+
+- 阅读生成拆成两步：全文+翻译 → 题目+解析；两部分都成功才入库、才扣 5 分。
+- Edge Function 加 `max_tokens`、`deferCharge` 和 `charge` 动作；JSON 解析失败自动重试一次。
+- 新词按天上限：`每日新词额度 = maxNewWords - 今天已复习的新词`；超出的历史数量如实显示。
+- 到期词占满名额时提示「到期词较多，先复习旧词」。
+- App 内后台生成条：切页面继续跑，完成后提示「阅读练习已生成」。
+- 外刊改为真实英文 RSS（CGTN / BBC / Guardian）→ 按题材去重 → 改写 → 事实自查 → 预览后发布。
+- 外刊来源显示名称、日期和原文链接（可复制）。
+- 手机发布提示保持前台，建议在电脑上发布。
+- 本地数据库沿用 schemaVersion 15（`newWordOrder`）。
 
 ### 2026-12-14（1.5.0-beta.7：免费积分修复、背词顺序、每日时间表）
 
