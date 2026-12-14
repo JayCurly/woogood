@@ -1,6 +1,7 @@
 // 构造函数使用公开参数名，并把依赖保存到私有字段。
 // ignore_for_file: prefer_initializing_formals
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -16,7 +17,6 @@ import 'data/daily_post_repository.dart';
 import 'data/dictionary_repository.dart';
 import 'data/favorites_repository.dart';
 import 'data/reading_repository.dart';
-import 'data/shanbay_definitions.dart';
 import 'data/study_models.dart';
 import 'data/study_repository.dart';
 import 'data/writing_repository.dart';
@@ -26,6 +26,7 @@ import 'services/cloud_config.dart';
 import 'services/daily_post_generator.dart';
 import 'services/display_preferences.dart';
 import 'services/exam_level.dart';
+import 'services/free_credits.dart';
 import 'services/nav_preferences.dart';
 import 'services/notification_service.dart';
 import 'services/pronunciation_service.dart';
@@ -77,6 +78,7 @@ class AppController extends ChangeNotifier {
   /// 云同步客户端通常在界面显示后才就绪，这里用来挂上去。
   void attachSync(SyncService sync) {
     _sync = sync;
+    unawaited(refreshFreeCredits());
     notifyListeners();
   }
 
@@ -118,6 +120,14 @@ class AppController extends ChangeNotifier {
   List<ExternalPost> _externalPosts = const [];
   bool _externalLoading = false;
   Set<String> _favoriteKeys = const {};
+  FreeCreditState? _freeCredits;
+  Timer? _activityTimer;
+  int _activeSeconds = 0;
+  bool _activeBonusClaimed = false;
+  String _activeDate = '';
+
+  /// 登录 / 退出后由外层会话接管：切换本机数据库，重建整个界面。
+  Future<void> Function(bool signedIn, String? userId)? onAuthChanged;
 
   bool get initializing => _initializing;
   bool get busy => _busy;
@@ -373,6 +383,7 @@ class AppController extends ChangeNotifier {
       _examLevel = await ExamLevelPreferences.load();
       _pushSettings = await PushPreferences.load();
       _externalPosts = await _dailyPosts.recent();
+      await _loadActivity();
       await _applyNotificationSchedule(_pushSettings);
       await refresh();
     } catch (error) {
@@ -624,36 +635,156 @@ class AppController extends ChangeNotifier {
   }
 
   // ---------------------------------------------------------------------------
-  // 免费额度（服务端 Edge Function 代理，Key 不出现在客户端）
+  // 免费积分（服务端 Edge Function 代理，Key 不出现在客户端）
+  //
+  // 规则：每天首次打开 +20，使用满 15 分钟 +10；
+  // 阅读/写作 5 分，补词按词 1 分，翻译每篇 1 分；
+  // 所有用户当天合计最多 300 分；发布者不扣分。
   // ---------------------------------------------------------------------------
+
+  FreeCreditState? get freeCredits => _freeCredits;
+
+  /// 免费积分是否还有余额（发布者视为不限）。
+  bool get hasFreeCredits =>
+      signedIn && (_freeCredits?.unlimited ?? false || (_freeCredits?.credits ?? 0) > 0);
+
+  int get freeCreditBalance => _freeCredits?.credits ?? 0;
+
+  /// 今天已累计的使用秒数，用于「满 15 分钟 +10」的展示。
+  int get activeSecondsToday => _activeSeconds;
+
+  Future<FreeCreditState?> refreshFreeCredits() async {
+    if (!signedIn) {
+      _freeCredits = null;
+      notifyListeners();
+      return null;
+    }
+    try {
+      await CloudConfig.initializeClient();
+      final response = await CloudConfig.client.functions.invoke(
+        'free-generate',
+        body: {'action': 'status'},
+      );
+      final state = FreeCreditState.fromJson(response.data);
+      if (state != null) {
+        _freeCredits = state;
+        notifyListeners();
+      }
+      return state;
+    } catch (error) {
+      debugPrint('读取免费积分失败：$error');
+      return null;
+    }
+  }
+
+  /// 每分钟累加一次在线时长；满 15 分钟时向服务端领一次活跃奖励。
+  Future<void> _tickActivity() async {
+    if (!signedIn) return;
+    final today = _dateKey(DateTime.now());
+    if (_activeDate != today) {
+      _activeDate = today;
+      _activeSeconds = 0;
+      _activeBonusClaimed = false;
+    }
+    _activeSeconds += 60;
+    await _saveActivity();
+    if (!_activeBonusClaimed && _activeSeconds >= FreeCreditRules.activeSeconds) {
+      await _claimActiveBonus();
+    }
+    notifyListeners();
+  }
+
+  Future<void> _claimActiveBonus() async {
+    if (!signedIn) return;
+    try {
+      await CloudConfig.initializeClient();
+      final response = await CloudConfig.client.functions.invoke(
+        'free-generate',
+        body: {'action': 'active', 'seconds': _activeSeconds},
+      );
+      final data = response.data;
+      final state = FreeCreditState.fromJson(data);
+      if (state != null) _freeCredits = state;
+      _activeBonusClaimed = true;
+      await _saveActivity();
+      notifyListeners();
+    } catch (error) {
+      debugPrint('领取活跃奖励失败：$error');
+    }
+  }
+
+  Future<void> _saveActivity() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('free_active_date', _activeDate);
+    await prefs.setInt('free_active_seconds', _activeSeconds);
+    await prefs.setBool('free_active_bonus', _activeBonusClaimed);
+  }
+
+  Future<void> _loadActivity() async {
+    final prefs = await SharedPreferences.getInstance();
+    final today = _dateKey(DateTime.now());
+    final stored = prefs.getString('free_active_date') ?? '';
+    if (stored == today) {
+      _activeDate = stored;
+      _activeSeconds = prefs.getInt('free_active_seconds') ?? 0;
+      _activeBonusClaimed = prefs.getBool('free_active_bonus') ?? false;
+    } else {
+      _activeDate = today;
+      _activeSeconds = 0;
+      _activeBonusClaimed = false;
+      await _saveActivity();
+    }
+  }
+
+  /// 由外层会话在界面启动后调用；只统计前台在线时长。
+  void startActivityTracking() {
+    _activityTimer?.cancel();
+    _activityTimer = Timer.periodic(
+      const Duration(minutes: 1),
+      (_) => unawaited(_tickActivity()),
+    );
+  }
 
   Future<String> _invokeFree(
     String kind,
     String systemPrompt,
-    String userPrompt,
-  ) async {
+    String userPrompt, {
+    int units = 1,
+  }) async {
     if (!signedIn) {
-      throw GenerationException('免费生成需要先登录账号（设置 → AI 与云同步）。');
+      throw FreeCreditsUnavailable('免费积分需要先登录账号（设置 → AI 与云同步）。');
     }
     await CloudConfig.initializeClient();
     final response = await CloudConfig.client.functions.invoke(
       'free-generate',
       body: {
+        'action': 'generate',
         'kind': kind,
+        'units': units,
         'systemPrompt': systemPrompt,
         'userPrompt': userPrompt,
       },
     );
     final data = response.data;
     if (data is Map) {
+      final state = FreeCreditState.fromJson(data);
+      if (state != null) {
+        _freeCredits = state;
+        notifyListeners();
+      }
       final error = data['error'];
-      if (error != null) throw GenerationException(error.toString());
+      if (error != null) {
+        final code = data['code']?.toString() ?? '';
+        final exhausted = code == 'credits_exhausted' || code == 'daily_cap';
+        throw FreeCreditsUnavailable(error.toString(), exhausted: exhausted);
+      }
       final content = data['content'];
       if (content is String && content.trim().isNotEmpty) return content;
     }
     throw GenerationException('免费生成失败（${response.status}），请稍后再试');
   }
 
+  /// 还有免费积分时先扣积分，不足再回落到自己的 Key。
   bool get freeGenerationAvailable => signedIn;
 
   /// 把本机的 AI 连接信息写到云端，供 Edge Function 生成免费额度内容。
@@ -701,7 +832,7 @@ class AppController extends ChangeNotifier {
       }
       return _article ?? article;
     } catch (error) {
-      throw _friendlyFreeError(error);
+      _throwFriendlyFree(error);
     } finally {
       _generatingArticle = false;
       notifyListeners();
@@ -718,6 +849,36 @@ class AppController extends ChangeNotifier {
       return GenerationException('免费生成连接中断，可能是网络波动或生成超时，请重试。');
     }
     return GenerationException(text);
+  }
+
+  /// 免费积分不可用时抛出原始异常（区分“额度用完”和“网络失败”）。
+  Never _throwFriendlyFree(Object error) {
+    if (error is FreeCreditsUnavailable) throw error;
+    throw _friendlyFreeError(error);
+  }
+
+  /// 先试免费积分，额度用完再回落到自己的 Key。
+  Future<T> _freeFirst<T>({
+    required Future<T> Function() free,
+    required Future<T> Function() own,
+    required bool ownUsable,
+    required String noCreditHint,
+  }) async {
+    if (signedIn) {
+      try {
+        return await free();
+      } on FreeCreditsUnavailable catch (error) {
+        if (!error.exhausted) rethrow;
+        if (!ownUsable) {
+          throw GenerationException('$noCreditHint\n${error.message}');
+        }
+        return own();
+      }
+    }
+    if (ownUsable) return own();
+    throw GenerationException(
+      '$noCreditHint\n登录后每天有免费积分，或在设置里填自己的 AI Key。',
+    );
   }
 
   Future<WritingLesson> freeGenerateWriting() async {
@@ -740,14 +901,128 @@ class AppController extends ChangeNotifier {
       _writingLesson = lesson;
       return lesson;
     } catch (error) {
-      throw _friendlyFreeError(error);
+      _throwFriendlyFree(error);
     } finally {
       _generatingWriting = false;
       notifyListeners();
     }
   }
 
-  /// 注销账号：删除云端全部记录和账号本身，再清空本机数据。
+  /// 生成一份写作素材：先扣免费积分，积分用完用自己的 Key。
+  Future<WritingLesson> createWriting() async {
+    final config = _aiConfig ?? await AiConfig.load();
+    return _freeFirst(
+      free: () => freeGenerateWriting(),
+      own: () => generateWriting(),
+      ownUsable: config.isWritingUsable,
+      noCreditHint: '暂时不能生成写作素材。',
+    );
+  }
+
+  /// 生成一篇练习：先扣免费积分，积分用完用自己的 Key。
+  Future<ReadingArticle> createArticle(ExerciseType type) async {
+    final config = _aiConfig ?? await AiConfig.load();
+    return _freeFirst(
+      free: () => freeGenerateArticle(type),
+      own: () => generateArticle(type),
+      ownUsable: config.isReadingUsable,
+      noCreditHint: '暂时不能生成阅读题。',
+    );
+  }
+
+  /// 给缺音标或释义的词批量补全，返回成功更新的词数。
+  Future<int> fillMissingDefinitions({
+    int limit = FreeCreditRules.maxEnrichBatch,
+  }) async {
+    final missing = _words
+        .where(
+          (item) =>
+              item.word.phonetic.isEmpty || item.word.translation.isEmpty,
+        )
+        .take(limit)
+        .toList(growable: false);
+    if (missing.isEmpty) return 0;
+
+    const system =
+        '你是考研英语词典编辑。为给定的英文单词列表补全音标和中文释义，'
+        '输出 JSON：{"entries":[{"word":"单词","phonetic":"/.../",'
+        '"translation":"1. 义项；2. 义项"}]}。'
+        'phonetic 用国际音标并带斜杠，短语可以留空；'
+        'translation 用简洁中文，最多 30 字，只输出 JSON，不要解释。';
+    final prompt = missing.map((item) => item.word.word).join('\n');
+    final config = _aiConfig ?? await AiConfig.load();
+
+    final content = await _freeFirst(
+      free: () => _invokeFree(
+        'enrich',
+        system,
+        prompt,
+        units: missing.length,
+      ),
+      own: () async {
+        final buffer = <Map<String, String>>[];
+        for (final item in missing) {
+          final enriched = await WordEnricher(config: config).enrich(
+            item.word.word,
+          );
+          if (enriched == null) continue;
+          buffer.add({
+            'word': item.word.word,
+            'phonetic': enriched.phonetic,
+            'translation': enriched.meaning,
+          });
+        }
+        await AiConfig.recordUsage(kind: 'enrich');
+        return jsonEncode({'entries': buffer});
+      },
+      ownUsable: config.isEnrichUsable,
+      noCreditHint: '暂时不能补全释义。',
+    );
+
+    final entries = _parseEnrichEntries(content);
+    var updated = 0;
+    for (final item in missing) {
+      final entry = entries[item.word.word.trim().toLowerCase()];
+      if (entry == null) continue;
+      final phonetic = entry.$1;
+      final translation = entry.$2;
+      if (phonetic.isEmpty && translation.isEmpty) continue;
+      await _repository.updateWordDetails(
+        item.word.id,
+        phonetic: item.word.phonetic.isEmpty ? phonetic : '',
+        translation: item.word.translation.isEmpty ? translation : '',
+      );
+      updated++;
+    }
+    await refresh();
+    return updated;
+  }
+
+  Map<String, (String, String)> _parseEnrichEntries(String raw) {
+    final result = <String, (String, String)>{};
+    final start = raw.indexOf('{');
+    final end = raw.lastIndexOf('}');
+    if (start < 0 || end <= start) return result;
+    Object? decoded;
+    try {
+      decoded = jsonDecode(raw.substring(start, end + 1));
+    } catch (_) {
+      return result;
+    }
+    if (decoded is! Map || decoded['entries'] is! List) return result;
+    for (final item in decoded['entries'] as List) {
+      if (item is! Map) continue;
+      final word = (item['word'] ?? '').toString().trim().toLowerCase();
+      if (word.isEmpty) continue;
+      result[word] = (
+        (item['phonetic'] ?? '').toString().trim(),
+        (item['translation'] ?? '').toString().trim(),
+      );
+    }
+    return result;
+  }
+
+  /// 注销账号：删除云端全部记录和账号本身，再切回游客库。
   Future<void> deleteAccount() async {
     if (!signedIn) {
       throw GenerationException('当前没有登录账号。');
@@ -765,6 +1040,11 @@ class AppController extends ChangeNotifier {
     }
 
     await _database.wipeAll();
+    try {
+      await CloudConfig.client.auth.signOut();
+    } catch (error) {
+      debugPrint('清空登录状态失败：$error');
+    }
     final prefs = await SharedPreferences.getInstance();
     await prefs.clear();
     _sync = null;
@@ -780,16 +1060,39 @@ class AppController extends ChangeNotifier {
     _statistics = null;
     _currentCard = null;
     _aiConfig = null;
-    await initialize();
+    _freeCredits = null;
+
+    // 有外层会话时由它切回游客库并重建界面，否则就地重新初始化。
+    final hook = onAuthChanged;
+    if (hook != null) {
+      await hook(false, null);
+    } else {
+      await initialize();
+    }
   }
 
-  /// 免费查词：离线词典没有时，用公共额度让服务端补音标和释义。
+  /// 免费查词：离线词典没有时，先扣免费积分，再用自己的 Key。
   Future<DictionaryEntry?> freeLookupWord(String word) async {
     const system =
         '你是英汉词典编辑。为给定英文单词输出 JSON：'
         '{"phonetic":"/xxx/","translation":"1. 中文义项\\n2. 中文义项",'
         '"definition":"简短英文释义"}。只输出 JSON，不要解释。';
-    final content = await _invokeFree('enrich', system, word);
+    final config = _aiConfig ?? await AiConfig.load();
+    final content = await _freeFirst(
+      free: () => _invokeFree('enrich', system, word),
+      own: () async {
+        final enriched = await WordEnricher(config: config).enrich(word);
+        if (enriched == null) throw GenerationException('查词失败，请重试');
+        await AiConfig.recordUsage(kind: 'enrich');
+        return jsonEncode({
+          'phonetic': enriched.phonetic,
+          'translation': enriched.meaning,
+          'definition': '',
+        });
+      },
+      ownUsable: config.isEnrichUsable,
+      noCreditHint: '词典里没有这个词。',
+    );
     final text = content.trim();
     final start = text.indexOf('{');
     final end = text.lastIndexOf('}');
@@ -812,25 +1115,28 @@ class AppController extends ChangeNotifier {
     );
   }
 
-  /// 给旧文章补一份逐段中文翻译：有自己 Key 用自己的，没有就用免费额度。
+  /// 给旧文章补一份逐段中文翻译：先扣免费积分，积分用完用自己的 Key。
   Future<void> translateArticle(ReadingArticle article) async {
     final extras = parseArticleBody(article.body);
     if (extras.translations.isNotEmpty) return;
 
     final config = _aiConfig ?? await AiConfig.load();
-    List<String> translations;
-    if (config.isReadingUsable) {
-      translations = await ArticleTranslator(config: config).translate(
+    Future<List<String>> own() async {
+      final result = await ArticleTranslator(config: config).translate(
         title: article.title,
         body: extras.body,
         paragraphs: splitParagraphs(extras.body).length,
       );
       await AiConfig.recordUsage();
-    } else if (signedIn) {
-      translations = await _freeTranslate(extras.body);
-    } else {
-      throw GenerationException('先在设置里配置 AI，或登录后使用免费额度生成译文。');
+      return result;
     }
+
+    final translations = await _freeFirst(
+      free: () => _freeTranslate(extras.body),
+      own: own,
+      ownUsable: config.isReadingUsable,
+      noCreditHint: '暂时不能生成译文。',
+    );
     await _saveTranslations(article, extras, translations);
   }
 
@@ -840,7 +1146,7 @@ class AppController extends ChangeNotifier {
         '你是英译中译者。把下面的英文逐段翻译成中文，严格保持 $paragraphs 段，'
         '输出 JSON：{"translations":["第 1 段中文","第 2 段中文"]}。'
         '只输出 JSON，不要解释，不要输出原文。';
-    final content = await _invokeFree('enrich', system, body);
+    final content = await _invokeFree('translate', system, body);
     return _parseTranslations(content);
   }
 
@@ -1035,27 +1341,15 @@ class AppController extends ChangeNotifier {
     return ShanbayImportOutcome(snapshot: snapshot, result: result);
   }
 
-  /// 选择扇贝释义 JSON 并解析，不写库。
-  Future<DefinitionImport?> pickDefinitions() async {
-    final picked = await FilePicker.pickFile(
-      type: FileType.custom,
-      allowedExtensions: const ['json'],
+  /// 开发辅助：启动时导入一次 CSV 快照（按「日期 + 单词」去重）。
+  Future<void> importCsvSnapshot(File file) async {
+    final preview = _repository.previewShanbayCsv(
+      await file.readAsBytes(),
+      file.uri.pathSegments.last,
     );
-    if (picked == null) return null;
-
-    final bytes = await picked.readAsBytes();
-    final text = utf8.decode(bytes);
-    return parseDefinitionJson(text, picked.name);
-  }
-
-  Future<DefinitionImportResult> applyDefinitions(
-    DefinitionImport payload,
-  ) async {
-    return _runBusy(() async {
-      final result = await _repository.importDefinitions(payload);
-      await refresh();
-      return result;
-    });
+    if (!preview.isValid) return;
+    await _repository.importPreview(preview);
+    await refresh();
   }
 
   Future<ImportResult> confirmImport(ImportPreview preview) async {
@@ -1104,6 +1398,7 @@ class AppController extends ChangeNotifier {
   bool get syncAvailable => _sync != null;
   bool get signedIn => _sync?.isSignedIn ?? false;
   String? get accountEmail => _sync?.email;
+  String? get accountUserId => _sync?.user?.id;
 
   Future<void> signInToCloud(String email, String password) async {
     final service = _sync;
@@ -1121,6 +1416,13 @@ class AppController extends ChangeNotifier {
     final service = _sync;
     if (service == null) return;
     await _runBusy(service.signOut);
+    _freeCredits = null;
+    final hook = onAuthChanged;
+    if (hook != null) {
+      await hook(false, null);
+    } else {
+      notifyListeners();
+    }
   }
 
   /// 手动同步。成功后顺带刷新华丽界面数据。
@@ -1175,6 +1477,7 @@ class AppController extends ChangeNotifier {
 
   @override
   void dispose() {
+    _activityTimer?.cancel();
     pronunciation.dispose();
     super.dispose();
   }

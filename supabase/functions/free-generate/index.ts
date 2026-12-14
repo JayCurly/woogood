@@ -1,0 +1,260 @@
+// 免费生成 + 积分制。
+//
+// 会员（登录用户）每天的免费积分由这里统一发放和扣减：
+//   - 当天第一次调用发 20 分
+//   - 使用满 15 分钟再加 10 分（action = 'active'）
+//   - 阅读 / 写作每次 5 分，补词按词 1 分，翻译每篇 1 分
+//   - 所有用户当天合计最多消耗 300 分（发布者不计入）
+// 发布者账号不扣分也不计入全局用量。
+//
+// 真正调用 AI 用的是发布者存在 app_secrets 里的配置，
+// 普通用户拿不到 Key，只能通过这个函数间接使用。
+
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const OWNER_UID = "f20685c9-5155-4342-800f-627dee8ce1dc";
+const DAILY_BASE = 20;
+const DAILY_ACTIVE = 10;
+const ACTIVE_SECONDS = 15 * 60;
+const GLOBAL_DAILY_CAP = 300;
+const COST: Record<string, number> = {
+  reading: 5,
+  writing: 5,
+  translate: 1,
+  enrich: 1,
+};
+
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers":
+    "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+
+function reply(data: unknown, status = 200): Response {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { ...cors, "Content-Type": "application/json" },
+  });
+}
+
+/** 以北京时间（UTC+8）划分“今天”，避免凌晨 0-8 点跨天错位。 */
+function chinaDay(): string {
+  return new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
+}
+
+function chatUrl(baseUrl: string): string {
+  let value = baseUrl.trim();
+  while (value.endsWith("/")) value = value.slice(0, -1);
+  if (value.endsWith("/chat/completions")) return value;
+  if (value.endsWith("/v1")) return `${value}/chat/completions`;
+  return `${value}/v1/chat/completions`;
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
+  if (req.method !== "POST") return reply({ error: "只接受 POST" }, 405);
+
+  const url = Deno.env.get("SUPABASE_URL")!;
+  const anon = Deno.env.get("SUPABASE_ANON_KEY")!;
+  const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+
+  const authHeader = req.headers.get("Authorization") ?? "";
+  const userClient = createClient(url, anon, {
+    global: { headers: { Authorization: authHeader } },
+  });
+  const { data: userData, error: userError } = await userClient.auth.getUser();
+  const user = userData?.user;
+  if (userError || !user) {
+    return reply({ error: "免费积分需要先登录账号。", code: "unauthorized" }, 401);
+  }
+
+  const admin = createClient(url, service);
+  const day = chinaDay();
+
+  let body: Record<string, unknown> = {};
+  try {
+    body = await req.json();
+  } catch (_) {
+    // 允许空 body，按 generate 处理
+  }
+  const action = String(body.action ?? "generate");
+  const isPublisher = user.id === OWNER_UID;
+
+  async function ensureDay() {
+    const { data } = await admin
+      .from("free_credits")
+      .select("*")
+      .eq("user_id", user!.id)
+      .eq("day", day)
+      .maybeSingle();
+    if (data) return data;
+    await admin.from("free_credits").upsert(
+      {
+        user_id: user!.id,
+        day,
+        granted: DAILY_BASE,
+        used: 0,
+        active_seconds: 0,
+        active_granted: false,
+      },
+      { onConflict: "user_id,day", ignoreDuplicates: true },
+    );
+    const { data: created } = await admin
+      .from("free_credits")
+      .select("*")
+      .eq("user_id", user!.id)
+      .eq("day", day)
+      .maybeSingle();
+    return created;
+  }
+
+  if (action === "status") {
+    const row = await ensureDay();
+    if (isPublisher) {
+      return reply({ credits: -1, granted: -1, used: 0, unlimited: true });
+    }
+    return reply({
+      credits: Math.max((row?.granted ?? DAILY_BASE) - (row?.used ?? 0), 0),
+      granted: row?.granted ?? DAILY_BASE,
+      used: row?.used ?? 0,
+      activeGranted: row?.active_granted ?? false,
+    });
+  }
+
+  if (action === "active") {
+    const seconds = Math.max(0, Math.min(Number(body.seconds ?? 0) || 0, 86400));
+    const row = await ensureDay();
+    if (isPublisher || !row) {
+      return reply({ credits: -1, granted: -1, used: 0, unlimited: true });
+    }
+    const { data: credits, error } = await admin.rpc("free_credits_active", {
+      p_user: user.id,
+      p_day: day,
+      p_seconds: seconds,
+      p_bonus: DAILY_ACTIVE,
+      p_threshold: ACTIVE_SECONDS,
+    });
+    if (error) return reply({ error: error.message }, 500);
+    return reply({ credits: Math.max(Number(credits) || 0, 0) });
+  }
+
+  // 以下是生成。先确认余额，生成成功才真正扣分，失败退回。
+  const kind = String(body.kind ?? "");
+  const units = Math.max(1, Math.min(Number(body.units ?? 1) || 1, 20));
+  const cost = (COST[kind] ?? 1) * (kind === "enrich" ? units : 1);
+  const systemPrompt = String(body.systemPrompt ?? "");
+  const userPrompt = String(body.userPrompt ?? "");
+  if (!systemPrompt || !userPrompt) {
+    return reply({ error: "生成内容为空。", code: "bad_request" }, 400);
+  }
+
+  let charged = 0;
+  if (!isPublisher) {
+    const row = await ensureDay();
+    if (!row) return reply({ error: "积分记录初始化失败，请稍后重试。", code: "internal" }, 500);
+    const { data: balance, error } = await admin.rpc("free_credits_consume", {
+      p_user: user.id,
+      p_day: day,
+      p_cost: cost,
+      p_cap: GLOBAL_DAILY_CAP,
+    });
+    if (error) return reply({ error: error.message, code: "internal" }, 500);
+    const value = Number(balance);
+    if (value === -1) {
+      return reply({
+        error: "今天的免费积分已经被大家用完了，明天再来，或在设置里填自己的 AI Key。",
+        code: "daily_cap",
+        credits: 0,
+      });
+    }
+    if (value === -2) {
+      return reply({
+        error: "今天的免费积分用完了（阅读/写作 5 分，补词/翻译 1 分，每天 0 点恢复）。",
+        code: "credits_exhausted",
+        credits: Math.max((row.granted ?? 0) - (row.used ?? 0), 0),
+      });
+    }
+    charged = cost;
+  }
+
+  async function refund() {
+    if (charged <= 0) return;
+    await admin.rpc("free_credits_refund", {
+      p_user: user!.id,
+      p_day: day,
+      p_cost: charged,
+    });
+    charged = 0;
+  }
+
+  const { data: secret, error: secretError } = await admin
+    .from("app_secrets")
+    .select("base_url, api_key, model")
+    .eq("id", "ai")
+    .maybeSingle();
+  if (secretError || !secret?.api_key || !secret?.base_url || !secret?.model) {
+    await refund();
+    return reply({
+      error: "免费生成还没有配置好，请稍后再试，或用自己的 AI Key。",
+      code: "not_configured",
+    }, 503);
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 150_000);
+  try {
+    const response = await fetch(chatUrl(secret.base_url), {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${secret.api_key}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: secret.model,
+        messages: [
+          { role: "system", content: systemPrompt },
+          { role: "user", content: userPrompt },
+        ],
+        temperature: 0.7,
+      }),
+      signal: controller.signal,
+    });
+    const text = await response.text();
+    if (!response.ok) {
+      await refund();
+      return reply(
+        { error: `生成服务返回 ${response.status}，请稍后再试。`, code: "upstream" },
+        502,
+      );
+    }
+    let content = "";
+    try {
+      const parsed = JSON.parse(text);
+      content = parsed?.choices?.[0]?.message?.content?.toString() ?? "";
+    } catch (_) {
+      content = "";
+    }
+    if (!content.trim()) {
+      await refund();
+      return reply({ error: "生成结果为空，请重试。", code: "empty" }, 502);
+    }
+
+    let credits = -1;
+    if (!isPublisher) {
+      const { data: row } = await admin
+        .from("free_credits")
+        .select("granted, used")
+        .eq("user_id", user.id)
+        .eq("day", day)
+        .maybeSingle();
+      credits = Math.max((row?.granted ?? 0) - (row?.used ?? 0), 0);
+    }
+    return reply({ content, credits });
+  } catch (_) {
+    await refund();
+    return reply({ error: "生成超时或连接中断，请重试。", code: "timeout" }, 504);
+  } finally {
+    clearTimeout(timer);
+  }
+});

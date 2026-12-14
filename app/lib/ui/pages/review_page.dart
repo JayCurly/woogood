@@ -37,6 +37,7 @@ class _ReviewPageState extends State<ReviewPage> {
   String? _spokenCardId;
   var _revealed = false;
   var _verticalRatings = false;
+  var _showEnglishDefinition = false;
 
   @override
   void initState() {
@@ -150,6 +151,10 @@ class _ReviewPageState extends State<ReviewPage> {
               accent: accent,
               wide: wide,
               showShortcuts: showShortcuts,
+              showEnglishDefinition: _showEnglishDefinition,
+              onToggleDefinition: () => setState(
+                () => _showEnglishDefinition = !_showEnglishDefinition,
+              ),
               ratingVertical: _verticalRatings,
               onToggleRatings: () =>
                   setState(() => _verticalRatings = !_verticalRatings),
@@ -291,6 +296,8 @@ class _WordPanel extends StatelessWidget {
     required this.accent,
     required this.wide,
     required this.showShortcuts,
+    required this.showEnglishDefinition,
+    required this.onToggleDefinition,
     required this.ratingVertical,
     required this.onToggleRatings,
     required this.keys,
@@ -306,6 +313,8 @@ class _WordPanel extends StatelessWidget {
   final String accent;
   final bool wide;
   final bool showShortcuts;
+  final bool showEnglishDefinition;
+  final VoidCallback onToggleDefinition;
   final bool ratingVertical;
   final VoidCallback onToggleRatings;
   final ReviewKeys keys;
@@ -457,7 +466,26 @@ class _WordPanel extends StatelessWidget {
     }
 
     children.add(const Divider(height: 24));
-    children.add(const _SectionLabel(text: '中文释义'));
+    children.add(
+      InkWell(
+        onTap: onToggleDefinition,
+        borderRadius: BorderRadius.circular(6),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Row(
+            children: [
+              _SectionLabel(text: showEnglishDefinition ? '英文释义' : '中文释义'),
+              const SizedBox(width: 6),
+              Icon(
+                Icons.swap_horiz,
+                size: 15,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
     children.add(const SizedBox(height: 8));
 
     final chinesePanel = Container(
@@ -471,7 +499,16 @@ class _WordPanel extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (card.chineseSenses.isEmpty)
+          if (showEnglishDefinition)
+            SelectableText(
+              card.englishSenses.isNotEmpty
+                  ? card.englishSenses.map((sense) => sense.definition).join('\n')
+                  : card.word.definition.isEmpty
+                  ? '暂无英文释义'
+                  : card.word.definition,
+              style: TextStyle(fontSize: wide ? 17 : 15, height: 1.6),
+            )
+          else if (card.chineseSenses.isEmpty)
             SelectableText(
               card.word.translation.isEmpty ? '词库中暂无释义' : card.word.translation,
               style: TextStyle(fontSize: wide ? 18 : 16, height: 1.6),
@@ -490,22 +527,6 @@ class _WordPanel extends StatelessWidget {
     );
     children.add(chinesePanel);
 
-    if (card.englishSenses.isNotEmpty) {
-      children.add(const SizedBox(height: 18));
-      children.add(const _SectionLabel(text: '英文释义'));
-      children.add(const SizedBox(height: 6));
-      for (final sense in card.englishSenses) {
-        children.add(
-          Padding(
-            padding: const EdgeInsets.only(bottom: 4),
-            child: SelectableText(
-              sense.definition,
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-          ),
-        );
-      }
-    }
 
     if (card.word.note.isNotEmpty) {
       children.add(const SizedBox(height: 18));

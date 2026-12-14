@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../app_controller.dart';
+import '../../app_session.dart';
 import '../../services/cloud_config.dart';
 import '../theme/app_spacing.dart';
 
@@ -72,7 +73,8 @@ class _CloudSyncCardState extends State<CloudSyncCard> {
                 const SizedBox(height: 6),
                 Text(
                   configured
-                      ? '登录后错词、文章、范文、收藏和批注会在设备之间同步；只在一台设备上用可以不登录。AI 和扇贝的 Key 永远不会同步。'
+                      ? '登录后错词、文章、范文、收藏和批注会在设备之间同步；只在一台设备上用可以不登录。'
+                            '同一台设备上每个账号的本机数据互相独立。AI 和扇贝的 Key 永远不会同步。'
                       : '服务器地址和密钥已经内置，保存后就能注册自己的账号。',
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
@@ -267,12 +269,11 @@ class _CloudSyncCardState extends State<CloudSyncCard> {
     }
     try {
       await widget.controller.signInToCloud(email, password);
-      if (!mounted) return;
-      _toast('登录成功');
-      await _syncNow();
     } catch (error) {
       _toast('登录失败：$error');
+      return;
     }
+    await _enterAccount();
   }
 
   Future<void> _signUp() async {
@@ -284,19 +285,70 @@ class _CloudSyncCardState extends State<CloudSyncCard> {
     }
     try {
       await widget.controller.signUpToCloud(email, password);
-      if (!mounted) return;
-      _toast('注册成功，已登录');
-      await _syncNow();
     } catch (error) {
       _toast('注册失败：$error');
+      return;
     }
+    await _enterAccount();
+  }
+
+  /// 登录 / 注册成功后切到这个账号自己的本机数据库。
+  Future<void> _enterAccount() async {
+    final userId = widget.controller.accountUserId;
+    if (userId == null) {
+      _toast('登录成功');
+      return;
+    }
+
+    final accountExists = await AppSession.hasLocalData(userId);
+    var copyGuest = false;
+    var clearGuest = false;
+    if (!accountExists) {
+      final hasGuestData =
+          widget.controller.words.isNotEmpty ||
+          widget.controller.favorites.isNotEmpty;
+      if (hasGuestData && mounted) {
+        final choice = await _askGuestData();
+        if (choice == null) return;
+        copyGuest = choice == 'bring';
+        clearGuest = choice == 'clear';
+      }
+    }
+
+    await AppSession.switchTo(userId, copyGuest: copyGuest);
+    if (clearGuest) await AppSession.clearGuestData();
+  }
+
+  Future<String?> _askGuestData() {
+    return showDialog<String>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => AlertDialog(
+        title: const Text('当前设备上的学习数据'),
+        content: const Text(
+          '这个账号在本机还没有数据。游客状态下的错词、复习进度和收藏要怎么处理？',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop('keep'),
+            child: const Text('保留游客数据'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop('clear'),
+            child: const Text('清除游客数据'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop('bring'),
+            child: const Text('带入账号'),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _signOut() async {
     try {
       await widget.controller.signOutFromCloud();
-      if (!mounted) return;
-      _toast('已退出登录，本地数据保留');
     } catch (error) {
       _toast('退出失败：$error');
     }
@@ -327,8 +379,10 @@ class _CloudSyncCardState extends State<CloudSyncCard> {
       ),
     );
     if (confirmed != true || !mounted) return;
+    final userId = widget.controller.accountUserId;
     try {
       await widget.controller.deleteAccount();
+      if (userId != null) await AppSession.clearAccount(userId);
       if (!mounted) return;
       _toast('账号已注销，本机数据已清空');
     } catch (error) {

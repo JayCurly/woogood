@@ -94,22 +94,22 @@ class _FavoritesPageState extends State<FavoritesPage> {
                     padding: const EdgeInsets.symmetric(
                       horizontal: AppSpacing.page,
                     ),
-                    child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        children: [
-                          for (final filter in _FavoriteFilter.values)
-                            Padding(
-                              padding: const EdgeInsets.only(right: 8),
-                              child: _FilterChip(
+                    child: Row(
+                      children: [
+                        for (final filter in _FavoriteFilter.values)
+                          Expanded(
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 2,
+                              ),
+                              child: _FilterTab(
                                 label: filter.label,
-                                count: all.where(filter.matches).length,
                                 selected: _filter == filter,
                                 onTap: () => setState(() => _filter = filter),
                               ),
                             ),
-                        ],
-                      ),
+                          ),
+                      ],
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -203,16 +203,14 @@ class _FavoritesPageState extends State<FavoritesPage> {
   }
 }
 
-class _FilterChip extends StatelessWidget {
-  const _FilterChip({
+class _FilterTab extends StatelessWidget {
+  const _FilterTab({
     required this.label,
-    required this.count,
     required this.selected,
     required this.onTap,
   });
 
   final String label;
-  final int count;
   final bool selected;
   final VoidCallback onTap;
 
@@ -221,20 +219,23 @@ class _FilterChip extends StatelessWidget {
     final primary = Theme.of(context).colorScheme.primary;
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(9),
+      borderRadius: BorderRadius.circular(8),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        alignment: Alignment.center,
+        padding: const EdgeInsets.symmetric(vertical: 8),
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(9),
+          borderRadius: BorderRadius.circular(8),
           color: selected ? primary.withValues(alpha: 0.10) : null,
           border: Border.all(
             color: selected ? primary : Theme.of(context).dividerColor,
           ),
         ),
         child: Text(
-          '$label $count',
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: TextStyle(
-            fontSize: 13,
+            fontSize: 12.5,
             color: selected ? primary : null,
             fontWeight: selected ? FontWeight.w600 : FontWeight.normal,
           ),

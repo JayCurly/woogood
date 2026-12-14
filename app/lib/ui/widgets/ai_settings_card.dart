@@ -153,6 +153,42 @@ class _AiSettingsCardState extends State<AiSettingsCard> {
                     if (value != null) widget.controller.setExamLevel(value);
                   },
                 ),
+                if (widget.controller.signedIn) ...[
+                  const SizedBox(height: 10),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Theme.of(
+                        context,
+                      ).colorScheme.primary.withValues(alpha: 0.06),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.toll_outlined,
+                          size: 16,
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            _creditLabel(widget.controller),
+                            style: const TextStyle(fontSize: 12.5, height: 1.45),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () => widget.controller.refreshFreeCredits(),
+                          child: const Text('刷新'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
                 // 两个开关互相独立：可以只开阅读、只开写作，或都开。
                 Row(
                   children: [
@@ -352,6 +388,16 @@ class _AiSettingsCardState extends State<AiSettingsCard> {
         );
       },
     );
+  }
+
+  String _creditLabel(AppController controller) {
+    final credits = controller.freeCredits;
+    if (credits == null) {
+      return '今日免费积分：读取中…（阅读/写作 5 分，补词/翻译 1 分）';
+    }
+    if (credits.unlimited) return '免费生成不限次数（发布者账号）';
+    return '今日免费积分 ${credits.credits} 分'
+        '（阅读/写作 5 分，补词/翻译 1 分；每天 0 点重置）';
   }
 
   AiConfig _currentConfig() {

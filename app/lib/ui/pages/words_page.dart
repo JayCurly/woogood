@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app_controller.dart';
 import '../../data/favorites_repository.dart';
 import '../../data/study_models.dart';
+import '../../services/free_credits.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_theme.dart';
 import '../widgets/favorite_button.dart';
@@ -56,18 +57,28 @@ class _WordsPageState extends State<WordsPage> {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(
                     AppSpacing.page,
+                    10,
                     AppSpacing.page,
-                    AppSpacing.page,
-                    AppSpacing.small,
+                    4,
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       TextField(
                         controller: _searchController,
+                        style: const TextStyle(fontSize: 14),
                         decoration: InputDecoration(
                           hintText: '搜索单词',
-                          prefixIcon: const Icon(Icons.search),
+                          isDense: true,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
+                          prefixIcon: const Icon(Icons.search, size: 18),
+                          prefixIconConstraints: const BoxConstraints(
+                            minWidth: 36,
+                            minHeight: 36,
+                          ),
                           suffixIcon: _searchController.text.isEmpty
                               ? null
                               : IconButton(
@@ -85,35 +96,36 @@ class _WordsPageState extends State<WordsPage> {
                           widget.controller.searchWords(value);
                         },
                       ),
-                      const SizedBox(height: 10),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
+                      const SizedBox(height: 8),
+                      Row(
                         children: [
-                          OutlinedButton.icon(
-                            onPressed: widget.controller.busy ? null : _addWord,
-                            icon: const Icon(Icons.add, size: 18),
-                            label: const Text('手动添加'),
-                          ),
-                          OutlinedButton.icon(
-                            onPressed: widget.controller.busy
-                                ? null
-                                : _importDefinitions,
-                            icon: const Icon(
-                              Icons.text_snippet_outlined,
-                              size: 18,
+                          Expanded(
+                            child: _CompactWordAction(
+                              icon: Icons.add,
+                              label: '添加',
+                              tooltip: '手动添加一个错词',
+                              onTap: widget.controller.busy ? null : _addWord,
                             ),
-                            label: const Text('导入释义'),
                           ),
-                          FilledButton.icon(
-                            onPressed: widget.controller.busy
-                                ? null
-                                : _importCsv,
-                            icon: const Icon(
-                              Icons.file_upload_outlined,
-                              size: 18,
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: _CompactWordAction(
+                              icon: Icons.file_upload_outlined,
+                              label: 'CSV',
+                              tooltip: '导入扇贝导出的 CSV',
+                              onTap: widget.controller.busy ? null : _importCsv,
                             ),
-                            label: const Text('导入 CSV'),
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: _CompactWordAction(
+                              icon: Icons.auto_fix_high,
+                              label: '补全',
+                              tooltip: '用 AI 补全缺失的音标和释义',
+                              onTap: widget.controller.busy
+                                  ? null
+                                  : _fillDefinitions,
+                            ),
                           ),
                         ],
                       ),
@@ -182,7 +194,7 @@ class _WordsPageState extends State<WordsPage> {
                               const Text('还没有错词'),
                               const SizedBox(height: 4),
                               Text(
-                                '导入 CSV、释义，或手动添加一个词。',
+                                '导入 CSV、用「补全」补齐释义，或手动添加一个词。',
                                 style: Theme.of(context).textTheme.bodySmall,
                               ),
                             ],
@@ -259,72 +271,98 @@ class _WordsPageState extends State<WordsPage> {
     }
   }
 
-  Future<void> _importDefinitions() async {
-    try {
-      final payload = await widget.controller.pickDefinitions();
-      if (payload == null || !mounted) return;
+  Future<void> _fillDefinitions() async {
+    final controller = widget.controller;
+    final missing = controller.words
+        .where((item) => item.word.phonetic.isEmpty || item.word.translation.isEmpty)
+        .toList(growable: false);
+    if (missing.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('所有单词都已经有音标和释义了')),
+      );
+      return;
+    }
 
-      final confirmed = await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: Text('导入释义：${payload.source}'),
-          content: SizedBox(
-            width: 460,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('可导入 ${payload.entries.length} 个单词的释义。'),
-                if (payload.errors.isNotEmpty) ...[
-                  const SizedBox(height: 10),
-                  Text(
-                    '有 ${payload.errors.length} 条被跳过：',
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                  ...payload.errors
-                      .take(5)
-                      .map(
-                        (error) => Text(
-                          '• $error',
-                          style: const TextStyle(fontSize: 12),
-                        ),
-                      ),
-                ],
-                const SizedBox(height: 10),
-                const Text('只会替换已存在单词的释义，不会新增单词。'),
-              ],
-            ),
+    final count = missing.length > FreeCreditRules.maxEnrichBatch
+        ? FreeCreditRules.maxEnrichBatch
+        : missing.length;
+    final hint = controller.signedIn
+        ? '登录账号时优先用免费积分，每词 1 分；用自己的 Key 不扣分。'
+        : '还没有登录，将使用你自己配置的 AI Key。';
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('补全释义'),
+        content: SizedBox(
+          width: 420,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('有 ${missing.length} 个词缺音标或中文释义，本次补全 $count 个。'),
+              const SizedBox(height: 8),
+              Text(hint, style: Theme.of(context).textTheme.bodySmall),
+            ],
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('取消'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('开始补全'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    final navigator = Navigator.of(context, rootNavigator: true);
+    var closed = false;
+    void closeProgress() {
+      if (closed) return;
+      closed = true;
+      navigator.pop();
+    }
+
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => AlertDialog(
+        content: Row(
+          children: [
+            const SizedBox(
+              width: 20,
+              height: 20,
+              child: CircularProgressIndicator(strokeWidth: 2.5),
             ),
-            FilledButton(
-              onPressed: payload.isValid
-                  ? () => Navigator.of(context).pop(true)
-                  : null,
-              child: const Text('确认导入'),
-            ),
+            const SizedBox(width: 14),
+            Expanded(child: Text('正在补全 $count 个词，请稍候…')),
           ],
         ),
-      );
-      if (confirmed != true || !mounted) return;
+      ),
+    );
 
-      final result = await widget.controller.applyDefinitions(payload);
+    try {
+      final updated = await controller.fillMissingDefinitions();
+      closeProgress();
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            '释义导入完成：更新 ${result.wordsMatched} 个词、${result.sensesWritten} 条释义，'
-            '${result.wordsMissing} 个词不在错词库中。',
+            updated == 0
+                ? '没有补到新内容，请稍后再试'
+                : '补全完成：更新 $updated 个词',
           ),
         ),
       );
     } catch (error) {
+      closeProgress();
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('释义导入失败：$error')));
+          .showSnackBar(SnackBar(content: Text('补全失败：$error')));
     }
   }
 
@@ -353,6 +391,61 @@ class _WordsPageState extends State<WordsPage> {
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text('导入失败：$error')));
     }
+  }
+}
+
+class _CompactWordAction extends StatelessWidget {
+  const _CompactWordAction({
+    required this.icon,
+    required this.label,
+    required this.tooltip,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final String tooltip;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = onTap != null;
+    final color = enabled
+        ? Theme.of(context).colorScheme.primary
+        : Theme.of(context).disabledColor;
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(8),
+        child: Container(
+          height: 32,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(
+              color: color.withValues(alpha: enabled ? 0.5 : 0.25),
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 15, color: color),
+              const SizedBox(width: 4),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 12,
+                  height: 1.0,
+                  color: color,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 

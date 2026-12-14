@@ -5,12 +5,15 @@
 
 ## 本地数据库
 
-- 文件：`kaoyan_english.sqlite`（Drift 的 `driftDatabase(name: 'kaoyan_english')`）
+- 文件（按账号分库）：
+  - 游客：`kaoyan_english.sqlite`
+  - 登录账号：`kaoyan_english-<uid>.sqlite`
+  - 切换账号时关闭旧库、打开新库，并重建 `AppController` 与整个界面
 - 位置：
   - Android：应用私有目录 `/data/data/com.wy.kaoyan.kaoyan_english_app/files/`
   - Windows：`%APPDATA%\com.wy.kaoyan\kaoyan_english_app\`
 - 外键：连接时执行 `PRAGMA foreign_keys = ON`
-- `schemaVersion`：**10**（`app/lib/data/app_database.dart`）
+- `schemaVersion`：**12**（`app/lib/data/app_database.dart`）
 
 ### 表
 

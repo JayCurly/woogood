@@ -20,6 +20,7 @@ class _ShanbayCardState extends State<ShanbayCard> {
   var _obscure = true;
   var _auto = false;
   var _busy = false;
+  int? _remainingDays;
   String? _message;
   String? _error;
 
@@ -38,19 +39,23 @@ class _ShanbayCardState extends State<ShanbayCard> {
   Future<void> _load() async {
     final key = await ShanbayApi.loadKey();
     final auto = await ShanbayApi.autoFetchEnabled();
+    final remaining = await ShanbayApi.remainingDays();
     if (!mounted) return;
     setState(() {
       _keyController.text = key;
       _auto = auto;
+      _remainingDays = remaining;
     });
   }
 
   Future<void> _saveKey() async {
     await ShanbayApi.saveKey(_keyController.text);
+    final remaining = await ShanbayApi.remainingDays();
     if (!mounted) return;
     setState(() {
       _error = null;
-      _message = 'Key 已保存，只存在这台设备上';
+      _remainingDays = remaining;
+      _message = 'Key 已保存，只存在这台设备上；今天算作续期，30 天有效';
     });
   }
 
@@ -63,9 +68,14 @@ class _ShanbayCardState extends State<ShanbayCard> {
       });
       return;
     }
-    await ShanbayApi.saveKey(_keyController.text);
+    final stored = await ShanbayApi.loadKey();
+    if (stored != _keyController.text.trim()) {
+      await ShanbayApi.saveKey(_keyController.text);
+    }
+    final remaining = await ShanbayApi.remainingDays();
     setState(() {
       _busy = true;
+      _remainingDays = remaining;
       _error = null;
       _message = null;
     });
@@ -129,9 +139,41 @@ class _ShanbayCardState extends State<ShanbayCard> {
             Text(
               '填自己的扇贝 API Key，就能直接拉取今天点过「不认识」的词，'
               '不用再导出 CSV。拉到的词直接进本地错词库；开启云同步后其他设备也能看到。'
-              'Key 30 天有效，只保存在本机。',
+              'Key 30 天有效，只保存在本机；重新保存一次就算续期。',
               style: Theme.of(context).textTheme.bodySmall,
             ),
+            if (_remainingDays != null && _remainingDays! <= 3) ...[
+              const SizedBox(height: 10),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: Theme.of(
+                    context,
+                  ).colorScheme.error.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      Icons.schedule,
+                      size: 16,
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        _remainingDays == 0
+                            ? '扇贝 Key 可能已经过期。到扇贝页面重建 Key 后，粘贴到这里保存即可。'
+                            : '扇贝 Key 大约还剩 $_remainingDays 天。到扇贝页面点「续期」后，把同一个 Key 再保存一次即可重新计时。',
+                        style: const TextStyle(fontSize: 12, height: 1.5),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
             const SizedBox(height: 16),
             TextField(
               controller: _keyController,

@@ -51,13 +51,11 @@ flutter run -d windows
 | 变量 | 作用 |
 |---|---|
 | `KAOYAN_BOOTSTRAP_CSV` | 启动时导入一次指定 CSV 快照（按「日期 + 单词」去重） |
-| `KAOYAN_BOOTSTRAP_DEFS` | 启动时导入一次扇贝释义 JSON |
 | `KAOYAN_DEV_GENERATE` | `writing` 或 `reading`，启动后直接生成一次内容 |
 | `KAOYAN_SYNC_EMAIL` | 自动登录云同步的邮箱 |
 | `KAOYAN_SYNC_PASSWORD` | 自动登录云同步的密码 |
 
-Windows 上双击 `run_windows.cmd` 会先跑 `shanbay-sync/fetch_definitions.py`，
-再带上 `KAOYAN_BOOTSTRAP_*` 启动 App。
+Windows 上双击 `run_windows.cmd` 会带上 `KAOYAN_BOOTSTRAP_CSV` 启动 App。
 
 ## 签名与本地密钥
 

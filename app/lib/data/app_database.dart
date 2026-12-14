@@ -349,6 +349,27 @@ class SyncState extends Table {
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _openConnection());
 
+  /// 游客库沿用旧文件名，升级安装不会丢数据；每个账号一个独立文件。
+  static const guestName = 'kaoyan_english';
+
+  static String nameFor(String scope) =>
+      scope == 'guest' ? guestName : '$guestName-$scope';
+
+  /// 按账号打开一个数据库文件（账号之间数据完全隔离）。
+  static AppDatabase open(String scope) {
+    return AppDatabase(
+      driftDatabase(
+        name: nameFor(scope),
+        native: DriftNativeOptions(
+          databaseDirectory: getApplicationSupportDirectory,
+          setup: (database) {
+            database.execute('PRAGMA foreign_keys = ON');
+          },
+        ),
+      ),
+    );
+  }
+
   @override
   int get schemaVersion => 12;
 

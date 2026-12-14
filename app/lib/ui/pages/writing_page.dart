@@ -105,12 +105,7 @@ class _WritingPageState extends State<WritingPage> {
   Future<void> _generate() async {
     setState(() => _error = null);
     try {
-      final config = widget.controller.aiConfig;
-      if (config?.isWritingUsable ?? false) {
-        await widget.controller.generateWriting();
-      } else {
-        await widget.controller.freeGenerateWriting();
-      }
+      await widget.controller.createWriting();
     } catch (error) {
       if (!mounted) return;
       setState(() => _error = error.toString());

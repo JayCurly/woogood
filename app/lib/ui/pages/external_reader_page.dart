@@ -186,11 +186,20 @@ class _ExternalReaderPageState extends State<ExternalReaderPage> {
             ),
           ),
           if (extras.translations.isNotEmpty)
-            IconButton(
-              tooltip: _showChinese ? '看英文' : '看译文',
-              onPressed: () => setState(() => _showChinese = !_showChinese),
-              icon: Icon(
-                _showChinese ? Icons.translate : Icons.translate_outlined,
+            GestureDetector(
+              onLongPress: () => setState(() {
+                _segmentMode = true;
+                _showChinese = false;
+              }),
+              child: IconButton(
+                tooltip: _showChinese ? '看英文' : '看译文（长按分段）',
+                onPressed: () => setState(() {
+                  _showChinese = !_showChinese;
+                  _segmentMode = false;
+                }),
+                icon: Icon(
+                  _showChinese ? Icons.translate : Icons.translate_outlined,
+                ),
               ),
             ),
         ],

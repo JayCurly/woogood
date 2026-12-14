@@ -39,6 +39,12 @@ class ShanbaySnapshot {
 class ShanbayApi {
   static const _keyPref = 'shanbay_api_key';
   static const _autoPref = 'shanbay_auto_fetch';
+  static const _savedAtPref = 'shanbay_key_saved_at';
+
+  /// 扇贝 Key 固定 30 天有效，接口不返回到期日。
+  /// 按保存时间估算，第 27 天开始提醒（保存 Key 就等于续期）。
+  static const validityDays = 30;
+  static const reminderDays = 27;
 
   static const baseUrl = 'https://openapi.shanbay.com';
   static const keyPage = 'https://web.shanbay.com/web/main/skill';
@@ -48,9 +54,37 @@ class ShanbayApi {
     return prefs.getString(_keyPref)?.trim() ?? '';
   }
 
+  /// 保存 Key 即视为续期：无论内容是否变化，都把今天记为新的有效期起点。
   static Future<void> saveKey(String key) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_keyPref, key.trim());
+    final value = key.trim();
+    await prefs.setString(_keyPref, value);
+    if (value.isEmpty) {
+      await prefs.remove(_savedAtPref);
+    } else {
+      await prefs.setString(_savedAtPref, DateTime.now().toIso8601String());
+    }
+  }
+
+  static Future<DateTime?> savedAt() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_savedAtPref);
+    return raw == null ? null : DateTime.tryParse(raw);
+  }
+
+  /// 按保存时间估算的剩余天数；没保存过 Key 时返回 null。
+  static Future<int?> remainingDays() async {
+    final saved = await savedAt();
+    if (saved == null) return null;
+    final used = DateTime.now().difference(saved).inDays;
+    return (validityDays - used).clamp(0, validityDays);
+  }
+
+  /// 是否进入临期提醒（第 27 天起）。
+  static Future<bool> expiringSoon() async {
+    final remaining = await remainingDays();
+    if (remaining == null) return false;
+    return remaining <= validityDays - reminderDays;
   }
 
   static Future<bool> autoFetchEnabled() async {

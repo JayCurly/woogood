@@ -1,13 +1,12 @@
 # 项目状态
 
-> 最后更新：2026-12-13
+> 最后更新：2026-12-14
 > 新会话开始先读这一页，结束把进展写回这里。
 
 ## 当前版本
 
-- 源码版本：`1.5.0-beta.1+22`（测试版，交互修复与定时外刊）
-- 已构建发布包：`app/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk`（24.6 MB，versionCode 2004）
-- 已构建发布包：`app/build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk`（22.6 MB，versionCode 1004）
+- 源码版本：`1.5.0-beta.2+23`（测试版：积分制、账号分库）
+- 上一版：`1.5.0-beta.1+22`（交互修复与定时外刊）
 - 签名：发布密钥 `CN=Wengu, OU=Personal, O=Wengu, L=Beijing, ST=Beijing, C=CN`
 - GitHub 仓库：<https://github.com/JayCurly/woogood>（已推送，`main` 跟踪 `origin/main`）
 - Release：<https://github.com/JayCurly/woogood/releases/tag/v1.4.8>（Latest，含两个 APK，未标 prerelease）
@@ -54,6 +53,27 @@
 - **构建警告**：`flutter_tts` 仍使用 Kotlin Gradle Plugin，未来 Flutter 版本可能拒绝构建。
 
 ## 最近会话记录
+
+### 2026-12-14（1.5.0-beta.2：积分制 + 账号分库）
+
+- 积分制：登录后每天首次打开 20 分，当天在线满 15 分钟 +10；阅读/写作 5 分，
+  补词按词 1 分、翻译每篇 1 分；每天 0 点重置；全局每天 300 分；发布者不扣分。
+  扣分、发放、退款都在 Edge Function 里完成，客户端只读余额。
+- 生成顺序改为「先免费积分，额度用完再用自己的 Key」，阅读/写作/翻译/查词/补词统一。
+- 新增「补全释义」：一次最多 20 个缺音标或释义的词，AI 批量补全。
+- 删除「导入释义」入口、JSON 解析和 `fetch_definitions.py` 启动流程。
+- 账号分库：游客 `kaoyan_english.sqlite`，账号 `kaoyan_english-<uid>.sqlite`；
+  登录时询问「带入账号 / 保留游客数据 / 清除游客数据」，退出回游客库。
+- 修复注销账号后登录界面不刷新：切库后重建整个界面。
+- 扇贝 Key：保存即视为续期，第 27 天在设置页提示。
+- 收藏筛选改为一行 5 个等宽分段按钮，不再横向滚动。
+- 背单词点「中文释义」切换英文释义，没有时显示「暂无英文释义」。
+- 手机翻译按钮：短按全文翻译，长按进入分段模式。
+- 系统通知、学习提醒、每日自动生成默认关闭。
+- 单词页顶部收成一行小按钮：添加 / CSV / 补全。
+- 本地库 `schemaVersion` 仍为 12；云端新增 `free_credits` 表和三个积分函数，
+  见 `docs/supabase-migration-10-credits.sql`；Edge Function 源码已入库
+  `supabase/functions/free-generate/index.ts`。
 
 ### 2026-12-14（1.5.0-beta.1）
 

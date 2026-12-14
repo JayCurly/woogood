@@ -254,12 +254,7 @@ class _ReadingPageState extends State<ReadingPage> {
     final type = _effectivePendingType ?? _randomType();
     setState(() => _error = null);
     try {
-      final config = widget.controller.aiConfig;
-      if (config?.isReadingUsable ?? false) {
-        await widget.controller.generateArticle(type);
-      } else {
-        await widget.controller.freeGenerateArticle(type);
-      }
+      await widget.controller.createArticle(type);
     } catch (error) {
       if (!mounted) return;
       setState(() => _error = error.toString());
@@ -819,14 +814,22 @@ class _ArticlePaneState extends State<_ArticlePane> {
                   ),
                 ),
                 if (extras.translations.isNotEmpty)
-                  IconButton(
-                    tooltip: _showTranslation ? '看英文' : '对照翻译',
-                    onPressed: () =>
-                        setState(() => _showTranslation = !_showTranslation),
-                    icon: Icon(
-                      _showTranslation
-                          ? Icons.translate
-                          : Icons.translate_outlined,
+                  GestureDetector(
+                    onLongPress: () => setState(() {
+                      _segmentMode = true;
+                      _showTranslation = false;
+                    }),
+                    child: IconButton(
+                      tooltip: _showTranslation ? '看英文' : '对照翻译（长按分段）',
+                      onPressed: () => setState(() {
+                        _showTranslation = !_showTranslation;
+                        _segmentMode = false;
+                      }),
+                      icon: Icon(
+                        _showTranslation
+                            ? Icons.translate
+                            : Icons.translate_outlined,
+                      ),
                     ),
                   )
                 else

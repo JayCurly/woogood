@@ -25,11 +25,11 @@ class PushSettings {
   final String lastStudyDate;
 
   static const defaults = PushSettings(
-    systemNotify: true,
+    systemNotify: false,
     autoGenerate: false,
     readingMinutes: 7 * 60 + 30,
     writingMinutes: 20 * 60,
-    studyReminder: true,
+    studyReminder: false,
     studyMinutes: 21 * 60,
     lastReadingDate: '',
     lastWritingDate: '',
