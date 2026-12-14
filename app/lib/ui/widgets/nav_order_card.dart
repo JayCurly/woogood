@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../app_controller.dart';
 import '../navigation/nav_section.dart';
 import '../theme/app_spacing.dart';
-import '../theme/app_theme.dart';
 
 /// 设置页里的「导航顺序」。
 ///
@@ -42,21 +41,30 @@ class NavOrderCard extends StatelessWidget {
               style: Theme.of(context).textTheme.bodySmall,
             ),
             const SizedBox(height: 10),
-            SizedBox(
-              height: 76,
-              child: ReorderableListView(
-                scrollDirection: Axis.horizontal,
-                buildDefaultDragHandles: false,
-                onReorderItem: _reorderMobile,
-                children: [
-                  for (var index = 0; index < order.length; index++)
-                    ReorderableDelayedDragStartListener(
-                      key: ValueKey(order[index].id),
-                      index: index,
-                      child: _NavChip(section: order[index]),
-                    ),
-                ],
-              ),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final width = constraints.maxWidth / order.length;
+                return SizedBox(
+                  height: 64,
+                  child: ReorderableListView(
+                    scrollDirection: Axis.horizontal,
+                    physics: const NeverScrollableScrollPhysics(),
+                    buildDefaultDragHandles: false,
+                    onReorderItem: _reorderMobile,
+                    children: [
+                      for (var index = 0; index < order.length; index++)
+                        SizedBox(
+                          key: ValueKey(order[index].id),
+                          width: width,
+                          child: ReorderableDelayedDragStartListener(
+                            index: index,
+                            child: _NavChip(section: order[index]),
+                          ),
+                        ),
+                    ],
+                  ),
+                );
+              },
             ),
             Align(
               alignment: Alignment.centerRight,
@@ -172,26 +180,18 @@ class _NavChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final primary = Theme.of(context).colorScheme.primary;
-    return Container(
-      width: 64,
-      margin: const EdgeInsets.symmetric(horizontal: 2),
-      decoration: BoxDecoration(
-        color: context.appColors.soft(context.appColors.accent),
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(section.icon, size: 22, color: primary),
-          const SizedBox(height: 6),
-          Text(
-            section.label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 12),
-          ),
-        ],
-      ),
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Icon(section.icon, size: 24, color: primary),
+        const SizedBox(height: 6),
+        Text(
+          section.label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 11),
+        ),
+      ],
     );
   }
 }

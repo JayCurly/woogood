@@ -277,9 +277,8 @@ class _AiSettingsCardState extends State<AiSettingsCard> {
           .showSnackBar(const SnackBar(content: Text('已同步到云端，免费积分现在可以用了')));
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('这次没同步上：$error')));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('这次没同步上：$error')));
     } finally {
       if (mounted) setState(() => _syncing = false);
     }
@@ -338,28 +337,121 @@ class ExamLevelCard extends StatelessWidget {
                   '决定阅读篇幅、作文词数和题目难度，之后随时可以改。',
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
-                const SizedBox(height: 12),
-                SizedBox(
-                  width: double.infinity,
-                  child: SegmentedButton<ExamLevel>(
-                    segments: [
-                      for (final level in ExamLevel.values)
-                        ButtonSegment(
-                          value: level,
-                          label: Text(level.examName),
-                        ),
-                    ],
-                    selected: {controller.examLevel},
-                    onSelectionChanged: (value) {
-                      controller.setExamLevel(value.first);
-                    },
-                  ),
+                const SizedBox(height: 14),
+                _LevelStepper(
+                  value: controller.examLevel,
+                  onChanged: controller.setExamLevel,
                 ),
               ],
             ),
           ),
         );
       },
+    );
+  }
+}
+
+/// 四个圈串成一条线，选中的那个填充。
+class _LevelStepper extends StatelessWidget {
+  const _LevelStepper({required this.value, required this.onChanged});
+
+  final ExamLevel value;
+  final ValueChanged<ExamLevel> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final values = ExamLevel.values;
+    final selected = values.indexOf(value);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            for (var i = 0; i < values.length; i++)
+              Expanded(
+                child: InkWell(
+                  onTap: () => onChanged(values[i]),
+                  borderRadius: BorderRadius.circular(8),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 2),
+                    child: Column(
+                      children: [
+                        SizedBox(
+                          height: 20,
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Container(
+                                  height: 2,
+                                  color: i == 0
+                                      ? Colors.transparent
+                                      : i <= selected
+                                      ? scheme.primary
+                                      : scheme.outlineVariant,
+                                ),
+                              ),
+                              Container(
+                                width: 16,
+                                height: 16,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: i == selected
+                                      ? scheme.primary
+                                      : i < selected
+                                      ? scheme.primary.withValues(alpha: 0.25)
+                                      : Colors.transparent,
+                                  border: Border.all(
+                                    color: i <= selected
+                                        ? scheme.primary
+                                        : scheme.outlineVariant,
+                                    width: 2,
+                                  ),
+                                ),
+                              ),
+                              Expanded(
+                                child: Container(
+                                  height: 2,
+                                  color: i == values.length - 1
+                                      ? Colors.transparent
+                                      : i < selected
+                                      ? scheme.primary
+                                      : scheme.outlineVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          values[i].label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: i == selected
+                                ? FontWeight.w600
+                                : FontWeight.normal,
+                            color: i == selected
+                                ? scheme.primary
+                                : scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Text(
+          '${value.examName} · 阅读约 ${value.readingWords} 词 · '
+          '作文约 ${value.writingWords} 词',
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+      ],
     );
   }
 }

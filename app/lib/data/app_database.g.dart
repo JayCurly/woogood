@@ -9420,6 +9420,271 @@ class SyncStateCompanion extends UpdateCompanion<SyncStateData> {
   }
 }
 
+class $DailyUsageTable extends DailyUsage
+    with TableInfo<$DailyUsageTable, DailyUsageData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $DailyUsageTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _dayMeta = const VerificationMeta('day');
+  @override
+  late final GeneratedColumn<String> day = GeneratedColumn<String>(
+    'day',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _sectionMeta = const VerificationMeta(
+    'section',
+  );
+  @override
+  late final GeneratedColumn<String> section = GeneratedColumn<String>(
+    'section',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _secondsMeta = const VerificationMeta(
+    'seconds',
+  );
+  @override
+  late final GeneratedColumn<int> seconds = GeneratedColumn<int>(
+    'seconds',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [day, section, seconds];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'daily_usage';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<DailyUsageData> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('day')) {
+      context.handle(
+        _dayMeta,
+        day.isAcceptableOrUnknown(data['day']!, _dayMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_dayMeta);
+    }
+    if (data.containsKey('section')) {
+      context.handle(
+        _sectionMeta,
+        section.isAcceptableOrUnknown(data['section']!, _sectionMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_sectionMeta);
+    }
+    if (data.containsKey('seconds')) {
+      context.handle(
+        _secondsMeta,
+        seconds.isAcceptableOrUnknown(data['seconds']!, _secondsMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {day, section};
+  @override
+  DailyUsageData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return DailyUsageData(
+      day: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}day'],
+      )!,
+      section: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}section'],
+      )!,
+      seconds: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}seconds'],
+      )!,
+    );
+  }
+
+  @override
+  $DailyUsageTable createAlias(String alias) {
+    return $DailyUsageTable(attachedDatabase, alias);
+  }
+}
+
+class DailyUsageData extends DataClass implements Insertable<DailyUsageData> {
+  /// 本地日期，格式 yyyy-MM-dd。
+  final String day;
+
+  /// 栏目：words / practice / external。
+  final String section;
+  final int seconds;
+  const DailyUsageData({
+    required this.day,
+    required this.section,
+    required this.seconds,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['day'] = Variable<String>(day);
+    map['section'] = Variable<String>(section);
+    map['seconds'] = Variable<int>(seconds);
+    return map;
+  }
+
+  DailyUsageCompanion toCompanion(bool nullToAbsent) {
+    return DailyUsageCompanion(
+      day: Value(day),
+      section: Value(section),
+      seconds: Value(seconds),
+    );
+  }
+
+  factory DailyUsageData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return DailyUsageData(
+      day: serializer.fromJson<String>(json['day']),
+      section: serializer.fromJson<String>(json['section']),
+      seconds: serializer.fromJson<int>(json['seconds']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'day': serializer.toJson<String>(day),
+      'section': serializer.toJson<String>(section),
+      'seconds': serializer.toJson<int>(seconds),
+    };
+  }
+
+  DailyUsageData copyWith({String? day, String? section, int? seconds}) =>
+      DailyUsageData(
+        day: day ?? this.day,
+        section: section ?? this.section,
+        seconds: seconds ?? this.seconds,
+      );
+  DailyUsageData copyWithCompanion(DailyUsageCompanion data) {
+    return DailyUsageData(
+      day: data.day.present ? data.day.value : this.day,
+      section: data.section.present ? data.section.value : this.section,
+      seconds: data.seconds.present ? data.seconds.value : this.seconds,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DailyUsageData(')
+          ..write('day: $day, ')
+          ..write('section: $section, ')
+          ..write('seconds: $seconds')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(day, section, seconds);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is DailyUsageData &&
+          other.day == this.day &&
+          other.section == this.section &&
+          other.seconds == this.seconds);
+}
+
+class DailyUsageCompanion extends UpdateCompanion<DailyUsageData> {
+  final Value<String> day;
+  final Value<String> section;
+  final Value<int> seconds;
+  final Value<int> rowid;
+  const DailyUsageCompanion({
+    this.day = const Value.absent(),
+    this.section = const Value.absent(),
+    this.seconds = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  DailyUsageCompanion.insert({
+    required String day,
+    required String section,
+    this.seconds = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : day = Value(day),
+       section = Value(section);
+  static Insertable<DailyUsageData> custom({
+    Expression<String>? day,
+    Expression<String>? section,
+    Expression<int>? seconds,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (day != null) 'day': day,
+      if (section != null) 'section': section,
+      if (seconds != null) 'seconds': seconds,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  DailyUsageCompanion copyWith({
+    Value<String>? day,
+    Value<String>? section,
+    Value<int>? seconds,
+    Value<int>? rowid,
+  }) {
+    return DailyUsageCompanion(
+      day: day ?? this.day,
+      section: section ?? this.section,
+      seconds: seconds ?? this.seconds,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (day.present) {
+      map['day'] = Variable<String>(day.value);
+    }
+    if (section.present) {
+      map['section'] = Variable<String>(section.value);
+    }
+    if (seconds.present) {
+      map['seconds'] = Variable<int>(seconds.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DailyUsageCompanion(')
+          ..write('day: $day, ')
+          ..write('section: $section, ')
+          ..write('seconds: $seconds, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -9447,6 +9712,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $AnnotationsTable annotations = $AnnotationsTable(this);
   late final $DailyPostsTable dailyPosts = $DailyPostsTable(this);
   late final $SyncStateTable syncState = $SyncStateTable(this);
+  late final $DailyUsageTable dailyUsage = $DailyUsageTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -9467,6 +9733,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     annotations,
     dailyPosts,
     syncState,
+    dailyUsage,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -15493,6 +15760,175 @@ typedef $$SyncStateTableProcessedTableManager =
       SyncStateData,
       PrefetchHooks Function()
     >;
+typedef $$DailyUsageTableCreateCompanionBuilder = DailyUsageCompanion Function({
+  required String day,
+  required String section,
+  Value<int> seconds,
+  Value<int> rowid,
+});
+typedef $$DailyUsageTableUpdateCompanionBuilder = DailyUsageCompanion Function({
+  Value<String> day,
+  Value<String> section,
+  Value<int> seconds,
+  Value<int> rowid,
+});
+
+class $$DailyUsageTableFilterComposer
+    extends Composer<_$AppDatabase, $DailyUsageTable> {
+  $$DailyUsageTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get day => $composableBuilder(
+    column: $table.day,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get section => $composableBuilder(
+    column: $table.section,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get seconds => $composableBuilder(
+    column: $table.seconds,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$DailyUsageTableOrderingComposer
+    extends Composer<_$AppDatabase, $DailyUsageTable> {
+  $$DailyUsageTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get day => $composableBuilder(
+    column: $table.day,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get section => $composableBuilder(
+    column: $table.section,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get seconds => $composableBuilder(
+    column: $table.seconds,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$DailyUsageTableAnnotationComposer
+    extends Composer<_$AppDatabase, $DailyUsageTable> {
+  $$DailyUsageTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get day =>
+      $composableBuilder(column: $table.day, builder: (column) => column);
+
+  GeneratedColumn<String> get section =>
+      $composableBuilder(column: $table.section, builder: (column) => column);
+
+  GeneratedColumn<int> get seconds =>
+      $composableBuilder(column: $table.seconds, builder: (column) => column);
+}
+
+class $$DailyUsageTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $DailyUsageTable,
+          DailyUsageData,
+          $$DailyUsageTableFilterComposer,
+          $$DailyUsageTableOrderingComposer,
+          $$DailyUsageTableAnnotationComposer,
+          $$DailyUsageTableCreateCompanionBuilder,
+          $$DailyUsageTableUpdateCompanionBuilder,
+          (
+            DailyUsageData,
+            BaseReferences<_$AppDatabase, $DailyUsageTable, DailyUsageData>,
+          ),
+          DailyUsageData,
+          PrefetchHooks Function()
+        > {
+  $$DailyUsageTableTableManager(_$AppDatabase db, $DailyUsageTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$DailyUsageTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$DailyUsageTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$DailyUsageTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> day = const Value.absent(),
+                Value<String> section = const Value.absent(),
+                Value<int> seconds = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => DailyUsageCompanion(
+                day: day,
+                section: section,
+                seconds: seconds,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String day,
+                required String section,
+                Value<int> seconds = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => DailyUsageCompanion.insert(
+                day: day,
+                section: section,
+                seconds: seconds,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$DailyUsageTable, DailyUsageData>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $DailyUsageTable,
+                    DailyUsageData
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$DailyUsageTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $DailyUsageTable,
+      DailyUsageData,
+      $$DailyUsageTableFilterComposer,
+      $$DailyUsageTableOrderingComposer,
+      $$DailyUsageTableAnnotationComposer,
+      $$DailyUsageTableCreateCompanionBuilder,
+      $$DailyUsageTableUpdateCompanionBuilder,
+      (
+        DailyUsageData,
+        BaseReferences<_$AppDatabase, $DailyUsageTable, DailyUsageData>,
+      ),
+      DailyUsageData,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -15527,4 +15963,6 @@ class $AppDatabaseManager {
       $$DailyPostsTableTableManager(_db, _db.dailyPosts);
   $$SyncStateTableTableManager get syncState =>
       $$SyncStateTableTableManager(_db, _db.syncState);
+  $$DailyUsageTableTableManager get dailyUsage =>
+      $$DailyUsageTableTableManager(_db, _db.dailyUsage);
 }

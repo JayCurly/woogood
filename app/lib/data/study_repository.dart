@@ -608,6 +608,108 @@ class StudyRepository {
     );
   }
 
+  // ---------------------------------------------------------------------------
+  // 每日使用时长（本地统计）
+  // ---------------------------------------------------------------------------
+
+  static String usageDayKey(DateTime value) {
+    String two(int v) => v.toString().padLeft(2, '0');
+    return '${value.year}-${two(value.month)}-${two(value.day)}';
+  }
+
+  Future<void> addUsage(String day, String section, int seconds) async {
+    if (seconds <= 0) return;
+    await _database.customStatement(
+      'insert into daily_usage (day, section, seconds) values (?, ?, ?) '
+      'on conflict(day, section) do update set seconds = seconds + excluded.seconds',
+      [day, section, seconds],
+    );
+  }
+
+  Future<bool> hasUsageData() async {
+    final rows = await _database
+        .customSelect('select count(*) as c from daily_usage')
+        .getSingle();
+    return (rows.data['c'] as int? ?? 0) > 0;
+  }
+
+  /// 从已有的复习/答题记录回填最近 [days] 天，只补没有记录的日期。
+  Future<void> backfillUsage({int days = 30}) async {
+    final now = _clock();
+    final start = DateTime(
+      now.year,
+      now.month,
+      now.day,
+    ).subtract(Duration(days: days - 1));
+    final startEpoch = start.toUtc().millisecondsSinceEpoch ~/ 1000;
+
+    Future<void> fill(String sql, String section) async {
+      final rows = await _database
+          .customSelect(sql, variables: [Variable.withInt(startEpoch)])
+          .get();
+      for (final row in rows) {
+        final day = (row.data['day'] ?? '').toString();
+        final seconds = (row.data['secs'] as num? ?? 0).toInt();
+        if (day.isEmpty || seconds <= 0) continue;
+        await _database.customStatement(
+          'insert or ignore into daily_usage (day, section, seconds) '
+          'values (?, ?, ?)',
+          [day, section, seconds],
+        );
+      }
+    }
+
+    await fill(
+      "select date(reviewed_at, 'unixepoch', 'localtime') as day, "
+          "sum(coalesce(duration_ms, 0)) / 1000 as secs "
+          'from review_events where reviewed_at >= ? '
+          'group by day',
+      'words',
+    );
+    await fill(
+      "select date(created_at, 'unixepoch', 'localtime') as day, "
+          "sum(coalesce(duration_ms, 0)) / 1000 as secs "
+          'from reading_attempts where created_at >= ? '
+          'group by day',
+      'practice',
+    );
+  }
+
+  /// 最近 [days] 天的时间记录，按日期从新到旧。
+  Future<List<DailyUsageEntry>> usageDays({int days = 30}) async {
+    final now = _clock();
+    final today = DateTime(now.year, now.month, now.day);
+    final start = today.subtract(Duration(days: days - 1));
+    final rows = await _database
+        .customSelect(
+          'select day, section, seconds from daily_usage where day >= ?',
+          variables: [Variable.withString(usageDayKey(start))],
+        )
+        .get();
+
+    final byDay = <String, Map<String, int>>{};
+    for (final row in rows) {
+      final day = (row.data['day'] ?? '').toString();
+      final section = (row.data['section'] ?? '').toString();
+      final seconds = (row.data['seconds'] as num? ?? 0).toInt();
+      byDay.putIfAbsent(day, () => {})[section] = seconds;
+    }
+
+    return [
+      for (var offset = 0; offset < days; offset++)
+        () {
+          final day = today.subtract(Duration(days: offset));
+          final values = byDay[usageDayKey(day)] ?? const <String, int>{};
+          return DailyUsageEntry(
+            day: day,
+            wordsSeconds: values['words'] ?? 0,
+            practiceSeconds: values['practice'] ?? 0,
+            externalSeconds: values['external'] ?? 0,
+          );
+        }(),
+    ];
+  }
+
   Future<ReviewCardData?> getNextReviewCard({
     bool ignoreDailyLimit = false,
   }) async {
@@ -724,11 +826,9 @@ class StudyRepository {
   Future<void> deleteWords(Iterable<String> ids) async {
     final now = _nowUtc;
     for (final id in ids) {
-      await (_database.update(
-        _database.words,
-      )..where((table) => table.id.equals(id))).write(
-        WordsCompanion(deletedAt: Value(now), updatedAt: Value(now)),
-      );
+      await (_database.update(_database.words)
+            ..where((table) => table.id.equals(id)))
+          .write(WordsCompanion(deletedAt: Value(now), updatedAt: Value(now)));
     }
   }
 
@@ -736,10 +836,7 @@ class StudyRepository {
     await (_database.update(
       _database.words,
     )..where((table) => table.id.equals(id))).write(
-      WordsCompanion(
-        deletedAt: const Value(null),
-        updatedAt: Value(_nowUtc),
-      ),
+      WordsCompanion(deletedAt: const Value(null), updatedAt: Value(_nowUtc)),
     );
   }
 
@@ -756,9 +853,8 @@ class StudyRepository {
     rows.sort((a, b) => b.deletedAt!.compareTo(a.deletedAt!));
     final senses = await _sensesByWord();
     final states = {
-      for (final state in await _database
-          .select(_database.wordReviewStates)
-          .get())
+      for (final state
+          in await _database.select(_database.wordReviewStates).get())
         state.wordId: state,
     };
     return [

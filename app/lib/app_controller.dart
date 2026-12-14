@@ -125,6 +125,10 @@ class AppController extends ChangeNotifier {
   int _activeSeconds = 0;
   bool _activeBonusClaimed = false;
   String _activeDate = '';
+  String _usageSection = '';
+  bool _appActive = true;
+  int _usageTick = 0;
+  List<DailyUsageEntry> _usageDays = const [];
 
   /// 登录 / 退出后由外层会话接管：切换本机数据库，重建整个界面。
   Future<void> Function(bool signedIn, String? userId)? onAuthChanged;
@@ -395,6 +399,9 @@ class AppController extends ChangeNotifier {
       _pushSettings = await PushPreferences.load();
       _externalPosts = await _dailyPosts.recent();
       await _loadActivity();
+      if (!await _repository.hasUsageData()) {
+        await _repository.backfillUsage();
+      }
       await _applyNotificationSchedule(_pushSettings);
       await refresh();
     } catch (error) {
@@ -413,6 +420,7 @@ class AppController extends ChangeNotifier {
       ignoreDailyLimit: _extraRound,
     );
     _words = await _repository.listWords(query: _searchQuery);
+    _usageDays = await _repository.usageDays();
     await _refreshReading();
     await _refreshFavorites();
     _errorMessage = null;
@@ -434,6 +442,14 @@ class AppController extends ChangeNotifier {
 
   Future<void> removeFavorite(String id) async {
     await _favoritesRepo.remove(id);
+    await _refreshFavorites();
+    notifyListeners();
+  }
+
+  Future<void> removeFavorites(Iterable<String> ids) async {
+    for (final id in ids) {
+      await _favoritesRepo.remove(id);
+    }
     await _refreshFavorites();
     notifyListeners();
   }
@@ -710,7 +726,8 @@ class AppController extends ChangeNotifier {
 
   /// 免费积分是否还有余额（发布者视为不限）。
   bool get hasFreeCredits =>
-      signedIn && (_freeCredits?.unlimited ?? false || (_freeCredits?.credits ?? 0) > 0);
+      signedIn &&
+      (_freeCredits?.unlimited ?? false || (_freeCredits?.credits ?? 0) > 0);
 
   int get freeCreditBalance => _freeCredits?.credits ?? 0;
 
@@ -743,19 +760,41 @@ class AppController extends ChangeNotifier {
 
   /// 每分钟累加一次在线时长；满 15 分钟时向服务端领一次活跃奖励。
   Future<void> _tickActivity() async {
-    if (!signedIn) return;
-    final today = _dateKey(DateTime.now());
-    if (_activeDate != today) {
-      _activeDate = today;
-      _activeSeconds = 0;
-      _activeBonusClaimed = false;
+    if (!_appActive) return;
+    final now = DateTime.now();
+    final today = _dateKey(now);
+    _usageTick++;
+
+    // 各栏目的使用时长：只记单词 / 练习 / 外刊。
+    if (_usageSection.isNotEmpty) {
+      try {
+        await _repository.addUsage(
+          StudyRepository.usageDayKey(now),
+          _usageSection,
+          15,
+        );
+      } catch (error) {
+        debugPrint('记录使用时长失败：$error');
+      }
     }
-    _activeSeconds += 60;
-    await _saveActivity();
-    if (!_activeBonusClaimed && _activeSeconds >= FreeCreditRules.activeSeconds) {
-      await _claimActiveBonus();
+
+    if (signedIn) {
+      if (_activeDate != today) {
+        _activeDate = today;
+        _activeSeconds = 0;
+        _activeBonusClaimed = false;
+      }
+      _activeSeconds += 15;
+      if (_activeSeconds % 60 == 0) {
+        await _saveActivity();
+      }
+      if (!_activeBonusClaimed &&
+          _activeSeconds >= FreeCreditRules.activeSeconds) {
+        await _claimActiveBonus();
+      }
     }
-    notifyListeners();
+
+    if (_usageTick % 4 == 0) notifyListeners();
   }
 
   Future<void> _claimActiveBonus() async {
@@ -804,9 +843,36 @@ class AppController extends ChangeNotifier {
   void startActivityTracking() {
     _activityTimer?.cancel();
     _activityTimer = Timer.periodic(
-      const Duration(minutes: 1),
+      const Duration(seconds: 15),
       (_) => unawaited(_tickActivity()),
     );
+  }
+
+  /// 当前停在哪个栏目，用于统计每日使用时长。
+  void setUsageSection(NavSection section) {
+    _usageSection = switch (section) {
+      NavSection.words => 'words',
+      NavSection.practice => 'practice',
+      NavSection.external => 'external',
+      _ => '',
+    };
+  }
+
+  /// App 是否在前台；退到后台时不累计时长。
+  void setAppActive(bool active) {
+    _appActive = active;
+  }
+
+  /// 进入设置等不参与统计的页面时停掉计时。
+  void stopUsageSection() {
+    _usageSection = '';
+  }
+
+  List<DailyUsageEntry> get usageDays => _usageDays;
+
+  Future<void> refreshUsage() async {
+    _usageDays = await _repository.usageDays();
+    notifyListeners();
   }
 
   Future<String> _invokeFree(
@@ -940,9 +1006,7 @@ class AppController extends ChangeNotifier {
       }
     }
     if (ownUsable) return own();
-    throw GenerationException(
-      '$noCreditHint\n登录后每天有免费积分，或在设置里填自己的 AI Key。',
-    );
+    throw GenerationException('$noCreditHint\n登录后每天有免费积分，或在设置里填自己的 AI Key。');
   }
 
   Future<WritingLesson> freeGenerateWriting() async {
@@ -1000,8 +1064,7 @@ class AppController extends ChangeNotifier {
   }) async {
     final missing = _words
         .where(
-          (item) =>
-              item.word.phonetic.isEmpty || item.word.translation.isEmpty,
+          (item) => item.word.phonetic.isEmpty || item.word.translation.isEmpty,
         )
         .take(limit)
         .toList(growable: false);
@@ -1017,18 +1080,12 @@ class AppController extends ChangeNotifier {
     final config = _aiConfig ?? await AiConfig.load();
 
     final content = await _freeFirst(
-      free: () => _invokeFree(
-        'enrich',
-        system,
-        prompt,
-        units: missing.length,
-      ),
+      free: () => _invokeFree('enrich', system, prompt, units: missing.length),
       own: () async {
         final buffer = <Map<String, String>>[];
         for (final item in missing) {
-          final enriched = await WordEnricher(config: config).enrich(
-            item.word.word,
-          );
+          final enriched = await WordEnricher(config: config)
+              .enrich(item.word.word);
           if (enriched == null) continue;
           buffer.add({
             'word': item.word.word,

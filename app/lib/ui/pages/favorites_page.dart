@@ -48,11 +48,69 @@ enum _FavoriteFilter {
 class _FavoritesPageState extends State<FavoritesPage> {
   _FavoriteFilter _filter = _FavoriteFilter.all;
   final _pageController = PageController();
+  var _selecting = false;
+  final Set<String> _selected = <String>{};
 
   @override
   void dispose() {
     _pageController.dispose();
     super.dispose();
+  }
+
+  void _beginSelection(FavoriteItem item) {
+    setState(() {
+      _selecting = true;
+      _selected
+        ..clear()
+        ..add(item.id);
+    });
+  }
+
+  void _toggleSelected(String id) {
+    setState(() {
+      if (!_selected.remove(id)) _selected.add(id);
+    });
+  }
+
+  void _exitSelection() {
+    setState(() {
+      _selecting = false;
+      _selected.clear();
+    });
+  }
+
+  Future<void> _deleteSelected() async {
+    if (_selected.isEmpty) return;
+    final count = _selected.length;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('移出收藏'),
+        content: Text('把选中的 $count 条放进回收站？30 天内可以恢复。'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('移出收藏'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    try {
+      await widget.controller.removeFavorites(_selected.toList());
+      if (!mounted) return;
+      _exitSelection();
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('已放进回收站：$count 条')));
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('没能删除：$error')));
+    }
   }
 
   @override
@@ -76,14 +134,59 @@ class _FavoritesPageState extends State<FavoritesPage> {
                     AppSpacing.page,
                     AppSpacing.small,
                   ),
-                  child: Row(
-                    children: [
-                      Text(
-                        '我的收藏',
-                        style: Theme.of(context).textTheme.titleLarge,
-                      ),
-                    ],
-                  ),
+                  child: _selecting
+                      ? Row(
+                          children: [
+                            IconButton(
+                              tooltip: '取消',
+                              visualDensity: VisualDensity.compact,
+                              onPressed: _exitSelection,
+                              icon: const Icon(Icons.close),
+                            ),
+                            Text(
+                              '已选 ${_selected.length} 条',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                            const Spacer(),
+                            TextButton(
+                              onPressed: () => setState(() {
+                                _selected
+                                  ..clear()
+                                  ..addAll(
+                                    all
+                                        .where(_filter.matches)
+                                        .map((item) => item.id),
+                                  );
+                              }),
+                              child: const Text('全选'),
+                            ),
+                            FilledButton.icon(
+                              onPressed: _selected.isEmpty
+                                  ? null
+                                  : _deleteSelected,
+                              icon: const Icon(Icons.delete_outline, size: 18),
+                              label: const Text('删除'),
+                            ),
+                          ],
+                        )
+                      : Row(
+                          children: [
+                            Text(
+                              '我的收藏',
+                              style: Theme.of(context).textTheme.titleLarge,
+                            ),
+                            const Spacer(),
+                            IconButton(
+                              tooltip: '多选',
+                              visualDensity: VisualDensity.compact,
+                              onPressed: () => setState(() {
+                                _selecting = true;
+                                _selected.clear();
+                              }),
+                              icon: const Icon(Icons.checklist, size: 20),
+                            ),
+                          ],
+                        ),
                 ),
                 Padding(
                   padding: const EdgeInsets.symmetric(
@@ -139,6 +242,10 @@ class _FavoritesPageState extends State<FavoritesPage> {
                         itemBuilder: (context, itemIndex) => _FavoriteTile(
                           item: items[itemIndex],
                           controller: widget.controller,
+                          selecting: _selecting,
+                          selected: _selected.contains(items[itemIndex].id),
+                          onToggle: () => _toggleSelected(items[itemIndex].id),
+                          onLongPress: () => _beginSelection(items[itemIndex]),
                           onOpen: () => _showDetail(items[itemIndex]),
                           onNote: () => _editNote(items[itemIndex]),
                           onDelete: () => _delete(items[itemIndex]),
@@ -261,6 +368,10 @@ class _FavoriteTile extends StatelessWidget {
     required this.onOpen,
     required this.onNote,
     required this.onDelete,
+    this.selecting = false,
+    this.selected = false,
+    this.onToggle,
+    this.onLongPress,
   });
 
   final FavoriteItem item;
@@ -268,20 +379,39 @@ class _FavoriteTile extends StatelessWidget {
   final VoidCallback onOpen;
   final VoidCallback onNote;
   final VoidCallback onDelete;
+  final bool selecting;
+  final bool selected;
+  final VoidCallback? onToggle;
+  final VoidCallback? onLongPress;
 
   @override
   Widget build(BuildContext context) {
+    final primary = Theme.of(context).colorScheme.primary;
     return Card(
+      color: selected ? primary.withValues(alpha: 0.06) : null,
       child: InkWell(
-        onTap: onOpen,
+        onTap: selecting ? onToggle : onOpen,
+        onLongPress: selecting ? null : onLongPress,
         borderRadius: BorderRadius.circular(14),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 14, 8, 14),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _KindBadge(kind: item.kind),
-              const SizedBox(width: 12),
+              if (selecting)
+                Padding(
+                  padding: const EdgeInsets.only(right: 12),
+                  child: Icon(
+                    selected ? Icons.check_circle : Icons.circle_outlined,
+                    size: 22,
+                    color: selected
+                        ? primary
+                        : Theme.of(context).colorScheme.outline,
+                  ),
+                )
+              else
+                _KindBadge(kind: item.kind),
+              if (!selecting) const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -345,27 +475,29 @@ class _FavoriteTile extends StatelessWidget {
                   ],
                 ),
               ),
-              PopupMenuButton<String>(
-                tooltip: '更多',
-                onSelected: (value) {
-                  if (value == 'note') onNote();
-                  if (value == 'delete') onDelete();
-                },
-                itemBuilder: (context) => const [
-                  PopupMenuItem(value: 'note', child: Text('写笔记')),
-                  PopupMenuItem(value: 'delete', child: Text('移出收藏')),
-                ],
-              ),
-              if (item.kind == FavoriteKind.word)
-                IconButton(
-                  tooltip: '发音',
-                  onPressed: () => controller.pronunciation.speak(
-                    word: item.title,
-                    url: '',
-                    accent: 'us',
-                  ),
-                  icon: const Icon(Icons.volume_up, size: 20),
+              if (!selecting) ...[
+                PopupMenuButton<String>(
+                  tooltip: '更多',
+                  onSelected: (value) {
+                    if (value == 'note') onNote();
+                    if (value == 'delete') onDelete();
+                  },
+                  itemBuilder: (context) => const [
+                    PopupMenuItem(value: 'note', child: Text('写笔记')),
+                    PopupMenuItem(value: 'delete', child: Text('移出收藏')),
+                  ],
                 ),
+                if (item.kind == FavoriteKind.word)
+                  IconButton(
+                    tooltip: '发音',
+                    onPressed: () => controller.pronunciation.speak(
+                      word: item.title,
+                      url: '',
+                      accent: 'us',
+                    ),
+                    icon: const Icon(Icons.volume_up, size: 20),
+                  ),
+              ],
             ],
           ),
         ),

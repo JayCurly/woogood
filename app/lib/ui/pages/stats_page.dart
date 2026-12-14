@@ -5,6 +5,7 @@ import '../../app_controller.dart';
 import '../../data/study_models.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_theme.dart';
+import '../widgets/usage_charts.dart';
 
 class StatsPage extends StatelessWidget {
   const StatsPage({super.key, required this.controller});
@@ -91,6 +92,10 @@ class StatsPage extends StatelessWidget {
                 ),
                 const SizedBox(height: 16),
                 _RatingBreakdownCard(stats: stats),
+                const SizedBox(height: 16),
+                UsageTimeCard(days: controller.usageDays),
+                const SizedBox(height: 16),
+                UsageTableCard(days: controller.usageDays),
                 const SizedBox(height: 16),
                 _ChartCard(
                   title: '近 14 天复习量',

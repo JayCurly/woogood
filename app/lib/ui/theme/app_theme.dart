@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'app_spacing.dart';
@@ -190,6 +192,12 @@ ThemeData buildTheme(AppPalette palette) {
     brightness: palette.brightness,
     colorScheme: scheme,
     scaffoldBackgroundColor: palette.background,
+    // Windows 默认用 Segoe UI 显示英文，中文回退到微软雅黑，粗细会不一致。
+    // 统一用微软雅黑，中英文都走同一套字形；安卓保持系统默认。
+    fontFamily: Platform.isWindows ? 'Microsoft YaHei UI' : null,
+    fontFamilyFallback: Platform.isWindows
+        ? const ['Microsoft YaHei', 'Segoe UI']
+        : null,
     extensions: [AppColors(palette: palette)],
   );
 

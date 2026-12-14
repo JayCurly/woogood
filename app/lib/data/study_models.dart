@@ -205,3 +205,25 @@ class TodaySummary {
 
   bool get isWordPlanFinished => plannedWords == 0;
 }
+
+/// 某一天各栏目的使用时长（只存本机）。
+class DailyUsageEntry {
+  const DailyUsageEntry({
+    required this.day,
+    this.wordsSeconds = 0,
+    this.practiceSeconds = 0,
+    this.externalSeconds = 0,
+  });
+
+  final DateTime day;
+  final int wordsSeconds;
+  final int practiceSeconds;
+  final int externalSeconds;
+
+  int get totalSeconds => wordsSeconds + practiceSeconds + externalSeconds;
+
+  int get wordsMinutes => (wordsSeconds / 60).round();
+  int get practiceMinutes => (practiceSeconds / 60).round();
+  int get externalMinutes => (externalSeconds / 60).round();
+  int get totalMinutes => (totalSeconds / 60).round();
+}

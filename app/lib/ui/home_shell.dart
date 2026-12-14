@@ -26,7 +26,7 @@ class HomeShell extends StatefulWidget {
   State<HomeShell> createState() => _HomeShellState();
 }
 
-class _HomeShellState extends State<HomeShell> {
+class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   NavSection _selected = NavSection.today;
   bool _showSettings = false;
   Timer? _pushTimer;
@@ -35,6 +35,8 @@ class _HomeShellState extends State<HomeShell> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    widget.controller.setUsageSection(_selected);
     if (Platform.environment['FLUTTER_TEST'] == 'true') return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       widget.controller.checkDailyPush();
@@ -53,7 +55,13 @@ class _HomeShellState extends State<HomeShell> {
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    widget.controller.setAppActive(state == AppLifecycleState.resumed);
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _pushTimer?.cancel();
     super.dispose();
   }
@@ -181,8 +189,10 @@ class _HomeShellState extends State<HomeShell> {
                             ),
                             IconButton(
                               tooltip: '设置',
-                              onPressed: () =>
-                                  setState(() => _showSettings = true),
+                              onPressed: () {
+                                widget.controller.stopUsageSection();
+                                setState(() => _showSettings = true);
+                              },
                               style: _showSettings
                                   ? IconButton.styleFrom(
                                       backgroundColor: primary.withValues(
@@ -299,9 +309,14 @@ class _HomeShellState extends State<HomeShell> {
       _selected = section;
       _showSettings = false;
     });
+    widget.controller.setUsageSection(section);
+    if (section == NavSection.stats) {
+      unawaited(widget.controller.refreshUsage());
+    }
   }
 
   void _openStats(BuildContext context) {
+    unawaited(widget.controller.refreshUsage());
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (context) => Scaffold(

@@ -330,6 +330,19 @@ class SyncState extends Table {
   Set<Column> get primaryKey => {key};
 }
 
+/// 每日各栏目的使用时长（只存本机，不参与云同步）。
+class DailyUsage extends Table {
+  /// 本地日期，格式 yyyy-MM-dd。
+  TextColumn get day => text()();
+
+  /// 栏目：words / practice / external。
+  TextColumn get section => text()();
+  IntColumn get seconds => integer().withDefault(const Constant(0))();
+
+  @override
+  Set<Column> get primaryKey => {day, section};
+}
+
 @DriftDatabase(
   tables: [
     Words,
@@ -347,6 +360,7 @@ class SyncState extends Table {
     Annotations,
     DailyPosts,
     SyncState,
+    DailyUsage,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -374,7 +388,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 13;
+  int get schemaVersion => 14;
 
   /// 注销账号时清空本机所有表（外键约束先关掉，避免删除顺序问题）。
   Future<void> wipeAll() async {
@@ -437,6 +451,9 @@ class AppDatabase extends _$AppDatabase {
       }
       if (from < 13) {
         await migrator.addColumn(words, words.deletedAt);
+      }
+      if (from < 14) {
+        await migrator.createTable(dailyUsage);
       }
     },
   );

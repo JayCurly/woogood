@@ -22,6 +22,8 @@ class _RecycleBinPageState extends State<RecycleBinPage> {
   var _tab = _BinTab.words;
   var _loading = true;
   var _busy = false;
+  var _selecting = false;
+  final Set<String> _selected = <String>{};
   List<WordListItem> _words = const [];
   List<FavoriteItem> _favorites = const [];
 
@@ -29,6 +31,106 @@ class _RecycleBinPageState extends State<RecycleBinPage> {
   void initState() {
     super.initState();
     _load();
+  }
+
+  void _switchTab(_BinTab tab) {
+    setState(() {
+      _tab = tab;
+      _selecting = false;
+      _selected.clear();
+    });
+  }
+
+  void _exitSelection() {
+    setState(() {
+      _selecting = false;
+      _selected.clear();
+    });
+  }
+
+  void _toggle(String id) {
+    setState(() {
+      if (!_selected.remove(id)) _selected.add(id);
+    });
+  }
+
+  void _begin(String id) {
+    setState(() {
+      _selecting = true;
+      _selected.add(id);
+    });
+  }
+
+  List<String> _visibleIds() {
+    return _tab == _BinTab.words
+        ? _words.map((item) => item.word.id).toList()
+        : _favorites.map((item) => item.id).toList();
+  }
+
+  Future<void> _restoreSelected() async {
+    if (_selected.isEmpty) return;
+    final ids = _selected.toList();
+    setState(() => _busy = true);
+    try {
+      for (final id in ids) {
+        if (_tab == _BinTab.words) {
+          await widget.controller.restoreWord(id);
+        } else {
+          await widget.controller.restoreFavorite(id);
+        }
+      }
+      await _load();
+      _exitSelection();
+      _toast('已恢复 ${ids.length} 条');
+    } catch (error) {
+      _toast('没能恢复：$error');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _purgeSelected() async {
+    if (_selected.isEmpty) return;
+    final count = _selected.length;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('彻底删除'),
+        content: Text('选中的 $count 条会从云端和本机一起删除，无法恢复。确定吗？'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(context).colorScheme.error,
+            ),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('彻底删除'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final ids = _selected.toList();
+    setState(() => _busy = true);
+    try {
+      for (final id in ids) {
+        if (_tab == _BinTab.words) {
+          await widget.controller.purgeWord(id);
+        } else {
+          await widget.controller.purgeFavorite(id);
+        }
+      }
+      await _load();
+      _exitSelection();
+      _toast('已彻底删除 $count 条');
+    } catch (error) {
+      _toast('$error');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   Future<void> _load() async {
@@ -56,10 +158,21 @@ class _RecycleBinPageState extends State<RecycleBinPage> {
       appBar: AppBar(
         title: const Text('回收站'),
         actions: [
-          TextButton(
-            onPressed: _loading ? null : _load,
-            child: const Text('刷新'),
-          ),
+          if (_selecting)
+            TextButton(onPressed: _exitSelection, child: const Text('取消'))
+          else ...[
+            TextButton(
+              onPressed: _loading ? null : _load,
+              child: const Text('刷新'),
+            ),
+            TextButton(
+              onPressed: () => setState(() {
+                _selecting = true;
+                _selected.clear();
+              }),
+              child: const Text('多选'),
+            ),
+          ],
         ],
       ),
       body: Center(
@@ -83,7 +196,7 @@ class _RecycleBinPageState extends State<RecycleBinPage> {
                           child: _TabButton(
                             label: '错词 ${_words.length}',
                             selected: _tab == _BinTab.words,
-                            onTap: () => setState(() => _tab = _BinTab.words),
+                            onTap: () => _switchTab(_BinTab.words),
                           ),
                         ),
                         const SizedBox(width: 8),
@@ -91,8 +204,7 @@ class _RecycleBinPageState extends State<RecycleBinPage> {
                           child: _TabButton(
                             label: '收藏 ${_favorites.length}',
                             selected: _tab == _BinTab.favorites,
-                            onTap: () =>
-                                setState(() => _tab = _BinTab.favorites),
+                            onTap: () => _switchTab(_BinTab.favorites),
                           ),
                         ),
                       ],
@@ -103,6 +215,46 @@ class _RecycleBinPageState extends State<RecycleBinPage> {
                       '彻底删除会同时删掉云端和本机，无法恢复。',
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
+                    if (_selecting) ...[
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            '已选 ${_selected.length} 条',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                          TextButton(
+                            onPressed: () => setState(() {
+                              _selected
+                                ..clear()
+                                ..addAll(_visibleIds());
+                            }),
+                            child: const Text('全选'),
+                          ),
+                          FilledButton.tonalIcon(
+                            onPressed: _busy || _selected.isEmpty
+                                ? null
+                                : _restoreSelected,
+                            icon: const Icon(Icons.restore, size: 18),
+                            label: const Text('恢复'),
+                          ),
+                          TextButton(
+                            style: TextButton.styleFrom(
+                              foregroundColor: Theme.of(context)
+                                  .colorScheme
+                                  .error,
+                            ),
+                            onPressed: _busy || _selected.isEmpty
+                                ? null
+                                : _purgeSelected,
+                            child: const Text('彻底删除'),
+                          ),
+                        ],
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -128,6 +280,10 @@ class _RecycleBinPageState extends State<RecycleBinPage> {
                             subtitle: item.summary,
                             deletedAt: item.word.deletedAt,
                             busy: _busy,
+                            selecting: _selecting,
+                            selected: _selected.contains(item.word.id),
+                            onToggle: () => _toggle(item.word.id),
+                            onLongPress: () => _begin(item.word.id),
                             onRestore: () => _restoreWord(item),
                             onPurge: () => _purgeWord(item),
                           );
@@ -149,6 +305,10 @@ class _RecycleBinPageState extends State<RecycleBinPage> {
                             subtitle: '${item.kind.label} · ${item.subtitle}',
                             deletedAt: item.updatedAt,
                             busy: _busy,
+                            selecting: _selecting,
+                            selected: _selected.contains(item.id),
+                            onToggle: () => _toggle(item.id),
+                            onLongPress: () => _begin(item.id),
                             onRestore: () => _restoreFavorite(item),
                             onPurge: () => _purgeFavorite(item),
                           );
@@ -299,6 +459,10 @@ class _BinTile extends StatelessWidget {
     required this.busy,
     required this.onRestore,
     required this.onPurge,
+    this.selecting = false,
+    this.selected = false,
+    this.onToggle,
+    this.onLongPress,
   });
 
   final String title;
@@ -307,53 +471,86 @@ class _BinTile extends StatelessWidget {
   final bool busy;
   final VoidCallback onRestore;
   final VoidCallback onPurge;
+  final bool selecting;
+  final bool selected;
+  final VoidCallback? onToggle;
+  final VoidCallback? onLongPress;
 
   @override
   Widget build(BuildContext context) {
+    final primary = Theme.of(context).colorScheme.primary;
     return Card(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 10, 10),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              title,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            if (subtitle.isNotEmpty) ...[
-              const SizedBox(height: 4),
-              Text(
-                subtitle,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 12.5, color: context.appColors.muted),
-              ),
-            ],
-            const SizedBox(height: 2),
-            Text(
-              _deletedLabel(deletedAt),
-              style: TextStyle(fontSize: 11, color: context.appColors.muted),
-            ),
-            const SizedBox(height: 4),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                TextButton(
-                  onPressed: busy ? null : onRestore,
-                  child: const Text('恢复'),
-                ),
-                TextButton(
-                  style: TextButton.styleFrom(
-                    foregroundColor: Theme.of(context).colorScheme.error,
+      color: selected ? primary.withValues(alpha: 0.06) : null,
+      child: InkWell(
+        onTap: selecting ? onToggle : null,
+        onLongPress: selecting ? null : onLongPress,
+        borderRadius: BorderRadius.circular(14),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 10, 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (selecting) ...[
+                    Icon(
+                      selected ? Icons.check_circle : Icons.circle_outlined,
+                      size: 22,
+                      color: selected
+                          ? primary
+                          : Theme.of(context).colorScheme.outline,
+                    ),
+                    const SizedBox(width: 10),
+                  ],
+                  Expanded(
+                    child: Text(
+                      title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
                   ),
-                  onPressed: busy ? null : onPurge,
-                  child: const Text('彻底删除'),
+                ],
+              ),
+              if (subtitle.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Text(
+                  subtitle,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: context.appColors.muted,
+                  ),
                 ),
               ],
-            ),
-          ],
+              const SizedBox(height: 2),
+              Text(
+                _deletedLabel(deletedAt),
+                style: TextStyle(fontSize: 11, color: context.appColors.muted),
+              ),
+              if (!selecting) ...[
+                const SizedBox(height: 4),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    TextButton(
+                      onPressed: busy ? null : onRestore,
+                      child: const Text('恢复'),
+                    ),
+                    TextButton(
+                      style: TextButton.styleFrom(
+                        foregroundColor: Theme.of(context).colorScheme.error,
+                      ),
+                      onPressed: busy ? null : onPurge,
+                      child: const Text('彻底删除'),
+                    ),
+                  ],
+                ),
+              ],
+            ],
+          ),
         ),
       ),
     );
