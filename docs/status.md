@@ -5,10 +5,10 @@
 
 ## 当前版本
 
-- 源码版本：`1.5.0-beta.9+30`（文章难度标签、分批出题、服务端抓外刊）
-- 已发布：<https://github.com/JayCurly/woogood/releases/tag/v1.5.0-beta.9>
-  （Pre-release，arm64 25.08 MB / armeabi-v7a 23.15 MB，versionCode 2030 / 1030）
-- Windows：已构建 `app/build/windows/x64/runner/Release/Wengu.exe`（beta.9）
+- 源码版本：`1.5.0+31`（正式版：积分制、账号分库、回收站、真实外刊、时间统计）
+- 即将发布：<https://github.com/JayCurly/woogood/releases/tag/v1.5.0>
+- 上一测试版：`1.5.0-beta.9+30`
+- Windows：已构建 `app/build/windows/x64/runner/Release/Wengu.exe`（1.5.0）
 - Edge Function：`free-generate` v8、`news-feed` v1
 - 上一版：`1.5.0-beta.5+26`（更新重试、计划拉条、积分电池、提醒重排）
 - 签名：发布密钥 `CN=Wengu, OU=Personal, O=Wengu, L=Beijing, ST=Beijing, C=CN`
@@ -60,6 +60,13 @@
 - **构建警告**：`flutter_tts` 仍使用 Kotlin Gradle Plugin，未来 Flutter 版本可能拒绝构建。
 
 ## 最近会话记录
+
+### 2026-12-15（v1.5.0 正式版）
+
+- 以 `1.5.0+31` 发布正式版（Latest），汇总 beta.2–beta.9：
+  积分制、账号分库、回收站、设置重排、新手引导、时间统计、真实外刊、文章难度标签、分批出题。
+- 服务端：`free-generate` v8、`news-feed` v1；云端 `articles.level` 已加。
+- 测试版用户打开测试通道可以自动升级到正式版；正式通道从 `v1.4.8` 升级到 `v1.5.0`。
 
 ### 2026-12-15（1.5.0-beta.9：文章难度标签、分批出题、服务端抓外刊）
 
