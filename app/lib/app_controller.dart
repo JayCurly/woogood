@@ -1592,7 +1592,7 @@ class AppController extends ChangeNotifier {
           pool.features.isEmpty) {
         throw GenerationException('服务端新闻源暂时不可用，稍后再试？');
       }
-      final newsQueue = _pickNewsQueue(pool, newsCount, recentTexts);
+      final newsQueue = _pickNewsQueue(pool, newsCount, recentTexts, day);
       final featureQueue = _pickFeatureQueue(
         pool,
         featureCount,
@@ -1731,6 +1731,7 @@ class AppController extends ChangeNotifier {
               });
       for (final candidate in candidates) {
         if (candidate.isFeature == post.isNews) continue;
+        if (post.isNews && !candidate.hasEnoughMaterial) continue;
         if (oldUrl != null && candidate.url == oldUrl) continue;
         if (avoidTitles.contains(candidate.title)) continue;
         if (_isSimilar(candidate.title, candidate.content, recent)) continue;
@@ -1790,12 +1791,14 @@ class AppController extends ChangeNotifier {
     NewsPool pool,
     int count,
     List<String> recent,
+    String day,
   ) {
     final result = <NewsCandidate>[];
     final usedTopics = <String>{};
     final usedUrls = <String>{};
 
     bool usable(NewsCandidate c) {
+      if (!c.hasEnoughMaterial) return false;
       if (usedUrls.contains(c.url)) return false;
       if (usedTopics.contains(c.topic)) return false;
       if (_isSimilar(c.title, c.content, recent)) return false;
@@ -1830,9 +1833,32 @@ class AppController extends ChangeNotifier {
     final limit = count + 4;
     final otherSources = <String>{};
     final poolNews = [...pool.news];
-    var internationalOthers = 0;
-    bool isDomestic(NewsCandidate c) =>
-        c.topic == '国内' || c.sourceName.toUpperCase().contains('CGTN');
+    var addedOther = 0;
+    final targetOther = count - result.length;
+
+    void pickSource(String source) {
+      if (addedOther >= targetOther) return;
+      if (otherSources.contains(source)) return;
+      for (final c in [...poolNews]) {
+        if (c.sourceName != source || !usable(c)) continue;
+        add(c);
+        poolNews.remove(c);
+        otherSources.add(c.sourceName);
+        addedOther++;
+        return;
+      }
+    }
+
+    // 其他 3 篇：1 篇 BBC 栏目 + 1 篇每日轮换的国际来源 + 1 篇国内 CGTN。
+    pickSource('BBC');
+    for (final source in _rotatingNewsSources(day)) {
+      if (addedOther >= targetOther) break;
+      final before = addedOther;
+      pickSource(source);
+      if (addedOther > before) break;
+    }
+    pickSource('CGTN');
+
     for (var pass = 0; pass < 2 && result.length < limit; pass++) {
       final strictSource = pass == 0;
       while (result.length < limit) {
@@ -1844,10 +1870,6 @@ class AppController extends ChangeNotifier {
           if (strictSource && otherSources.contains(c.sourceName)) continue;
           var score = i;
           if (otherSources.contains(c.sourceName)) score += 1000;
-          final domestic = isDomestic(c);
-          // 其他新闻尽量保持 2 篇国际 + 1 篇国内。
-          if (domestic && internationalOthers < 2) score += 500;
-          if (!domestic && internationalOthers >= 2) score += 500;
           if (score < bestScore) {
             bestScore = score;
             best = c;
@@ -1857,10 +1879,19 @@ class AppController extends ChangeNotifier {
         add(best);
         poolNews.remove(best);
         otherSources.add(best.sourceName);
-        if (!isDomestic(best)) internationalOthers++;
       }
     }
     return result;
+  }
+
+  List<String> _rotatingNewsSources(String day) {
+    const sources = ['The Guardian', 'DW', 'NPR', 'ScienceDaily'];
+    final parsed = DateTime.tryParse(day);
+    final offset = parsed == null
+        ? DateTime.now().day % sources.length
+        : parsed.difference(DateTime(2026, 1, 1)).inDays.abs() %
+              sources.length;
+    return [...sources.skip(offset), ...sources.take(offset)];
   }
 
   List<NewsCandidate> _pickFeatureQueue(

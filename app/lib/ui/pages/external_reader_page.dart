@@ -11,7 +11,7 @@ import '../../data/favorites_repository.dart';
 import '../../data/reading_repository.dart';
 import '../theme/app_spacing.dart';
 import '../widgets/annotated_text.dart';
-import '../widgets/bilingual_paragraphs.dart';
+import '../widgets/bilingual_annotated_paragraphs.dart';
 import '../widgets/favorite_button.dart';
 
 /// 外刊阅读页：可批注、收藏、查词、看译文、朗读。
@@ -270,10 +270,15 @@ class _ExternalReaderPageState extends State<ExternalReaderPage> {
               const Divider(height: 28),
               if ((_showChinese || _segmentMode) &&
                   extras.translations.isNotEmpty)
-                BilingualParagraphs(
-                  paragraphs: splitParagraphs(extras.body),
+                BilingualAnnotatedParagraphs(
+                  spans: splitParagraphSpans(extras.body),
                   translations: extras.translations,
+                  annotations: _annotations,
                   translateAll: _showChinese,
+                  onAnnotate: _annotate,
+                  onCollect: _collect,
+                  onClear: _clear,
+                  onLookup: _lookup,
                 )
               else
                 AnnotatedText(
@@ -292,10 +297,10 @@ class _ExternalReaderPageState extends State<ExternalReaderPage> {
                   Expanded(
                     child: Text(
                       _showChinese
-                          ? '右上角可切回英文；长按翻译按钮进入分段模式。'
+                          ? '中文显示在每段英文下方，英文仍可划词和批注；再点右上角可收起中文。'
                           : _segmentMode
-                          ? '点每段右侧「译」展开中文，英文原样保留；再次长按可退出。'
-                          : '选中文字可高亮、划线、复制或收藏；右上角翻译短按全文、长按分段。',
+                          ? '点每段右侧「译」展开中文，英文保留，可继续划词和批注；再次长按可退出。'
+                          : '选中文字可高亮、划线、复制或收藏；右上角翻译短按中文、长按分段。',
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ),

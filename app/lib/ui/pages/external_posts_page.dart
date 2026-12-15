@@ -75,43 +75,50 @@ class _ExternalPostsPageState extends State<ExternalPostsPage> {
     );
     if (choice == null || !mounted) return;
     final tomorrow = choice == 'tomorrow';
+    String? lastPostId;
     try {
       await widget.controller.publishExternalPosts(
         tomorrow: tomorrow,
-        onPost: (draft) {
-          if (!mounted) return;
-          ExternalPost? post;
-          for (final item in widget.controller.externalPosts) {
-            if (item.id == draft.id) {
-              post = item;
-              break;
-            }
-          }
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('外刊已生成：${draft.title}'),
-              action: post == null
-                  ? null
-                  : SnackBarAction(
-                      label: '查看',
-                      onPressed: () => _open(post!),
-                    ),
-            ),
-          );
-        },
+        onPost: (draft) => lastPostId = draft.id,
       );
       if (!mounted) return;
       final done = widget.controller.externalProgressDone;
-      if (done > 0) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(tomorrow ? '已准备明天 $done 篇' : '已发布 $done 篇')),
-        );
+      if (done <= 0) return;
+      ExternalPost? lastPost;
+      for (final item in widget.controller.externalPosts) {
+        if (item.id == lastPostId) {
+          lastPost = item;
+          break;
+        }
       }
+      final messenger = ScaffoldMessenger.of(context);
+      messenger.hideCurrentSnackBar();
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(tomorrow ? '已准备明天 $done 篇' : '外刊已生成 $done 篇'),
+          duration: const Duration(seconds: 4),
+          showCloseIcon: true,
+          behavior: SnackBarBehavior.floating,
+          action: lastPost == null
+              ? null
+              : SnackBarAction(
+                  label: '查看',
+                  onPressed: () => _open(lastPost!),
+                ),
+        ),
+      );
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('这次没生成成功：$error')));
+      final messenger = ScaffoldMessenger.of(context);
+      messenger.hideCurrentSnackBar();
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text('这次没生成成功：$error'),
+          duration: const Duration(seconds: 5),
+          showCloseIcon: true,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
     }
   }
 

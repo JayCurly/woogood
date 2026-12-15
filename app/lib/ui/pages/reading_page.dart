@@ -7,7 +7,7 @@ import '../../data/reading_repository.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_theme.dart';
 import '../widgets/annotated_text.dart';
-import '../widgets/bilingual_paragraphs.dart';
+import '../widgets/bilingual_annotated_paragraphs.dart';
 import '../widgets/favorite_button.dart';
 import '../../services/exam_level.dart';
 import '../../services/reading_types.dart';
@@ -840,12 +840,16 @@ class _ArticlePaneState extends State<_ArticlePane> {
             const Divider(height: 24),
             if ((_showTranslation || _segmentMode) &&
                 extras.translations.isNotEmpty)
-              BilingualParagraphs(
-                paragraphs: splitParagraphs(displayBody),
+              BilingualAnnotatedParagraphs(
+                spans: splitParagraphSpans(displayBody),
                 translations: extras.translations,
+                annotations: _annotations,
                 translateAll: _showTranslation,
                 fontSize: 16,
                 height: 1.85,
+                onAnnotate: _annotate,
+                onCollect: _collectSelection,
+                onClear: _clear,
               )
             else
               AnnotatedText(
@@ -863,10 +867,10 @@ class _ArticlePaneState extends State<_ArticlePane> {
                 Expanded(
                   child: Text(
                     _showTranslation && extras.translations.isNotEmpty
-                        ? '右上角可切回英文；长按翻译按钮进入分段模式。'
+                        ? '中文显示在每段英文下方，英文仍可划词和批注；再点右上角可收起中文。'
                         : _segmentMode
-                        ? '点每段右侧「译」展开中文，英文原样保留；再次长按可退出。'
-                        : '选中文字后可以高亮、划线，或加入生词本；右上角翻译短按全文、长按分段。',
+                        ? '点每段右侧「译」展开中文，英文保留，可继续划词和批注；再次长按可退出。'
+                        : '选中文字后可以高亮、划线，或加入生词本；右上角翻译短按中文、长按分段。',
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ),

@@ -32,7 +32,12 @@ class NewsCandidate {
   /// 左上角标签：NEWS / DID YOU KNOW / ON THIS DAY / FEATURE。
   final String tag;
 
+  /// 新闻素材至少要有这么多字符，避免拿一句话硬扩写。
+  static const minMaterialChars = 1000;
+
   bool get isFeature => slot == 'feature';
+  bool get hasEnoughMaterial =>
+      isFeature || content.trim().length >= minMaterialChars;
 
   String get sourceLabel {
     final date = publishedAt?.toLocal();

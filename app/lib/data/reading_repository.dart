@@ -117,6 +117,47 @@ List<String> splitParagraphs(String body) {
   return lines.length > 1 ? lines : paragraphs;
 }
 
+/// 段落文本和它在全文里的起始偏移，用来把段落批注映射回全文。
+class ParagraphSpan {
+  const ParagraphSpan({required this.text, required this.start});
+
+  final String text;
+  final int start;
+}
+
+List<ParagraphSpan> splitParagraphSpans(String body) {
+  final spans = <ParagraphSpan>[];
+
+  void addSpan(String raw, int offset) {
+    final text = raw.trim();
+    if (text.isEmpty) return;
+    final leading = raw.indexOf(text);
+    spans.add(
+      ParagraphSpan(
+        text: text,
+        start: offset + (leading < 0 ? 0 : leading),
+      ),
+    );
+  }
+
+  var cursor = 0;
+  for (final match in RegExp(r'\n\s*\n').allMatches(body)) {
+    addSpan(body.substring(cursor, match.start), cursor);
+    cursor = match.end;
+  }
+  addSpan(body.substring(cursor), cursor);
+  if (spans.length > 1) return spans;
+
+  spans.clear();
+  cursor = 0;
+  for (final match in RegExp(r'\n').allMatches(body)) {
+    addSpan(body.substring(cursor, match.start), cursor);
+    cursor = match.end;
+  }
+  addSpan(body.substring(cursor), cursor);
+  return spans;
+}
+
 class ReadingQuestion {
   const ReadingQuestion({
     required this.id,

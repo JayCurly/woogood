@@ -130,7 +130,7 @@ class DailyPostGenerator {
     int index = 0,
   }) async {
     var draft = await _rewriteOnce(news, id: id, day: day, index: index);
-    var issues = await _factCheck(news, draft);
+    var issues = _mergeIssues(await _factCheck(news, draft), draft.body);
     var attempts = 0;
     while (issues.isNotEmpty && attempts < 2) {
       attempts++;
@@ -141,7 +141,7 @@ class DailyPostGenerator {
         index: index,
         issues: issues,
       );
-      issues = await _factCheck(news, draft);
+      issues = _mergeIssues(await _factCheck(news, draft), draft.body);
     }
     return DailyPostDraft(
       id: draft.id,
@@ -192,12 +192,16 @@ $_commonRules'''
 你是外刊编辑。请根据下面这条真实新闻，改写一篇适合中国学生做每日阅读的英文短新闻。
 
 要求：
-1. 150–280 词，标题 + 导语 + 两段细节 + 一句展望。
-2. 只能使用材料里出现的事实；人名、机构、地点、日期、数字、引语必须与材料一致。
-3. 不得添加材料中没有的原因、结果、背景数据；不确定的内容直接不写。
-4. 语言自然，句子长短交替，不用冷僻词；不出现材料里没有的真实人物。
-5. summary 是一句英文摘要（不超过 30 词）。
-6. 不要照抄原文段落，用自己的话改写。
+1. 120–200 词，2–3 段；材料只够两点时宁可写 2 段，不要扩写凑字数。
+2. 第 1 段是导语：谁、发生了什么、何时何地，一两句即可。
+3. 第 2 段只写材料里的 1–2 个新细节，或一句关键引语。
+4. 第 3 段（材料支持时）写背景或影响；不要写空泛展望。
+5. 同一事实只能出现一次；禁止用不同说法反复讲同一件事，禁止绕圈和套话。
+6. 只能使用材料里出现的事实；人名、机构、地点、日期、数字、引语必须与材料一致。
+7. 不得添加材料中没有的原因、结果、背景数据；不确定的内容直接不写。
+8. 语言自然，句子长短交替，不用冷僻词；不出现材料里没有的真实人物。
+9. summary 是一句英文摘要（不超过 30 词）。
+10. 不要照抄原文段落，用自己的话改写。
 
 新闻来源：${news.sourceName}
 原标题：${news.title}
@@ -223,7 +227,9 @@ $_commonRules''';
         if (item is String && item.trim().isNotEmpty) item.trim(),
     ];
     final wordCount = RegExp(r"[A-Za-z][A-Za-z'-]*").allMatches(body).length;
-    if (wordCount < 80 || wordCount > 360) {
+    final minWords = news.isFeature ? 140 : 100;
+    final maxWords = news.isFeature ? 320 : 300;
+    if (wordCount < minWords || wordCount > maxWords) {
       throw GenerationException('改写长度异常（$wordCount 词），已丢弃');
     }
     final withTranslation = translations.isEmpty
@@ -255,6 +261,7 @@ $_commonRules''';
 1. 有没有原文没有的数字、人名、机构、地点、日期。
 2. 有没有把“可能/据说”写成“确定”。
 3. 有没有添加原文没有的原因、结果或背景数据。
+4. 有没有反复用不同说法说同一件事、绕来绕去，或者明显在凑字数。
 
 只输出 JSON：{"issues":["第几段：什么问题"]}。
 如果没发现问题，输出 {"issues":[]}。不要输出其他内容。
@@ -282,6 +289,61 @@ $body
       return const [];
     }
   }
+
+  List<String> _mergeIssues(List<String> factIssues, String body) {
+    final plain = body.split(translationMarker).first;
+    return [...factIssues, ..._repetitionIssues(plain)];
+  }
+
+  /// 轻量本地检查：如果两句话高度相似，基本就是在反复说同一件事。
+  List<String> _repetitionIssues(String body) {
+    final sentences = <String>[];
+    var start = 0;
+    for (final match in RegExp(r'[.!?]+(?=\s|$)').allMatches(body)) {
+      final sentence = body.substring(start, match.end).trim();
+      if (sentence.isNotEmpty) sentences.add(sentence);
+      start = match.end;
+    }
+    final tail = body.substring(start).trim();
+    if (tail.isNotEmpty) sentences.add(tail);
+
+    final issues = <String>[];
+    for (var i = 0; i < sentences.length; i++) {
+      final current = _contentWords(sentences[i]);
+      if (current.length < 6) continue;
+      for (var j = 0; j < i; j++) {
+        final previous = _contentWords(sentences[j]);
+        if (previous.length < 6) continue;
+        final overlap = current.intersection(previous).length;
+        final smaller = current.length < previous.length
+            ? current.length
+            : previous.length;
+        if (smaller > 0 && overlap / smaller >= 0.8) {
+          issues.add(
+            '第 ${i + 1} 句和第 ${j + 1} 句说法重复，删掉其中一句或换成新信息',
+          );
+          break;
+        }
+      }
+    }
+    return issues;
+  }
+
+  Set<String> _contentWords(String text) {
+    return RegExp(r'[a-z]{4,}')
+        .allMatches(text.toLowerCase())
+        .map((match) => match.group(0)!)
+        .where((word) => !_repetitionStopWords.contains(word))
+        .toSet();
+  }
+
+  static const _repetitionStopWords = {
+    'that', 'this', 'with', 'from', 'have', 'been', 'were', 'will',
+    'would', 'could', 'should', 'their', 'there', 'they', 'said',
+    'says', 'also', 'into', 'over', 'after', 'before', 'about',
+    'more', 'than', 'when', 'where', 'which', 'while', 'what',
+    'your', 'you', 'its', 'his', 'her', 'them', 'then', 'only',
+  };
 
   String _newsPrompt(int index) {
     final region = switch (index) {

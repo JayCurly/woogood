@@ -1,10 +1,13 @@
 // 服务端抓取外刊素材：发布者账号专用。
-// 新闻：BBC Home 头条 + CGTN 国内 + BBC/Guardian/CGTN 其他题材。
+// 新闻：BBC Home 头条 + CGTN 国内 + BBC/Guardian/DW/NPR/ScienceDaily/CGTN 其他题材。
 // 另一个栏目：Wikipedia 的特色条目 / 你知道吗 / 历史上的今天。
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const OWNER_UID = "f20685c9-5155-4342-800f-627dee8ce1dc";
+
+/// 正文少于这个长度就丢弃，避免 AI 拿一句话反复扩写。
+const MIN_MATERIAL_CHARS = 1000;
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -31,6 +34,9 @@ const NEWS_FEEDS: FeedSpec[] = [
   { slot: "news", topic: "环境", name: "The Guardian", url: "https://www.theguardian.com/environment/rss" },
   { slot: "news", topic: "文化", name: "The Guardian", url: "https://www.theguardian.com/culture/rss" },
   { slot: "news", topic: "体育", name: "The Guardian", url: "https://www.theguardian.com/sport/rss" },
+  { slot: "news", topic: "欧洲", name: "DW", url: "https://rss.dw.com/rdf/rss-en-all" },
+  { slot: "news", topic: "美国", name: "NPR", url: "https://feeds.npr.org/1001/rss.xml" },
+  { slot: "news", topic: "科学", name: "ScienceDaily", url: "https://www.sciencedaily.com/rss/top/science.xml" },
   { slot: "news", topic: "商业", name: "CGTN", url: "https://www.cgtn.com/subscribe/rss/section/business.xml" },
   { slot: "news", topic: "文化", name: "CGTN", url: "https://www.cgtn.com/subscribe/rss/section/culture.xml" },
   { slot: "news", topic: "体育", name: "CGTN", url: "https://www.cgtn.com/subscribe/rss/section/sports.xml" },
@@ -78,21 +84,35 @@ function extractArticle(page: string): string {
     /<main[\s\S]*?<\/main>/i.exec(page)?.[0] ??
     page;
   const parts: string[] = [];
+  const seen = new Set<string>();
   for (const match of scoped.matchAll(/<p[^>]*>([\s\S]*?)<\/p>/gi)) {
     const text = clean(match[1] ?? "");
-    if (text.length < 30) continue;
+    if (text.length < 35) continue;
+    const lower = text.toLowerCase();
+    if (
+      ["sign up", "follow us", "read more", "advertisement", "subscribe to",
+        "all rights reserved", "related articles", "download the app"].some(
+        (noise) => lower.includes(noise),
+      )
+    ) {
+      continue;
+    }
+    const key = lower.replace(/[^a-z0-9]+/g, "").slice(0, 180);
+    if (seen.has(key)) continue;
+    seen.add(key);
     parts.push(text);
-    if (parts.join(" ").length >= 2400) break;
+    if (parts.join(" ").length >= 2600) break;
   }
-  return parts.join(" ").slice(0, 2400);
+  return parts.join(" ").slice(0, 2600);
 }
 
-// BBC 的 RSS 只有一句摘要，正文太短不好改写；这里顺手抓文章页补全正文。
+// 所有来源都在正文不足时补抓文章页；每个来源只补第一条，
+// BBC Home 补前三条，方便跳过太短的头条。
 async function enrichArticle(article: Record<string, unknown>): Promise<void> {
   try {
     const url = String(article.url ?? "");
     const current = String(article.content ?? "");
-    if (!url || current.length >= 400) return;
+    if (!url || current.length >= MIN_MATERIAL_CHARS) return;
     const response = await fetch(url, {
       headers: {
         "User-Agent":
@@ -138,9 +158,9 @@ async function fetchFeed(feed: FeedSpec) {
       });
       if (items.length >= 3) break;
     }
-    if (feed.name === "BBC") {
-      await Promise.all(items.map((item) => enrichArticle(item)));
-    }
+    const enrichTargets =
+      feed.slot === "headline" ? items.slice(0, 3) : items.slice(0, 1);
+    await Promise.all(enrichTargets.map((item) => enrichArticle(item)));
     return items;
   } catch (_) {
     return [];
@@ -276,9 +296,11 @@ Deno.serve(async (req) => {
       .map((items, index) => ({ feed: NEWS_FEEDS[index], items }))
       .filter((entry) => entry.feed.slot === slot)
       .flatMap((entry) => entry.items);
-  const headline = bySlot("headline")[0] ?? null;
-  const domestic = bySlot("domestic").slice(0, 3);
-  const news = bySlot("news");
+  const substantial = (item: Record<string, unknown>) =>
+    String(item.content ?? "").length >= MIN_MATERIAL_CHARS;
+  const headline = bySlot("headline").find(substantial) ?? null;
+  const domestic = bySlot("domestic").filter(substantial).slice(0, 3);
+  const news = bySlot("news").filter(substantial);
   const features = await fetchWikipediaFeatures();
 
   console.log(

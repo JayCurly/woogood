@@ -26,4 +26,17 @@ void main() {
     expect(splitParagraphs('A\nB\nC'), ['A', 'B', 'C']);
     expect(splitParagraphs('A'), ['A']);
   });
+
+  test('段落偏移能对回全文，批注不会错位', () {
+    const body = 'Alpha beta.\n\n  Gamma delta.  \n\nEpsilon zeta.';
+    final spans = splitParagraphSpans(body);
+    expect(spans.map((span) => span.text), [
+      'Alpha beta.',
+      'Gamma delta.',
+      'Epsilon zeta.',
+    ]);
+    for (final span in spans) {
+      expect(body.substring(span.start, span.start + span.text.length), span.text);
+    }
+  });
 }
