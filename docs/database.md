@@ -13,7 +13,7 @@
   - Android：应用私有目录 `/data/data/com.wy.kaoyan.kaoyan_english_app/files/`
   - Windows：`%APPDATA%\com.wy.kaoyan\kaoyan_english_app\`
 - 外键：连接时执行 `PRAGMA foreign_keys = ON`
-- `schemaVersion`：**12**（`app/lib/data/app_database.dart`）
+- `schemaVersion`：**17**（`app/lib/data/app_database.dart`）
 
 ### 表
 
@@ -32,6 +32,8 @@
 | `writing_sessions` | 写作素材 | `id` | 话题、范文、`phrases_json`、`tips_json` |
 | `favorites` | 收藏 | `id`；(`kind`,`ref_id`) 唯一 | 五类：word/phrase/sentence/article/question；`content` 是快照 |
 | `annotations` | 批注 | `id` | `ref_type`、`ref_id`、起止偏移、`style`（highlight/underline）、`is_deleted` |
+| `daily_posts` | 每日外刊本地缓存（共享只读） | `id` | `day`、`kind`（news/story）、`tag`、`sort_order`、`read_at` |
+| `daily_usage` | 每日各栏目使用时长 | (`day`,`section`) | `seconds` |
 | `sync_state` | 同步游标 | `key` | `account`、`cursor:<表名>` |
 
 时间列统一存 UTC。Drift 默认把 `DateTime` 存成 Unix 秒；云端存 `timestamptz`。
@@ -50,6 +52,12 @@
 | 9 | 新增 `favorites` |
 | 10 | 新增 `annotations` |
 | 11 | `articles` 增加 `updated_at`（补翻译后能同步） |
+| 12 | 新增 `daily_posts` |
+| 13 | `words` 增加 `deleted_at`（软删除） |
+| 14 | 新增 `daily_usage` |
+| 15 | `study_settings` 增加 `new_word_order` |
+| 16 | `articles` 增加 `level` |
+| 17 | `daily_posts` 增加 `tag`（NEWS / DID YOU KNOW / ON THIS DAY / FEATURE） |
 
 迁移在 `onUpgrade` 里按 `from < N` 逐级执行。升级安装时数据保留，前提是
 `applicationId` 和签名不变。
@@ -88,6 +96,14 @@
 `favorites`、`annotations`。
 
 `sync_state` 只在本地，不同步。
+
+共享 / 服务端专用表（不参与普通账号同步，见对应迁移 SQL）：
+
+- `daily_posts`：外刊内容，所有人可读、只有发布者可写；`tag` 列在迁移 13 加入。
+- `app_config`：单行 `id = 'main'`，存放外刊每日数量与免费积分参数；所有人可读、只有发布者可写。
+- `app_secrets`：发布者的 AI 接口配置，仅服务端与发布者可访问。
+- `free_credits`、`free_usage`：免费积分与用量，由 `free-generate` 用 service_role 读写。
+- 云迁移 9–13：`supabase-migration-9-daily-content.sql`、`-10-credits.sql`、`-11-soft-delete.sql`、`-12-article-level.sql`、`-13-admin-config.sql`。
 
 ## 同步规则
 
