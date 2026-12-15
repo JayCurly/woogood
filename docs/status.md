@@ -5,14 +5,14 @@
 
 ## 当前版本
 
-- 源码版本：`1.5.1-beta.1+32`（测试版：外刊新栏目与逐步发布、发布者管理、积分配置）
+- 源码版本：`1.5.1-beta.2+33`（测试版：正文过滤、防重复、双语批注、最终提示）
 - 当前最新（Latest）：<https://github.com/JayCurly/woogood/releases/tag/v1.5.0>
   （正式版，arm64 25.08 MB / armeabi-v7a 23.15 MB，versionCode 2031 / 1031）
-- 当前测试版：<https://github.com/JayCurly/woogood/releases/tag/v1.5.1-beta.1>
-  （Pre-release，arm64 25.20 MB / armeabi-v7a 23.20 MB，versionCode 2032 / 1032）
-- 上一测试版：`1.5.0-beta.9+30`
-- Windows：已构建 `app/build/windows/x64/runner/Release/Wengu.exe`（1.5.1-beta.1）
-- Edge Function：`free-generate` v9、`news-feed` v3
+- 当前测试版：<https://github.com/JayCurly/woogood/releases/tag/v1.5.1-beta.2>
+  （Pre-release，arm64 25.20 MB / armeabi-v7a 23.23 MB，versionCode 2033 / 1033）
+- 上一测试版：`1.5.1-beta.1+32`
+- Windows：源码已更新；构建时 `Wengu.exe` 正在运行，关闭 App 后需重建
+- Edge Function：`free-generate` v9、`news-feed` v6
 - 云端迁移：`docs/supabase-migration-13-admin-config.sql` 已执行
 - 签名：发布密钥 `CN=Wengu, OU=Personal, O=Wengu, L=Beijing, ST=Beijing, C=CN`
 - GitHub 仓库：<https://github.com/JayCurly/woogood>（已推送，`main` 跟踪 `origin/main`）
@@ -48,6 +48,7 @@
 9. [ ] 观察两端同步：软删除与彻底删除是否按预期传播，不出现复活。
 10. [ ] 真机验证 beta.6：时间饼图、目标四圈、导航图标、收藏批量、Windows 字体。
 11. [ ] 真机验证 beta.10：外刊新栏目标签与来源、渐进发布进度条、长按删除/重新生成、发布者管理页与积分配置当天生效。
+12. [ ] 真机验证 beta.2：短新闻正文过滤、DW/NPR/ScienceDaily 轮换、最终提示自动消失、双语段落划词批注。
 
 ## 已知问题与限制
 
@@ -63,6 +64,22 @@
 - **构建警告**：`flutter_tts` 仍使用 Kotlin Gradle Plugin，未来 Flutter 版本可能拒绝构建。
 
 ## 最近会话记录
+
+### 2026-12-15（1.5.1-beta.2：正文过滤、防重复、双语批注）
+
+- 外刊素材质量：`news-feed` 兼容 DW 的 RDF，新增 DW / NPR / ScienceDaily；所有来源在正文不足时抓文章页补全；
+  BBC Home 抓前 3 条，其余来源抓第 1 条；正文少于 1000 字符的直接丢弃，CGTN 国内优先选长文。
+- 新闻来源轮换：其他 3 篇改为「1 篇 BBC 栏目 + 1 篇每日轮换（Guardian / DW / NPR / ScienceDaily）+ 1 篇 CGTN」，
+  避免每天都是同一批来源；题材、原文、最近 14 天重复仍会过滤。
+- 防重复：短新闻提示词改为 120–200 词、2–3 段，每段必须有新事实，禁止绕圈和套话；
+  事实自查同时检查重复；本地再加句子相似度检查，重复则自动重写一次。
+- 底部提示：只保留最终一条「外刊已生成 N 篇 / 已准备明天 N 篇」，4 秒自动消失，带关闭按钮和「查看」；
+  生成中只显示顶部进度横幅。
+- 阅读器：新增 `BilingualAnnotatedParagraphs`，英文段落始终用 `AnnotatedText` 渲染，中文在每段下方；
+  分段模式和中文全文模式都能划词、查词、收藏、高亮/划线，已有批注不再消失；外刊页和阅读页共用。
+- 验证：`flutter analyze` 通过，`flutter test -j 1` 43 项全过；APK split（arm64 25.20 MB / arm32 23.23 MB）已构建；
+  用发布者 token 实测 `news-feed` 返回 BBC/DW/NPR/ScienceDaily/CGTN，正文均达到长度阈值。
+- Windows 构建因本机 `Wengu.exe` 正在运行被占用，关闭 App 后重建。
 
 ### 2026-12-15（1.5.1-beta.1：外刊新栏目、发布者管理、积分配置）
 
