@@ -72,6 +72,42 @@ function isoDate(raw: string): string | null {
   return Number.isNaN(date.getTime()) ? null : date.toISOString();
 }
 
+function extractArticle(page: string): string {
+  const scoped =
+    /<article[\s\S]*?<\/article>/i.exec(page)?.[0] ??
+    /<main[\s\S]*?<\/main>/i.exec(page)?.[0] ??
+    page;
+  const parts: string[] = [];
+  for (const match of scoped.matchAll(/<p[^>]*>([\s\S]*?)<\/p>/gi)) {
+    const text = clean(match[1] ?? "");
+    if (text.length < 30) continue;
+    parts.push(text);
+    if (parts.join(" ").length >= 2400) break;
+  }
+  return parts.join(" ").slice(0, 2400);
+}
+
+// BBC 的 RSS 只有一句摘要，正文太短不好改写；这里顺手抓文章页补全正文。
+async function enrichArticle(article: Record<string, unknown>): Promise<void> {
+  try {
+    const url = String(article.url ?? "");
+    const current = String(article.content ?? "");
+    if (!url || current.length >= 400) return;
+    const response = await fetch(url, {
+      headers: {
+        "User-Agent":
+          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36",
+      },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!response.ok) return;
+    const full = extractArticle(await response.text());
+    if (full.length > current.length) article.content = full;
+  } catch (_) {
+    // 抓不到正文就保留 RSS 摘要，不影响其它来源。
+  }
+}
+
 async function fetchFeed(feed: FeedSpec) {
   try {
     const response = await fetch(feed.url, {
@@ -101,6 +137,9 @@ async function fetchFeed(feed: FeedSpec) {
         tag: "NEWS",
       });
       if (items.length >= 3) break;
+    }
+    if (feed.name === "BBC") {
+      await Promise.all(items.map((item) => enrichArticle(item)));
     }
     return items;
   } catch (_) {
