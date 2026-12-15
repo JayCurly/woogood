@@ -28,11 +28,12 @@ class CreditBattery extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final safeMax = max <= 0 ? 1 : max;
-    final perCell = (safeMax / 10).ceil().clamp(1, 1000000);
     final safe = credits.clamp(0, max <= 0 ? 0 : max);
     final filled = unlimited
         ? 10
-        : ((safe + perCell - 1) ~/ perCell).clamp(0, 10);
+        : safe <= 0
+        ? 0
+        : ((safe * 10 + safeMax - 1) ~/ safeMax).clamp(1, 10);
     final low = !unlimited && enabled && safe > 0 && safe * 5 <= max;
     final fillColor = unlimited
         ? scheme.primary
