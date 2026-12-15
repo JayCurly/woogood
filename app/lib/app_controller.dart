@@ -1885,7 +1885,7 @@ class AppController extends ChangeNotifier {
   }
 
   List<String> _rotatingNewsSources(String day) {
-    const sources = ['The Guardian', 'DW', 'NPR', 'ScienceDaily'];
+    const sources = ['DW', 'NPR', 'ScienceDaily', 'The Guardian'];
     final parsed = DateTime.tryParse(day);
     final offset = parsed == null
         ? DateTime.now().day % sources.length
