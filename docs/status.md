@@ -11,7 +11,7 @@
 - 当前测试版：<https://github.com/JayCurly/woogood/releases/tag/v1.5.1-beta.2>
   （Pre-release，arm64 25.20 MB / armeabi-v7a 23.23 MB，versionCode 2033 / 1033）
 - 上一测试版：`1.5.1-beta.1+32`
-- Windows：源码已更新；构建时 `Wengu.exe` 正在运行，关闭 App 后需重建
+- Windows：已构建 `app/build/windows/x64/runner/Release/Wengu.exe`（1.5.1-beta.2）
 - Edge Function：`free-generate` v9、`news-feed` v6
 - 云端迁移：`docs/supabase-migration-13-admin-config.sql` 已执行
 - 签名：发布密钥 `CN=Wengu, OU=Personal, O=Wengu, L=Beijing, ST=Beijing, C=CN`
@@ -79,7 +79,7 @@
   分段模式和中文全文模式都能划词、查词、收藏、高亮/划线，已有批注不再消失；外刊页和阅读页共用。
 - 验证：`flutter analyze` 通过，`flutter test -j 1` 43 项全过；APK split（arm64 25.20 MB / arm32 23.23 MB）已构建；
   用发布者 token 实测 `news-feed` 返回 BBC/DW/NPR/ScienceDaily/CGTN，正文均达到长度阈值。
-- Windows 构建因本机 `Wengu.exe` 正在运行被占用，关闭 App 后重建。
+- Windows 构建：关闭正在运行的 `Wengu.exe` 后已重新构建成功。
 
 ### 2026-12-15（1.5.1-beta.1：外刊新栏目、发布者管理、积分配置）
 
