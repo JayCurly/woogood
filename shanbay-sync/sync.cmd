@@ -1,6 +1,6 @@
 @echo off
-rem 扇贝错词快照：由 Windows 计划任务调用，也可双击手动运行。
-rem 用 start /wait 等待 pythonw 结束，任务计划里才能拿到真实退出码。
+rem Shanbay daily snapshot: called by Windows Task Scheduler, or run manually.
+rem Use start /wait so Task Scheduler gets the real exit code.
 setlocal
 cd /d "%~dp0"
 

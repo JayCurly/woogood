@@ -1,6 +1,5 @@
 @echo off
-rem 启动考研英语：先打开 App 并自动导入扇贝 CSV 快照。
-rem 重复导入不会重复累计。
+rem Launch Wengu and import the Shanbay CSV snapshot once.
 setlocal
 set "ROOT=%~dp0.."
 set "KAOYAN_BOOTSTRAP_CSV=%ROOT%\shanbay-sync\data\words.csv"
