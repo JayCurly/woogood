@@ -137,7 +137,7 @@ async function fetchFeed(feed: FeedSpec) {
     if (!response.ok) return [];
     const xml = await response.text();
     const items: Array<Record<string, unknown>> = [];
-    for (const match of xml.matchAll(/<item>([\s\S]*?)<\/item>/g)) {
+    for (const match of xml.matchAll(/<item[\s>][\s\S]*?<\/item>/g)) {
       const block = match[1] ?? "";
       const title = clean(tag(block, "title"));
       const link = tag(block, "link");
