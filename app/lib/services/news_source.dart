@@ -1,11 +1,12 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import 'cloud_config.dart';
 
-/// 一条候选新闻：只取标题、来源、链接和正文/摘要，用于改写。
+/// 一条候选素材：新闻或「另一个栏目」。
 class NewsCandidate {
   const NewsCandidate({
     required this.topic,
@@ -14,6 +15,8 @@ class NewsCandidate {
     required this.url,
     required this.publishedAt,
     required this.content,
+    this.slot = 'news',
+    this.tag = 'NEWS',
   });
 
   final String topic;
@@ -22,6 +25,14 @@ class NewsCandidate {
   final String url;
   final DateTime? publishedAt;
   final String content;
+
+  /// headline（BBC Home 头条）/ domestic（国内）/ news（其他新闻）/ feature（栏目）。
+  final String slot;
+
+  /// 左上角标签：NEWS / DID YOU KNOW / ON THIS DAY / FEATURE。
+  final String tag;
+
+  bool get isFeature => slot == 'feature';
 
   String get sourceLabel {
     final date = publishedAt?.toLocal();
@@ -32,84 +43,141 @@ class NewsCandidate {
   String get sourceWithUrl => '$sourceLabel · $url';
 }
 
+/// 一次抓取得到的素材池。
+class NewsPool {
+  const NewsPool({
+    this.headline,
+    this.domestic = const [],
+    this.news = const [],
+    this.features = const [],
+  });
+
+  final NewsCandidate? headline;
+  final List<NewsCandidate> domestic;
+  final List<NewsCandidate> news;
+  final List<NewsCandidate> features;
+
+  bool get isEmpty =>
+      headline == null &&
+      domestic.isEmpty &&
+      news.isEmpty &&
+      features.isEmpty;
+}
+
 class _Feed {
-  const _Feed(this.topic, this.name, this.url);
+  const _Feed(this.topic, this.name, this.url, {this.domestic = false});
   final String topic;
   final String name;
   final String url;
+  final bool domestic;
 }
 
-/// 英文新闻源。优先国内可访问的 CGTN，再试 BBC / Guardian。
+/// 新闻源：优先服务端 Edge Function（可访问 BBC / Guardian / Wikipedia），
+/// 失败时退回本机 CGTN。
 class NewsSource {
-  static const _feeds = <_Feed>[
-    _Feed('国内', 'CGTN', 'https://www.cgtn.com/subscribe/rss/section/china.xml'),
+  static const _localFeeds = <_Feed>[
+    _Feed('国内', 'CGTN', 'https://www.cgtn.com/subscribe/rss/section/china.xml', domestic: true),
     _Feed('国际', 'CGTN', 'https://www.cgtn.com/subscribe/rss/section/world.xml'),
     _Feed('商业', 'CGTN', 'https://www.cgtn.com/subscribe/rss/section/business.xml'),
     _Feed('体育', 'CGTN', 'https://www.cgtn.com/subscribe/rss/section/sports.xml'),
     _Feed('文化', 'CGTN', 'https://www.cgtn.com/subscribe/rss/section/culture.xml'),
     _Feed('旅游', 'CGTN', 'https://www.cgtn.com/subscribe/rss/section/travel.xml'),
-    _Feed('国际', 'BBC', 'https://feeds.bbci.co.uk/news/world/rss.xml'),
-    _Feed('国际', 'The Guardian', 'https://www.theguardian.com/world/rss'),
   ];
 
-  /// 抓取候选新闻：优先服务端 Edge Function（可访问 BBC/Guardian），
-  /// 失败时退回本机 CGTN。
-  static Future<List<NewsCandidate>> fetch({
-    int limit = 8,
+  static Future<NewsPool> fetchPool({
     Set<String> avoidTitles = const {},
   }) async {
-    final remote = await _fetchServer(avoidTitles: avoidTitles, limit: limit);
-    if (remote.isNotEmpty) return remote;
-    return _fetchLocal(avoidTitles: avoidTitles, limit: limit);
+    final remote = await _fetchServer(avoidTitles: avoidTitles);
+    if (!remote.isEmpty) return remote;
+    final local = await _fetchLocal(avoidTitles: avoidTitles);
+    debugPrint(
+      '外刊素材：服务端不可用，已回退本机 CGTN '
+      '(domestic=${local.domestic.length} news=${local.news.length})',
+    );
+    return local;
   }
 
-  static Future<List<NewsCandidate>> _fetchServer({
+  static Future<NewsPool> _fetchServer({
     required Set<String> avoidTitles,
-    required int limit,
   }) async {
     try {
       await CloudConfig.initializeClient();
       final response = await CloudConfig.client.functions.invoke('news-feed');
       final data = response.data;
-      if (data is! Map) return const [];
-      final items = data['items'];
-      if (items is! List) return const [];
-      final candidates = <NewsCandidate>[];
-      for (final item in items) {
-        if (item is! Map) continue;
-        final title = (item['title'] ?? '').toString().trim();
-        final url = (item['url'] ?? '').toString().trim();
-        if (title.isEmpty || url.isEmpty || avoidTitles.contains(title)) {
-          continue;
-        }
-        final publishedRaw = (item['publishedAt'] ?? '').toString();
-        candidates.add(
-          NewsCandidate(
-            topic: (item['topic'] ?? '国际').toString(),
-            sourceName: (item['sourceName'] ?? 'News').toString(),
-            title: title,
-            url: url,
-            publishedAt: DateTime.tryParse(publishedRaw),
-            content: (item['content'] ?? '').toString(),
-          ),
-        );
+      if (data is! Map) {
+        debugPrint('news-feed 返回格式异常：${data.runtimeType}');
+        return const NewsPool();
       }
-      return _diversify(candidates, limit);
-    } catch (_) {
-      return const [];
+      List<NewsCandidate> parseList(Object? value, String slot) {
+        if (value is! List) return const [];
+        final list = <NewsCandidate>[];
+        for (final item in value) {
+          final candidate = _fromMap(item, slot, avoidTitles);
+          if (candidate != null) list.add(candidate);
+        }
+        return list;
+      }
+
+      final headline = _fromMap(data['headline'], 'headline', avoidTitles);
+      final domestic = parseList(data['domestic'], 'domestic');
+      final news = parseList(data['news'], 'news');
+      final features = parseList(data['features'], 'feature');
+      debugPrint(
+        'news-feed 返回：headline=${headline != null ? 1 : 0} '
+        'domestic=${domestic.length} news=${news.length} '
+        'features=${features.length}'
+        '${data['error'] != null ? ' error=${data['error']}' : ''}',
+      );
+      if (headline == null &&
+          domestic.isEmpty &&
+          news.isEmpty &&
+          features.isEmpty) {
+        return const NewsPool();
+      }
+      return NewsPool(
+        headline: headline,
+        domestic: domestic,
+        news: news,
+        features: features,
+      );
+    } catch (error) {
+      debugPrint('调用 news-feed 失败：$error');
+      return const NewsPool();
     }
   }
 
-  static Future<List<NewsCandidate>> _fetchLocal({
+  static NewsCandidate? _fromMap(
+    Object? item,
+    String slot,
+    Set<String> avoidTitles,
+  ) {
+    if (item is! Map) return null;
+    final title = (item['title'] ?? '').toString().trim();
+    final url = (item['url'] ?? '').toString().trim();
+    if (title.isEmpty || url.isEmpty || avoidTitles.contains(title)) {
+      return null;
+    }
+    final publishedRaw = (item['publishedAt'] ?? '').toString();
+    return NewsCandidate(
+      topic: (item['topic'] ?? '国际').toString(),
+      sourceName: (item['sourceName'] ?? 'News').toString(),
+      title: title,
+      url: url,
+      publishedAt: DateTime.tryParse(publishedRaw),
+      content: (item['content'] ?? '').toString(),
+      slot: slot,
+      tag: (item['tag'] ?? (slot == 'feature' ? 'FEATURE' : 'NEWS')).toString(),
+    );
+  }
+
+  static Future<NewsPool> _fetchLocal({
     required Set<String> avoidTitles,
-    required int limit,
   }) async {
-    final candidates = <NewsCandidate>[];
-    for (final feed in _feeds) {
-      if (candidates.where((c) => c.topic == feed.topic).length >= 2) {
-        continue;
-      }
+    final domestic = <NewsCandidate>[];
+    final news = <NewsCandidate>[];
+    for (final feed in _localFeeds) {
       final items = await _fetchFeed(feed);
+      debugPrint('本机 CGTN ${feed.url.split('/').last}: ${items.length} 条');
       if (items.isEmpty) continue;
       items.sort((a, b) {
         final left = a.publishedAt ?? DateTime(2000);
@@ -118,45 +186,15 @@ class NewsSource {
       });
       for (final item in items) {
         if (avoidTitles.contains(item.title)) continue;
-        if (candidates.any((c) => c.title == item.title)) continue;
-        candidates.add(item);
+        if (feed.domestic) {
+          domestic.add(item);
+        } else {
+          news.add(item);
+        }
         break;
       }
-      if (candidates.length >= limit) break;
     }
-    return _diversify(candidates, limit);
-  }
-
-  /// 按时间排序，同一题材最多保留两条。
-  static List<NewsCandidate> _diversify(
-    List<NewsCandidate> input,
-    int limit,
-  ) {
-    final sorted = [...input]
-      ..sort((a, b) {
-        final left = a.publishedAt ?? DateTime(2000);
-        final right = b.publishedAt ?? DateTime(2000);
-        return right.compareTo(left);
-      });
-    final now = DateTime.now();
-    final recent = sorted
-        .where(
-          (item) =>
-              item.publishedAt == null ||
-              now.difference(item.publishedAt!).inDays <= 7,
-        )
-        .toList();
-    final pool = recent.length >= 3 ? recent : sorted;
-    final perTopic = <String, int>{};
-    final result = <NewsCandidate>[];
-    for (final item in pool) {
-      final count = perTopic[item.topic] ?? 0;
-      if (count >= 2) continue;
-      perTopic[item.topic] = count + 1;
-      result.add(item);
-      if (result.length >= limit) break;
-    }
-    return result;
+    return NewsPool(domestic: domestic, news: news);
   }
 
   static Future<List<NewsCandidate>> _fetchFeed(_Feed feed) async {
@@ -175,13 +213,9 @@ class NewsSource {
         final title = _clean(_tag(block, 'title'));
         final link = _tag(block, 'link');
         final description = _clean(_tag(block, 'description'));
-        final content = _clean(
-          _tag(block, 'content:encoded').isNotEmpty
-              ? _tag(block, 'content:encoded')
-              : description,
-        );
-        final rawDate =
-            _tag(block, 'pubDate').isNotEmpty
+        final contentRaw = _tag(block, 'content:encoded');
+        final content = _clean(contentRaw.isNotEmpty ? contentRaw : description);
+        final rawDate = _tag(block, 'pubDate').isNotEmpty
             ? _tag(block, 'pubDate')
             : _tag(block, 'dc:date');
         if (title.isEmpty || link.isEmpty) continue;
@@ -195,6 +229,8 @@ class NewsSource {
             content: content.length > 2200
                 ? content.substring(0, 2200)
                 : content,
+            slot: feed.domestic ? 'domestic' : 'news',
+            tag: 'NEWS',
           ),
         );
       }

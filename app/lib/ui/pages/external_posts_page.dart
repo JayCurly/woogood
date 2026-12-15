@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app_controller.dart';
 import '../../data/daily_post_repository.dart';
-import '../../services/daily_post_generator.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_theme.dart';
 import 'external_reader_page.dart';
@@ -54,9 +53,9 @@ class _ExternalPostsPageState extends State<ExternalPostsPage> {
       builder: (context) => AlertDialog(
         title: const Text('发布外刊'),
         content: Text(
-          '「准备明天」会按明天的日期生成并上传，今天不会显示，第二天自动出现。\n'
-          '大约需要 1–3 分钟。'
-          '${Platform.isAndroid ? '\n\n发布需要联网和 AI 生成，请保持温故在前台；建议在电脑上发布。' : ''}',
+          '「准备明天」会按明天的日期生成并上传，你自己可以先在外刊页看到，其他账号第二天才看到。\n'
+          '每完成一篇会立刻上传，大概需要几分钟，请保持温故在前台。'
+          '${Platform.isAndroid ? '\n\n建议在电脑上发布。' : ''}',
         ),
         actions: [
           TextButton(
@@ -76,56 +75,142 @@ class _ExternalPostsPageState extends State<ExternalPostsPage> {
     );
     if (choice == null || !mounted) return;
     final tomorrow = choice == 'tomorrow';
+    try {
+      await widget.controller.publishExternalPosts(
+        tomorrow: tomorrow,
+        onPost: (draft) {
+          if (!mounted) return;
+          ExternalPost? post;
+          for (final item in widget.controller.externalPosts) {
+            if (item.id == draft.id) {
+              post = item;
+              break;
+            }
+          }
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('外刊已生成：${draft.title}'),
+              action: post == null
+                  ? null
+                  : SnackBarAction(
+                      label: '查看',
+                      onPressed: () => _open(post!),
+                    ),
+            ),
+          );
+        },
+      );
+      if (!mounted) return;
+      final done = widget.controller.externalProgressDone;
+      if (done > 0) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(tomorrow ? '已准备明天 $done 篇' : '已发布 $done 篇')),
+        );
+      }
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('这次没生成成功：$error')));
+    }
+  }
 
-    showDialog<void>(
+  Future<void> _showPostMenu(ExternalPost post) async {
+    final action = await showModalBottomSheet<String>(
       context: context,
-      barrierDismissible: false,
-      builder: (context) => const AlertDialog(
-        content: Row(
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            CircularProgressIndicator(),
-            SizedBox(width: 16),
-            Expanded(
-              child: Text('正在抓取新闻并改写，请保持温故在前台…'),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 14, 18, 6),
+              child: Text(
+                post.title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+            ),
+            ListTile(
+              leading: const Icon(Icons.article_outlined),
+              title: const Text('查看'),
+              onTap: () => Navigator.of(context).pop('view'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.refresh),
+              title: const Text('重新生成'),
+              subtitle: const Text('换一条不同题材的素材，替换这一篇'),
+              onTap: () => Navigator.of(context).pop('regen'),
+            ),
+            ListTile(
+              leading: Icon(
+                Icons.delete_outline,
+                color: Theme.of(context).colorScheme.error,
+              ),
+              title: Text(
+                '删除',
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+              onTap: () => Navigator.of(context).pop('delete'),
             ),
           ],
         ),
       ),
     );
-
-    List<DailyPostDraft> drafts;
-    try {
-      drafts = await widget.controller.buildExternalDrafts(
-        tomorrow: tomorrow,
-      );
-    } catch (error) {
-      if (!mounted) return;
-      Navigator.of(context, rootNavigator: true).pop();
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('这次没生成成功：$error')));
+    if (!mounted || action == null) return;
+    if (action == 'view') {
+      _open(post);
       return;
     }
-    if (!mounted) return;
-    Navigator.of(context, rootNavigator: true).pop();
-
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => _DraftPreviewDialog(drafts: drafts),
-    );
-    if (confirmed != true || !mounted) return;
-
-    try {
-      final count = await widget.controller.uploadExternalDrafts(drafts);
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(tomorrow ? '已准备明天 $count 篇' : '已发布 $count 篇')),
+    if (action == 'delete') {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('删除这篇外刊'),
+          content: Text('「${post.title}」会从云端和本机删除，其他设备刷新后也会消失。'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('取消'),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: Theme.of(context).colorScheme.error,
+              ),
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('删除'),
+            ),
+          ],
+        ),
       );
-    } catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('这次没发布成功：$error')));
+      if (confirmed != true || !mounted) return;
+      try {
+        await widget.controller.deleteExternalPost(post);
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('已删除')),
+        );
+      } catch (error) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('没删掉：$error')));
+      }
+      return;
+    }
+    if (action == 'regen') {
+      try {
+        await widget.controller.regenerateExternalPost(post);
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('已替换成新的一篇')),
+        );
+      } catch (error) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('这次没换成：$error')),
+        );
+      }
     }
   }
 
@@ -168,8 +253,14 @@ class _ExternalPostsPageState extends State<ExternalPostsPage> {
                         refreshing: _refreshing,
                         onRefresh: _refresh,
                         isOwner: isOwner,
+                        generating: widget.controller.externalGenerating,
                         onPublish: _publish,
                       ),
+                      if (widget.controller.externalGenerating)
+                        _GeneratingBanner(
+                          done: widget.controller.externalProgressDone,
+                          total: widget.controller.externalProgressTotal,
+                        ),
                       if (posts.isEmpty)
                         const Padding(
                           padding: EdgeInsets.symmetric(vertical: 40),
@@ -186,6 +277,7 @@ class _ExternalPostsPageState extends State<ExternalPostsPage> {
                             isToday: days[index] == today,
                             isTomorrow: days[index] == tomorrow,
                             onOpen: _open,
+                            onLongPress: isOwner ? _showPostMenu : null,
                           ),
                       const SizedBox(height: 12),
                       Text(
@@ -221,12 +313,14 @@ class _Masthead extends StatelessWidget {
     required this.refreshing,
     required this.onRefresh,
     required this.isOwner,
+    required this.generating,
     required this.onPublish,
   });
 
   final bool refreshing;
   final Future<void> Function() onRefresh;
   final bool isOwner;
+  final bool generating;
   final Future<void> Function() onPublish;
 
   @override
@@ -256,8 +350,8 @@ class _Masthead extends StatelessWidget {
             ),
             if (isOwner)
               IconButton(
-                tooltip: '发布今日外刊',
-                onPressed: onPublish,
+                tooltip: '发布外刊（今天 / 明天）',
+                onPressed: generating ? null : onPublish,
                 icon: const Icon(Icons.cloud_upload_outlined, size: 20),
               ),
           ],
@@ -297,6 +391,7 @@ class _DaySection extends StatelessWidget {
     required this.isToday,
     required this.isTomorrow,
     required this.onOpen,
+    this.onLongPress,
   });
 
   final String day;
@@ -304,6 +399,7 @@ class _DaySection extends StatelessWidget {
   final bool isToday;
   final bool isTomorrow;
   final void Function(ExternalPost) onOpen;
+  final void Function(ExternalPost)? onLongPress;
 
   @override
   Widget build(BuildContext context) {
@@ -337,18 +433,35 @@ class _DaySection extends StatelessWidget {
             ),
           ],
         ),
-        if (lead != null) _LeadStory(post: lead, onOpen: () => onOpen(lead)),
+        if (lead != null)
+          _LeadStory(
+            post: lead,
+            onOpen: () => onOpen(lead),
+            onLongPress: onLongPress == null ? null : () => onLongPress!(lead),
+          ),
         if (rest.isNotEmpty) ...[
           const SizedBox(height: 8),
           for (final post in rest) ...[
             Divider(height: 1, color: Theme.of(context).dividerColor),
-            _StoryRow(post: post, onOpen: () => onOpen(post)),
+            _StoryRow(
+              post: post,
+              onOpen: () => onOpen(post),
+              onLongPress: onLongPress == null
+                  ? null
+                  : () => onLongPress!(post),
+            ),
           ],
         ],
         const SizedBox(height: 6),
       ],
     );
   }
+}
+
+String _sourceName(String source) {
+  final parts = source.split(' · ');
+  if (parts.isEmpty) return source;
+  return parts.first.trim();
 }
 
 TextStyle _serifHeadline(BuildContext context, double size) => TextStyle(
@@ -360,16 +473,22 @@ TextStyle _serifHeadline(BuildContext context, double size) => TextStyle(
 );
 
 class _LeadStory extends StatelessWidget {
-  const _LeadStory({required this.post, required this.onOpen});
+  const _LeadStory({
+    required this.post,
+    required this.onOpen,
+    this.onLongPress,
+  });
 
   final ExternalPost post;
   final VoidCallback onOpen;
+  final VoidCallback? onLongPress;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return InkWell(
       onTap: onOpen,
+      onLongPress: onLongPress,
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 16),
         child: Column(
@@ -378,12 +497,13 @@ class _LeadStory extends StatelessWidget {
             Row(
               children: [
                 _Kicker(
-                  text: post.isNews ? 'NEWS' : 'STORY',
+                  text: post.tagLabel,
                   color: scheme.primary,
                 ),
                 const SizedBox(width: 8),
                 Text(
-                  '头条 · ${post.wordCount} 词',
+                  '头条 · ${post.wordCount} 词'
+                  '${post.source.trim().isEmpty ? '' : ' · ${_sourceName(post.source)}'}',
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
                 if (post.isRead) ...[
@@ -423,16 +543,22 @@ class _LeadStory extends StatelessWidget {
 }
 
 class _StoryRow extends StatelessWidget {
-  const _StoryRow({required this.post, required this.onOpen});
+  const _StoryRow({
+    required this.post,
+    required this.onOpen,
+    this.onLongPress,
+  });
 
   final ExternalPost post;
   final VoidCallback onOpen;
+  final VoidCallback? onLongPress;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return InkWell(
       onTap: onOpen,
+      onLongPress: onLongPress,
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 14),
         child: Column(
@@ -441,14 +567,15 @@ class _StoryRow extends StatelessWidget {
             Row(
               children: [
                 _Kicker(
-                  text: post.isNews ? 'NEWS' : 'STORY',
+                  text: post.tagLabel,
                   color: post.isNews
                       ? scheme.primary
                       : context.appColors.accent,
                 ),
                 const SizedBox(width: 8),
                 Text(
-                  '${post.wordCount} 词',
+                  '${post.wordCount} 词'
+                  '${post.source.trim().isEmpty ? '' : ' · ${_sourceName(post.source)}'}',
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
                 const Spacer(),
@@ -495,98 +622,42 @@ class _Kicker extends StatelessWidget {
   }
 }
 
-/// 发布前预览：看改写后的标题、摘要、来源和自查提醒。
-class _DraftPreviewDialog extends StatelessWidget {
-  const _DraftPreviewDialog({required this.drafts});
+/// 生成外刊时顶部的小横幅，不占满窗口，可以边看边等。
+class _GeneratingBanner extends StatelessWidget {
+  const _GeneratingBanner({required this.done, required this.total});
 
-  final List<DailyPostDraft> drafts;
+  final int done;
+  final int total;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return AlertDialog(
-      title: const Text('发布前预览'),
-      content: SizedBox(
-        width: 640,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxHeight: 520),
-          child: ListView.separated(
-            shrinkWrap: true,
-            itemCount: drafts.length,
-            separatorBuilder: (_, _) => const Divider(height: 20),
-            itemBuilder: (context, index) {
-              final draft = drafts[index];
-              final isStory = draft.kind == 'story';
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: scheme.primary.withValues(alpha: 0.10),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          isStory ? '故事' : '新闻',
-                          style: TextStyle(fontSize: 11, color: scheme.primary),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          draft.source,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    draft.title,
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  if (draft.summary.isNotEmpty) ...[
-                    const SizedBox(height: 4),
-                    Text(
-                      draft.summary,
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ],
-                  const SizedBox(height: 4),
-                  Text(
-                    '${draft.wordCount} 词',
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                  if (draft.warnings.isNotEmpty) ...[
-                    const SizedBox(height: 6),
-                    Text(
-                      '⚠ ${draft.warnings.join('；')}',
-                      style: TextStyle(fontSize: 12, color: scheme.error),
-                    ),
-                  ],
-                ],
-              );
-            },
-          ),
-        ),
+    final primary = Theme.of(context).colorScheme.primary;
+    final current = total <= 0 ? 0 : (done >= total ? total : done + 1);
+    return Container(
+      margin: const EdgeInsets.only(top: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: primary.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(10),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(false),
-          child: const Text('取消'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.of(context).pop(true),
-          child: const Text('发布'),
-        ),
-      ],
+      child: Row(
+        children: [
+          SizedBox(
+            width: 14,
+            height: 14,
+            child: CircularProgressIndicator(strokeWidth: 2, color: primary),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              total > 0
+                  ? '正在生成 $current/$total · 已发布 $done 篇，可以先看别的'
+                  : '正在抓取素材…',
+              style: TextStyle(fontSize: 12.5, color: primary),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

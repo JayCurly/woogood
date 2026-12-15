@@ -24,6 +24,7 @@ class DailyPostDraft {
     required this.source,
     required this.sortOrder,
     this.warnings = const [],
+    this.tag = 'NEWS',
   });
 
   final String id;
@@ -35,6 +36,9 @@ class DailyPostDraft {
   final int wordCount;
   final String source;
   final int sortOrder;
+
+  /// 左上角标签：NEWS / DID YOU KNOW / ON THIS DAY / FEATURE。
+  final String tag;
 
   /// 事实自查留下的提醒；为空表示没发现问题。
   final List<String> warnings;
@@ -49,6 +53,7 @@ class DailyPostDraft {
     'word_count': wordCount,
     'source': source,
     'sort_order': sortOrder,
+    'tag': tag,
   };
 }
 
@@ -113,10 +118,11 @@ class DailyPostGenerator {
       wordCount: wordCount,
       source: 'AI 改写 · 外刊风格',
       sortOrder: index,
+      tag: news ? 'NEWS' : 'STORY',
     );
   }
 
-  /// 基于真实新闻改写：先改写，再自查事实，有问题自动重写。
+  /// 基于真实新闻/栏目素材改写：先改写，再自查事实，有问题自动重写。
   Future<DailyPostDraft> rewriteNews(
     NewsCandidate news, {
     String? id,
@@ -148,6 +154,7 @@ class DailyPostGenerator {
       source: draft.source,
       sortOrder: draft.sortOrder,
       warnings: issues,
+      tag: draft.tag,
     );
   }
 
@@ -161,7 +168,27 @@ class DailyPostGenerator {
     final avoid = issues.isEmpty
         ? ''
         : '\n上一次自查发现这些问题，请修正：${issues.join('；')}。';
-    final prompt = '''
+    final prompt = news.isFeature
+        ? '''
+你是外刊编辑。请根据下面的 Wikipedia 素材，写一篇介绍性的英文短文（栏目：${news.tag}）。
+
+要求：
+1. 180–280 词，3–4 段；标题 + 导语 + 细节 + 结尾。
+2. 只能使用材料里出现的事实；人名、作品名、地点、日期、数字必须与材料一致。
+3. 不得添加材料中没有的情节、评价或背景数据；不确定的内容直接不写。
+4. 语言自然，句子长短交替，不用冷僻词；不出现材料里没有的真实人物。
+5. summary 是一句英文摘要（不超过 30 词）。
+6. 不要照抄原文，用自己的话改写。
+
+素材来源：${news.sourceName}
+素材标题：${news.title}
+材料：
+${news.content}
+$avoid
+JSON：
+{"title":"英文标题","summary":"英文摘要","body":"正文（段落之间空一行）","translations":["第一段中文","第二段中文", ...]}
+$_commonRules'''
+        : '''
 你是外刊编辑。请根据下面这条真实新闻，改写一篇适合中国学生做每日阅读的英文短新闻。
 
 要求：
@@ -182,7 +209,7 @@ JSON：
 $_commonRules''';
     final content = await _request(
       prompt,
-      userPrompt: '请根据这条新闻改写，不要添加材料里没有的事实。',
+      userPrompt: '请根据这条素材改写，不要添加材料里没有的事实。',
     );
     final payload = _parse(content);
     final title = (payload['title'] as String? ?? '').trim();
@@ -205,13 +232,14 @@ $_commonRules''';
     return DailyPostDraft(
       id: id ?? _uuid.v4(),
       day: day ?? _today(),
-      kind: 'news',
+      kind: news.isFeature ? 'story' : 'news',
       title: title,
       summary: summary,
       body: withTranslation,
       wordCount: wordCount,
       source: news.sourceWithUrl,
       sortOrder: index,
+      tag: news.tag,
     );
   }
 

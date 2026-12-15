@@ -293,6 +293,8 @@ class DailyPosts extends Table {
   IntColumn get wordCount => integer().withDefault(const Constant(0))();
   TextColumn get source => text().withDefault(const Constant(''))();
   IntColumn get sortOrder => integer().withDefault(const Constant(0))();
+  /// 左上角小标签：NEWS / DID YOU KNOW / ON THIS DAY / FEATURE；旧数据为空。
+  TextColumn get tag => text().withDefault(const Constant(''))();
   DateTimeColumn get readAt => dateTime().nullable()();
   DateTimeColumn get createdAt =>
       dateTime().clientDefault(() => DateTime.now().toUtc())();
@@ -396,7 +398,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 16;
+  int get schemaVersion => 17;
 
   /// 注销账号时清空本机所有表（外键约束先关掉，避免删除顺序问题）。
   Future<void> wipeAll() async {
@@ -468,6 +470,9 @@ class AppDatabase extends _$AppDatabase {
       }
       if (from < 16) {
         await migrator.addColumn(articles, articles.level);
+      }
+      if (from < 17) {
+        await migrator.addColumn(dailyPosts, dailyPosts.tag);
       }
     },
   );

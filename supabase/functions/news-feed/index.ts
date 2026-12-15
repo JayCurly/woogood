@@ -1,5 +1,6 @@
-// 服务端抓取英文新闻 RSS：发布者账号专用。
-// 从 Supabase 服务器访问 BBC / Guardian / CGTN，避免本机网络连不上国外源。
+// 服务端抓取外刊素材：发布者账号专用。
+// 新闻：BBC Home 头条 + CGTN 国内 + BBC/Guardian/CGTN 其他题材。
+// 另一个栏目：Wikipedia 的特色条目 / 你知道吗 / 历史上的今天。
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
@@ -12,18 +13,28 @@ const cors = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
-const FEEDS = [
-  { topic: "国际", name: "BBC", url: "https://feeds.bbci.co.uk/news/world/rss.xml" },
-  { topic: "科技", name: "BBC", url: "https://feeds.bbci.co.uk/news/technology/rss.xml" },
-  { topic: "科学", name: "BBC", url: "https://feeds.bbci.co.uk/news/science_and_environment/rss.xml" },
-  { topic: "国际", name: "The Guardian", url: "https://www.theguardian.com/world/rss" },
-  { topic: "环境", name: "The Guardian", url: "https://www.theguardian.com/environment/rss" },
-  { topic: "商业", name: "BBC", url: "https://feeds.bbci.co.uk/news/business/rss.xml" },
-  { topic: "体育", name: "BBC", url: "https://feeds.bbci.co.uk/sport/rss.xml" },
-  { topic: "国内", name: "CGTN", url: "https://www.cgtn.com/subscribe/rss/section/china.xml" },
-  { topic: "商业", name: "CGTN", url: "https://www.cgtn.com/subscribe/rss/section/business.xml" },
-  { topic: "体育", name: "CGTN", url: "https://www.cgtn.com/subscribe/rss/section/sports.xml" },
-  { topic: "文化", name: "CGTN", url: "https://www.cgtn.com/subscribe/rss/section/culture.xml" },
+type FeedSpec = {
+  slot: "headline" | "domestic" | "news";
+  topic: string;
+  name: string;
+  url: string;
+};
+
+const NEWS_FEEDS: FeedSpec[] = [
+  { slot: "headline", topic: "国际", name: "BBC", url: "https://feeds.bbci.co.uk/news/rss.xml" },
+  { slot: "domestic", topic: "国内", name: "CGTN", url: "https://www.cgtn.com/subscribe/rss/section/china.xml" },
+  { slot: "news", topic: "国际", name: "BBC", url: "https://feeds.bbci.co.uk/news/world/rss.xml" },
+  { slot: "news", topic: "商业", name: "BBC", url: "https://feeds.bbci.co.uk/news/business/rss.xml" },
+  { slot: "news", topic: "科技", name: "BBC", url: "https://feeds.bbci.co.uk/news/technology/rss.xml" },
+  { slot: "news", topic: "科学", name: "BBC", url: "https://feeds.bbci.co.uk/news/science_and_environment/rss.xml" },
+  { slot: "news", topic: "国际", name: "The Guardian", url: "https://www.theguardian.com/world/rss" },
+  { slot: "news", topic: "环境", name: "The Guardian", url: "https://www.theguardian.com/environment/rss" },
+  { slot: "news", topic: "文化", name: "The Guardian", url: "https://www.theguardian.com/culture/rss" },
+  { slot: "news", topic: "体育", name: "The Guardian", url: "https://www.theguardian.com/sport/rss" },
+  { slot: "news", topic: "商业", name: "CGTN", url: "https://www.cgtn.com/subscribe/rss/section/business.xml" },
+  { slot: "news", topic: "文化", name: "CGTN", url: "https://www.cgtn.com/subscribe/rss/section/culture.xml" },
+  { slot: "news", topic: "体育", name: "CGTN", url: "https://www.cgtn.com/subscribe/rss/section/sports.xml" },
+  { slot: "news", topic: "旅游", name: "CGTN", url: "https://www.cgtn.com/subscribe/rss/section/travel.xml" },
 ];
 
 function reply(data: unknown, status = 200): Response {
@@ -54,14 +65,14 @@ function clean(raw: string): string {
     .trim();
 }
 
-function parseDate(raw: string): string | null {
+function isoDate(raw: string): string | null {
   const value = raw.trim();
   if (!value) return null;
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? null : date.toISOString();
 }
 
-async function fetchFeed(feed: (typeof FEEDS)[number]) {
+async function fetchFeed(feed: FeedSpec) {
   try {
     const response = await fetch(feed.url, {
       headers: { "User-Agent": "Wengu/1.0" },
@@ -80,18 +91,126 @@ async function fetchFeed(feed: (typeof FEEDS)[number]) {
       const rawDate = tag(block, "pubDate") || tag(block, "dc:date");
       if (!title || !link) continue;
       items.push({
+        slot: feed.slot,
         topic: feed.topic,
         sourceName: feed.name,
         title,
-        url: link,
-        publishedAt: parseDate(rawDate),
-        content: content.slice(0, 2200),
+        url: link.replace(/&amp;/g, "&"),
+        publishedAt: isoDate(rawDate),
+        content: content.slice(0, 2400),
+        tag: "NEWS",
+      });
+      if (items.length >= 3) break;
+    }
+    return items;
+  } catch (_) {
+    return [];
+  }
+}
+
+async function pageSummary(title: string): Promise<Record<string, unknown> | null> {
+  try {
+    const response = await fetch(
+      `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title)}`,
+      {
+        headers: { "User-Agent": "Wengu/1.0 (personal reading app)" },
+        signal: AbortSignal.timeout(10000),
+      },
+    );
+    if (!response.ok) return null;
+    const data = await response.json();
+    return {
+      title: String(data.title ?? title).replace(/_/g, " "),
+      extract: String(data.extract ?? ""),
+      url: String(data.content_urls?.desktop?.page ?? `https://en.wikipedia.org/wiki/${encodeURIComponent(title)}`),
+    };
+  } catch (_) {
+    return null;
+  }
+}
+
+async function fetchWikipediaFeatures(): Promise<Array<Record<string, unknown>>> {
+  try {
+    const now = new Date(Date.now() + 8 * 3600 * 1000);
+    const y = now.getUTCFullYear();
+    const m = String(now.getUTCMonth() + 1).padStart(2, "0");
+    const d = String(now.getUTCDate()).padStart(2, "0");
+    const response = await fetch(
+      `https://api.wikimedia.org/feed/v1/wikipedia/en/featured/${y}/${m}/${d}`,
+      {
+        headers: { "User-Agent": "Wengu/1.0 (personal reading app)" },
+        signal: AbortSignal.timeout(15000),
+      },
+    );
+    if (!response.ok) return [];
+    const data = await response.json();
+    const publishedAt = new Date().toISOString();
+    const features: Array<Record<string, unknown>> = [];
+    const rotate = (length: number) =>
+      length > 0 ? now.getUTCDate() % length : 0;
+
+    const tfa = data?.tfa;
+    if (tfa?.title && tfa?.extract) {
+      features.push({
+        slot: "feature",
+        topic: "栏目",
+        sourceName: "Wikipedia",
+        tag: "FEATURE",
+        title: String(tfa.title).replace(/_/g, " "),
+        url: String(tfa.content_urls?.desktop?.page ?? `https://en.wikipedia.org/wiki/${encodeURIComponent(String(tfa.title))}`),
+        publishedAt,
+        content: String(tfa.extract).slice(0, 2400),
       });
     }
-    items.sort((a, b) =>
-      String(b.publishedAt ?? "").localeCompare(String(a.publishedAt ?? ""))
-    );
-    return items.slice(0, 1);
+
+    const dyk = Array.isArray(data?.dyk) ? data.dyk : [];
+    if (dyk.length > 0) {
+      const item = dyk[rotate(dyk.length)];
+      const html = String(item?.html ?? "");
+      const link = /href="https:\/\/en\.wikipedia\.org\/wiki\/([^"#]+)"/.exec(html)?.[1];
+      const summary = link ? await pageSummary(decodeURIComponent(link)) : null;
+      const text = clean(String(item?.text ?? ""));
+      const content = summary
+        ? `${text}\n\n${String(summary.extract ?? "")}`
+        : text;
+      if (content.trim().length > 60) {
+        features.push({
+          slot: "feature",
+          topic: "栏目",
+          sourceName: "Wikipedia",
+          tag: "DID YOU KNOW",
+          title: String(summary?.title ?? "Did you know?"),
+          url: String(summary?.url ?? (link ? `https://en.wikipedia.org/wiki/${link}` : "https://en.wikipedia.org")),
+          publishedAt,
+          content: content.slice(0, 2400),
+        });
+      }
+    }
+
+    const otd = Array.isArray(data?.onthisday) ? data.onthisday : [];
+    const withPages = otd.filter((e: Record<string, unknown>) => Array.isArray(e?.pages) && (e.pages as unknown[]).length > 0);
+    if (withPages.length > 0) {
+      const item = withPages[rotate(withPages.length)];
+      const text = clean(String(item?.text ?? ""));
+      const year = item?.year ? `${item.year}: ` : "";
+      const page = (item.pages as Array<Record<string, unknown>>).find((p) => String(p?.extract ?? "").length > 80) ??
+        (item.pages as Array<Record<string, unknown>>)[0];
+      const pageTitle = String(page?.title ?? "").replace(/_/g, " ");
+      const content = `${year}${text}\n\n${clean(String(page?.extract ?? ""))}`;
+      if (content.trim().length > 60) {
+        features.push({
+          slot: "feature",
+          topic: "栏目",
+          sourceName: "Wikipedia",
+          tag: "ON THIS DAY",
+          title: pageTitle || "On this day",
+          url: String(page?.content_urls?.desktop?.page ?? (pageTitle ? `https://en.wikipedia.org/wiki/${encodeURIComponent(String(page?.title ?? ""))}` : "https://en.wikipedia.org")),
+          publishedAt,
+          content: content.slice(0, 2400),
+        });
+      }
+    }
+    return features;
   } catch (_) {
     return [];
   }
@@ -112,24 +231,26 @@ Deno.serve(async (req) => {
     return reply({ error: "只有发布者可以抓取新闻。" }, 403);
   }
 
-  const results = await Promise.all(FEEDS.map((feed) => fetchFeed(feed)));
-  const all = results.flat();
-  const seen = new Set<string>();
-  const items = [];
-  for (const item of all) {
-    const title = String(item.title ?? "");
-    if (!title || seen.has(title)) continue;
-    seen.add(title);
-    items.push(item);
-  }
-  items.sort((a, b) =>
-    String(b.publishedAt ?? "").localeCompare(String(a.publishedAt ?? ""))
+  const results = await Promise.all(NEWS_FEEDS.map((feed) => fetchFeed(feed)));
+  const bySlot = (slot: string) =>
+    results
+      .map((items, index) => ({ feed: NEWS_FEEDS[index], items }))
+      .filter((entry) => entry.feed.slot === slot)
+      .flatMap((entry) => entry.items);
+  const headline = bySlot("headline")[0] ?? null;
+  const domestic = bySlot("domestic").slice(0, 3);
+  const news = bySlot("news");
+  const features = await fetchWikipediaFeatures();
+
+  console.log(
+    `news-feed: headline=${headline ? 1 : 0} domestic=${domestic.length} news=${news.length} features=${features.length} ` +
+      results.map((items, i) => `${NEWS_FEEDS[i].url.split("/").slice(-2).join("/")}:${items.length}`).join(" "),
   );
-  const now = Date.now();
-  const recent = items.filter((item) => {
-    const date = item.publishedAt ? Date.parse(String(item.publishedAt)) : NaN;
-    return Number.isNaN(date) || now - date <= 7 * 24 * 3600 * 1000;
+
+  return reply({
+    headline,
+    domestic,
+    news: news.slice(0, 40),
+    features,
   });
-  const pool = recent.length >= 3 ? recent : items;
-  return reply({ items: pool.slice(0, 16) });
 });

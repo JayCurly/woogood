@@ -8773,6 +8773,16 @@ class $DailyPostsTable extends DailyPosts
     requiredDuringInsert: false,
     defaultValue: const Constant(0),
   );
+  static const VerificationMeta _tagMeta = const VerificationMeta('tag');
+  @override
+  late final GeneratedColumn<String> tag = GeneratedColumn<String>(
+    'tag',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
   static const VerificationMeta _readAtMeta = const VerificationMeta('readAt');
   @override
   late final GeneratedColumn<DateTime> readAt = GeneratedColumn<DateTime>(
@@ -8805,6 +8815,7 @@ class $DailyPostsTable extends DailyPosts
     wordCount,
     source,
     sortOrder,
+    tag,
     readAt,
     createdAt,
   ];
@@ -8881,6 +8892,12 @@ class $DailyPostsTable extends DailyPosts
         sortOrder.isAcceptableOrUnknown(data['sort_order']!, _sortOrderMeta),
       );
     }
+    if (data.containsKey('tag')) {
+      context.handle(
+        _tagMeta,
+        tag.isAcceptableOrUnknown(data['tag']!, _tagMeta),
+      );
+    }
     if (data.containsKey('read_at')) {
       context.handle(
         _readAtMeta,
@@ -8938,6 +8955,10 @@ class $DailyPostsTable extends DailyPosts
         DriftSqlType.int,
         data['${effectivePrefix}sort_order'],
       )!,
+      tag: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}tag'],
+      )!,
       readAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}read_at'],
@@ -8965,6 +8986,9 @@ class DailyPost extends DataClass implements Insertable<DailyPost> {
   final int wordCount;
   final String source;
   final int sortOrder;
+
+  /// 左上角小标签：NEWS / DID YOU KNOW / ON THIS DAY / FEATURE；旧数据为空。
+  final String tag;
   final DateTime? readAt;
   final DateTime createdAt;
   const DailyPost({
@@ -8977,6 +9001,7 @@ class DailyPost extends DataClass implements Insertable<DailyPost> {
     required this.wordCount,
     required this.source,
     required this.sortOrder,
+    required this.tag,
     this.readAt,
     required this.createdAt,
   });
@@ -8992,6 +9017,7 @@ class DailyPost extends DataClass implements Insertable<DailyPost> {
     map['word_count'] = Variable<int>(wordCount);
     map['source'] = Variable<String>(source);
     map['sort_order'] = Variable<int>(sortOrder);
+    map['tag'] = Variable<String>(tag);
     if (!nullToAbsent || readAt != null) {
       map['read_at'] = Variable<DateTime>(readAt);
     }
@@ -9010,6 +9036,7 @@ class DailyPost extends DataClass implements Insertable<DailyPost> {
       wordCount: Value(wordCount),
       source: Value(source),
       sortOrder: Value(sortOrder),
+      tag: Value(tag),
       readAt: readAt == null && nullToAbsent
           ? const Value.absent()
           : Value(readAt),
@@ -9032,6 +9059,7 @@ class DailyPost extends DataClass implements Insertable<DailyPost> {
       wordCount: serializer.fromJson<int>(json['wordCount']),
       source: serializer.fromJson<String>(json['source']),
       sortOrder: serializer.fromJson<int>(json['sortOrder']),
+      tag: serializer.fromJson<String>(json['tag']),
       readAt: serializer.fromJson<DateTime?>(json['readAt']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
     );
@@ -9049,6 +9077,7 @@ class DailyPost extends DataClass implements Insertable<DailyPost> {
       'wordCount': serializer.toJson<int>(wordCount),
       'source': serializer.toJson<String>(source),
       'sortOrder': serializer.toJson<int>(sortOrder),
+      'tag': serializer.toJson<String>(tag),
       'readAt': serializer.toJson<DateTime?>(readAt),
       'createdAt': serializer.toJson<DateTime>(createdAt),
     };
@@ -9064,6 +9093,7 @@ class DailyPost extends DataClass implements Insertable<DailyPost> {
     int? wordCount,
     String? source,
     int? sortOrder,
+    String? tag,
     Value<DateTime?> readAt = const Value.absent(),
     DateTime? createdAt,
   }) => DailyPost(
@@ -9076,6 +9106,7 @@ class DailyPost extends DataClass implements Insertable<DailyPost> {
     wordCount: wordCount ?? this.wordCount,
     source: source ?? this.source,
     sortOrder: sortOrder ?? this.sortOrder,
+    tag: tag ?? this.tag,
     readAt: readAt.present ? readAt.value : this.readAt,
     createdAt: createdAt ?? this.createdAt,
   );
@@ -9090,6 +9121,7 @@ class DailyPost extends DataClass implements Insertable<DailyPost> {
       wordCount: data.wordCount.present ? data.wordCount.value : this.wordCount,
       source: data.source.present ? data.source.value : this.source,
       sortOrder: data.sortOrder.present ? data.sortOrder.value : this.sortOrder,
+      tag: data.tag.present ? data.tag.value : this.tag,
       readAt: data.readAt.present ? data.readAt.value : this.readAt,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
     );
@@ -9107,6 +9139,7 @@ class DailyPost extends DataClass implements Insertable<DailyPost> {
           ..write('wordCount: $wordCount, ')
           ..write('source: $source, ')
           ..write('sortOrder: $sortOrder, ')
+          ..write('tag: $tag, ')
           ..write('readAt: $readAt, ')
           ..write('createdAt: $createdAt')
           ..write(')'))
@@ -9124,6 +9157,7 @@ class DailyPost extends DataClass implements Insertable<DailyPost> {
     wordCount,
     source,
     sortOrder,
+    tag,
     readAt,
     createdAt,
   );
@@ -9140,6 +9174,7 @@ class DailyPost extends DataClass implements Insertable<DailyPost> {
           other.wordCount == this.wordCount &&
           other.source == this.source &&
           other.sortOrder == this.sortOrder &&
+          other.tag == this.tag &&
           other.readAt == this.readAt &&
           other.createdAt == this.createdAt);
 }
@@ -9154,6 +9189,7 @@ class DailyPostsCompanion extends UpdateCompanion<DailyPost> {
   final Value<int> wordCount;
   final Value<String> source;
   final Value<int> sortOrder;
+  final Value<String> tag;
   final Value<DateTime?> readAt;
   final Value<DateTime> createdAt;
   final Value<int> rowid;
@@ -9167,6 +9203,7 @@ class DailyPostsCompanion extends UpdateCompanion<DailyPost> {
     this.wordCount = const Value.absent(),
     this.source = const Value.absent(),
     this.sortOrder = const Value.absent(),
+    this.tag = const Value.absent(),
     this.readAt = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -9181,6 +9218,7 @@ class DailyPostsCompanion extends UpdateCompanion<DailyPost> {
     this.wordCount = const Value.absent(),
     this.source = const Value.absent(),
     this.sortOrder = const Value.absent(),
+    this.tag = const Value.absent(),
     this.readAt = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -9199,6 +9237,7 @@ class DailyPostsCompanion extends UpdateCompanion<DailyPost> {
     Expression<int>? wordCount,
     Expression<String>? source,
     Expression<int>? sortOrder,
+    Expression<String>? tag,
     Expression<DateTime>? readAt,
     Expression<DateTime>? createdAt,
     Expression<int>? rowid,
@@ -9213,6 +9252,7 @@ class DailyPostsCompanion extends UpdateCompanion<DailyPost> {
       if (wordCount != null) 'word_count': wordCount,
       if (source != null) 'source': source,
       if (sortOrder != null) 'sort_order': sortOrder,
+      if (tag != null) 'tag': tag,
       if (readAt != null) 'read_at': readAt,
       if (createdAt != null) 'created_at': createdAt,
       if (rowid != null) 'rowid': rowid,
@@ -9229,6 +9269,7 @@ class DailyPostsCompanion extends UpdateCompanion<DailyPost> {
     Value<int>? wordCount,
     Value<String>? source,
     Value<int>? sortOrder,
+    Value<String>? tag,
     Value<DateTime?>? readAt,
     Value<DateTime>? createdAt,
     Value<int>? rowid,
@@ -9243,6 +9284,7 @@ class DailyPostsCompanion extends UpdateCompanion<DailyPost> {
       wordCount: wordCount ?? this.wordCount,
       source: source ?? this.source,
       sortOrder: sortOrder ?? this.sortOrder,
+      tag: tag ?? this.tag,
       readAt: readAt ?? this.readAt,
       createdAt: createdAt ?? this.createdAt,
       rowid: rowid ?? this.rowid,
@@ -9279,6 +9321,9 @@ class DailyPostsCompanion extends UpdateCompanion<DailyPost> {
     if (sortOrder.present) {
       map['sort_order'] = Variable<int>(sortOrder.value);
     }
+    if (tag.present) {
+      map['tag'] = Variable<String>(tag.value);
+    }
     if (readAt.present) {
       map['read_at'] = Variable<DateTime>(readAt.value);
     }
@@ -9303,6 +9348,7 @@ class DailyPostsCompanion extends UpdateCompanion<DailyPost> {
           ..write('wordCount: $wordCount, ')
           ..write('source: $source, ')
           ..write('sortOrder: $sortOrder, ')
+          ..write('tag: $tag, ')
           ..write('readAt: $readAt, ')
           ..write('createdAt: $createdAt, ')
           ..write('rowid: $rowid')
@@ -15451,6 +15497,7 @@ typedef $$DailyPostsTableCreateCompanionBuilder = DailyPostsCompanion Function({
   Value<int> wordCount,
   Value<String> source,
   Value<int> sortOrder,
+  Value<String> tag,
   Value<DateTime?> readAt,
   Value<DateTime> createdAt,
   Value<int> rowid,
@@ -15465,6 +15512,7 @@ typedef $$DailyPostsTableUpdateCompanionBuilder = DailyPostsCompanion Function({
   Value<int> wordCount,
   Value<String> source,
   Value<int> sortOrder,
+  Value<String> tag,
   Value<DateTime?> readAt,
   Value<DateTime> createdAt,
   Value<int> rowid,
@@ -15521,6 +15569,11 @@ class $$DailyPostsTableFilterComposer
 
   ColumnFilters<int> get sortOrder => $composableBuilder(
     column: $table.sortOrder,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get tag => $composableBuilder(
+    column: $table.tag,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -15589,6 +15642,11 @@ class $$DailyPostsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get tag => $composableBuilder(
+    column: $table.tag,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get readAt => $composableBuilder(
     column: $table.readAt,
     builder: (column) => ColumnOrderings(column),
@@ -15635,6 +15693,9 @@ class $$DailyPostsTableAnnotationComposer
 
   GeneratedColumn<int> get sortOrder =>
       $composableBuilder(column: $table.sortOrder, builder: (column) => column);
+
+  GeneratedColumn<String> get tag =>
+      $composableBuilder(column: $table.tag, builder: (column) => column);
 
   GeneratedColumn<DateTime> get readAt =>
       $composableBuilder(column: $table.readAt, builder: (column) => column);
@@ -15683,6 +15744,7 @@ class $$DailyPostsTableTableManager
                 Value<int> wordCount = const Value.absent(),
                 Value<String> source = const Value.absent(),
                 Value<int> sortOrder = const Value.absent(),
+                Value<String> tag = const Value.absent(),
                 Value<DateTime?> readAt = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
@@ -15696,6 +15758,7 @@ class $$DailyPostsTableTableManager
                 wordCount: wordCount,
                 source: source,
                 sortOrder: sortOrder,
+                tag: tag,
                 readAt: readAt,
                 createdAt: createdAt,
                 rowid: rowid,
@@ -15711,6 +15774,7 @@ class $$DailyPostsTableTableManager
                 Value<int> wordCount = const Value.absent(),
                 Value<String> source = const Value.absent(),
                 Value<int> sortOrder = const Value.absent(),
+                Value<String> tag = const Value.absent(),
                 Value<DateTime?> readAt = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
@@ -15724,6 +15788,7 @@ class $$DailyPostsTableTableManager
                 wordCount: wordCount,
                 source: source,
                 sortOrder: sortOrder,
+                tag: tag,
                 readAt: readAt,
                 createdAt: createdAt,
                 rowid: rowid,

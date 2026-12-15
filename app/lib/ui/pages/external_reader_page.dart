@@ -191,7 +191,7 @@ class _ExternalReaderPageState extends State<ExternalReaderPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(_post.isNews ? '外刊 · 新闻' : '外刊 · 故事'),
+        title: Text('外刊 · ${_post.kindLabel}'),
         actions: [
           if (canSpeak)
             IconButton(

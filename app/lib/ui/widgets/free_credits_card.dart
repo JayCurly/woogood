@@ -1,12 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../app_controller.dart';
-import '../../services/free_credits.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_theme.dart';
 import 'cloud_sync_card.dart';
 
-/// 像素风小电池：10 格，每格 3 分，满格 30 分。
+/// 像素风小电池：10 格，按当前每日上限均分。
 class CreditBattery extends StatelessWidget {
   const CreditBattery({
     super.key,
@@ -28,12 +27,13 @@ class CreditBattery extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final perCell = (max / 10).ceil();
-    final safe = credits.clamp(0, max);
+    final safeMax = max <= 0 ? 1 : max;
+    final perCell = (safeMax / 10).ceil().clamp(1, 1000000);
+    final safe = credits.clamp(0, max <= 0 ? 0 : max);
     final filled = unlimited
         ? 10
         : ((safe + perCell - 1) ~/ perCell).clamp(0, 10);
-    final low = !unlimited && enabled && safe > 0 && safe <= 6;
+    final low = !unlimited && enabled && safe > 0 && safe * 5 <= max;
     final fillColor = unlimited
         ? scheme.primary
         : low
@@ -98,9 +98,11 @@ class FreeCreditsCard extends StatelessWidget {
         final scheme = Theme.of(context).colorScheme;
         final signedIn = controller.signedIn;
         final state = controller.freeCredits;
+        final appConfig = controller.appConfig;
         final unlimited = signedIn && (state?.unlimited ?? false);
         final credits = signedIn ? (state?.credits ?? 0) : 0;
         final used = signedIn ? (state?.used ?? 0) : 0;
+        final maxCredits = state?.maxCredits ?? appConfig.maxCredits;
 
         return Card(
           child: Padding(
@@ -128,6 +130,7 @@ class FreeCreditsCard extends StatelessWidget {
                   children: [
                     CreditBattery(
                       credits: credits,
+                      max: maxCredits,
                       unlimited: unlimited,
                       enabled: signedIn,
                     ),
@@ -135,12 +138,12 @@ class FreeCreditsCard extends StatelessWidget {
                     Expanded(
                       child: Text(
                         !signedIn
-                            ? '登录后每天有 20 分'
+                            ? '登录后每天有 ${appConfig.dailyBase} 分'
                             : unlimited
                             ? '不限次数'
                             : state == null
                             ? '正在读取…'
-                            : '剩余 $credits / 30 分',
+                            : '剩余 $credits / $maxCredits 分',
                         style: TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.w700,
@@ -155,7 +158,8 @@ class FreeCreditsCard extends StatelessWidget {
                 const SizedBox(height: 8),
                 if (!signedIn) ...[
                   Text(
-                    '登录后每天首次打开送 20 分，当天用满 15 分钟再 +10；'
+                    '登录后每天首次打开送 ${appConfig.dailyBase} 分，'
+                    '当天用满 15 分钟再 +${appConfig.activeBonus}；'
                     '阅读/写作 5 分，补词 1 分/词，每天 0 点重置。',
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       height: 1.5,
@@ -176,8 +180,9 @@ class FreeCreditsCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    '当天使用满 15 分钟再 +10；先用免费积分，不够再用自己的 Key；'
-                    '每天 0 点恢复，所有用户当天合计最多 ${FreeCreditRules.globalDailyCap} 分。',
+                    '当天使用满 15 分钟再 +${appConfig.activeBonus}；'
+                    '先用免费积分，不够再用自己的 Key；'
+                    '每天 0 点恢复，所有用户当天合计最多 ${appConfig.globalCap} 分。',
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       height: 1.45,
                     ),

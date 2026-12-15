@@ -16,6 +16,7 @@ class ExternalPost {
     required this.sortOrder,
     required this.createdAt,
     this.readAt,
+    this.tag = '',
   });
 
   final String id;
@@ -29,10 +30,15 @@ class ExternalPost {
   final int sortOrder;
   final DateTime createdAt;
   final DateTime? readAt;
+  final String tag;
 
   bool get isNews => kind == 'news';
   bool get isRead => readAt != null;
-  String get kindLabel => isNews ? '新闻' : '故事';
+  String get kindLabel => isNews ? '新闻' : '栏目';
+  String get tagLabel {
+    if (tag.trim().isNotEmpty) return tag.trim();
+    return isNews ? 'NEWS' : 'STORY';
+  }
 }
 
 class DailyPostRepository {
@@ -66,6 +72,24 @@ class DailyPostRepository {
     );
   }
 
+  Future<void> deleteById(String id) async {
+    await (_db.delete(_db.dailyPosts)..where((t) => t.id.equals(id))).go();
+  }
+
+  /// 删除窗口内云端已经不存在（被发布者删掉）的本地缓存。
+  Future<void> removeMissingSince(DateTime day, Set<String> keepIds) async {
+    final start = _day(day);
+    final rows = await (_db.select(_db.dailyPosts)
+          ..where((t) => t.day.isBiggerOrEqualValue(start)))
+        .get();
+    for (final row in rows) {
+      if (!keepIds.contains(row.id)) {
+        await (_db.delete(_db.dailyPosts)..where((t) => t.id.equals(row.id)))
+            .go();
+      }
+    }
+  }
+
   /// 云端数据落本地；同一天的同一篇按 id 覆盖，阅读标记保留。
   Future<void> upsertRemote(List<Map<String, dynamic>> rows) async {
     for (final row in rows) {
@@ -84,6 +108,7 @@ class DailyPostRepository {
               wordCount: Value(_int(row['word_count'])),
               source: Value((row['source'] ?? '').toString()),
               sortOrder: Value(_int(row['sort_order'])),
+              tag: Value((row['tag'] ?? '').toString()),
               createdAt: Value(
                 _date(row['created_at']) ?? DateTime.now().toUtc(),
               ),
@@ -104,6 +129,7 @@ class DailyPostRepository {
     sortOrder: row.sortOrder,
     createdAt: row.createdAt,
     readAt: row.readAt,
+    tag: row.tag,
   );
 
   static int _int(Object? value) {

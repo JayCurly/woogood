@@ -31,6 +31,7 @@ class FreeCreditState {
     required this.used,
     required this.unlimited,
     required this.activeGranted,
+    this.maxCredits = FreeCreditRules.dailyBase + FreeCreditRules.activeBonus,
   });
 
   final int credits;
@@ -38,6 +39,7 @@ class FreeCreditState {
   final int used;
   final bool unlimited;
   final bool activeGranted;
+  final int maxCredits;
 
   static const unknown = FreeCreditState(
     credits: 0,
@@ -57,6 +59,9 @@ class FreeCreditState {
       used: (data['used'] as num?)?.toInt() ?? 0,
       unlimited: data['unlimited'] == true,
       activeGranted: data['activeGranted'] == true,
+      maxCredits: (data['max'] as num?)?.toInt() ??
+          ((data['granted'] as num?)?.toInt() ?? 0) +
+              FreeCreditRules.activeBonus,
     );
   }
 }

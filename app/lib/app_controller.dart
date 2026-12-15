@@ -23,6 +23,7 @@ import 'data/study_models.dart';
 import 'data/study_repository.dart';
 import 'data/writing_repository.dart';
 import 'services/ai_config.dart';
+import 'services/app_config.dart';
 import 'services/article_translator.dart';
 import 'services/cloud_config.dart';
 import 'services/daily_post_generator.dart';
@@ -82,7 +83,27 @@ class AppController extends ChangeNotifier {
   void attachSync(SyncService sync) {
     _sync = sync;
     unawaited(refreshFreeCredits());
+    unawaited(loadAppConfig());
     notifyListeners();
+  }
+
+  AppConfig get appConfig => _appConfig;
+
+  Future<AppConfig> loadAppConfig() async {
+    final loaded = await AppConfig.load();
+    _appConfig = loaded;
+    notifyListeners();
+    return loaded;
+  }
+
+  Future<void> saveAppConfig(AppConfig config) async {
+    if (accountEmail != ownerEmail) {
+      throw GenerationException('只有发布者可以修改这些设置。');
+    }
+    await config.save();
+    _appConfig = config;
+    notifyListeners();
+    await refreshFreeCredits();
   }
 
   /// 单词发音服务，页面可直接调用。
@@ -122,6 +143,11 @@ class AppController extends ChangeNotifier {
   List<FavoriteItem> _favorites = const [];
   List<ExternalPost> _externalPosts = const [];
   bool _externalLoading = false;
+  bool _externalGenerating = false;
+  int _externalProgressDone = 0;
+  int _externalProgressTotal = 0;
+  AppConfig _appConfig = AppConfig.defaults;
+  static const ownerEmail = '1974103524@qq.com';
   Set<String> _favoriteKeys = const {};
   FreeCreditState? _freeCredits;
   Timer? _activityTimer;
@@ -403,6 +429,7 @@ class AppController extends ChangeNotifier {
       _pushSettings = await PushPreferences.load();
       _externalPosts = await _dailyPosts.recent();
       await _loadActivity();
+      unawaited(loadAppConfig());
       if (!await _repository.hasUsageData()) {
         await _repository.backfillUsage();
       }
@@ -738,6 +765,20 @@ class AppController extends ChangeNotifier {
   /// 今天已累计的使用秒数，用于「满 15 分钟 +10」的展示。
   int get activeSecondsToday => _activeSeconds;
 
+  /// 服务端在积分响应里顺带返回当前积分配置，保证电池文案及时跟着变。
+  void _applyCreditConfig(Object? data) {
+    if (data is! Map) return;
+    final dailyBase = data['dailyBase'];
+    final activeBonus = data['activeBonus'];
+    final globalCap = data['globalCap'];
+    if (dailyBase is! num && activeBonus is! num && globalCap is! num) return;
+    _appConfig = _appConfig.copyWith(
+      dailyBase: dailyBase is num ? dailyBase.toInt() : null,
+      activeBonus: activeBonus is num ? activeBonus.toInt() : null,
+      globalCap: globalCap is num ? globalCap.toInt() : null,
+    );
+  }
+
   Future<FreeCreditState?> refreshFreeCredits() async {
     if (!signedIn) {
       _freeCredits = null;
@@ -750,6 +791,7 @@ class AppController extends ChangeNotifier {
         'free-generate',
         body: {'action': 'status'},
       );
+      _applyCreditConfig(response.data);
       final state = FreeCreditState.fromJson(response.data);
       if (state != null) {
         _freeCredits = state;
@@ -810,6 +852,7 @@ class AppController extends ChangeNotifier {
         body: {'action': 'active', 'seconds': _activeSeconds},
       );
       final data = response.data;
+      _applyCreditConfig(data);
       final state = FreeCreditState.fromJson(data);
       if (state != null) _freeCredits = state;
       _activeBonusClaimed = true;
@@ -932,6 +975,7 @@ class AppController extends ChangeNotifier {
     }
     final data = response.data;
     if (data is Map) {
+      _applyCreditConfig(data);
       final state = FreeCreditState.fromJson(data);
       if (state != null) {
         _freeCredits = state;
@@ -1104,6 +1148,7 @@ class AppController extends ChangeNotifier {
     }
     final data = response.data;
     if (data is Map) {
+      _applyCreditConfig(data);
       final state = FreeCreditState.fromJson(data);
       if (state != null) {
         _freeCredits = state;
@@ -1466,6 +1511,9 @@ class AppController extends ChangeNotifier {
 
   List<ExternalPost> get externalPosts => _externalPosts;
   bool get externalLoading => _externalLoading;
+  bool get externalGenerating => _externalGenerating;
+  int get externalProgressDone => _externalProgressDone;
+  int get externalProgressTotal => _externalProgressTotal;
 
   Future<void> loadExternalPosts() async {
     _externalPosts = await _dailyPosts.recent();
@@ -1479,12 +1527,15 @@ class AppController extends ChangeNotifier {
     notifyListeners();
     try {
       await CloudConfig.initializeClient();
-      final start = _day(DateTime.now().subtract(const Duration(days: 6)));
+      final startDate = DateTime.now().subtract(const Duration(days: 6));
+      final start = _day(startDate);
       final response = await CloudConfig.client
           .from('daily_posts')
           .select()
           .gte('day', start);
       final rows = (response as List).cast<Map<String, dynamic>>();
+      final keep = {for (final row in rows) (row['id'] ?? '').toString()};
+      await _dailyPosts.removeMissingSince(startDate, keep);
       await _dailyPosts.upsertRemote(rows);
       _externalPosts = await _dailyPosts.recent();
       return _externalPosts.length;
@@ -1506,11 +1557,14 @@ class AppController extends ChangeNotifier {
     return dictionary.lookup(word);
   }
 
-  /// 发布今日外刊：3 篇新闻 + 1 篇故事，只有登录的发布者会调用。
-  /// 抓新闻并改写，返回待发布的 4 篇（3 新闻 + 1 故事）；不写云端。
-  Future<List<DailyPostDraft>> buildExternalDrafts({
+  /// 渐进发布外刊：每完成一篇（改写 + 事实自查通过）立刻上传并回调 [onPost]。
+  Future<void> publishExternalPosts({
     required bool tomorrow,
+    void Function(DailyPostDraft draft)? onPost,
   }) async {
+    if (_externalGenerating) {
+      throw GenerationException('外刊正在生成中，稍等一下？');
+    }
     final config = _aiConfig ?? await AiConfig.load();
     if (!config.isConfigured) {
       throw GenerationException('先在设置里填好 AI 接口，再发布外刊。');
@@ -1518,71 +1572,360 @@ class AppController extends ChangeNotifier {
     if (!signedIn) {
       throw GenerationException('发布外刊要先登录（内容要写到云端）');
     }
-
+    await loadAppConfig();
+    final newsCount = _appConfig.newsCount.clamp(1, 10);
+    final featureCount = _appConfig.featureCount.clamp(0, 5);
     final day = _day(DateTime.now().add(Duration(days: tomorrow ? 1 : 0)));
+
+    _externalGenerating = true;
+    _externalProgressDone = 0;
+    _externalProgressTotal = 0;
+    notifyListeners();
+    var published = 0;
+    try {
+      final recentTexts = await _recentExternalTexts();
+      final avoidTitles = {for (final post in _externalPosts) post.title};
+      final pool = await NewsSource.fetchPool(avoidTitles: avoidTitles);
+      if (pool.headline == null &&
+          pool.domestic.isEmpty &&
+          pool.news.isEmpty &&
+          pool.features.isEmpty) {
+        throw GenerationException('服务端新闻源暂时不可用，稍后再试？');
+      }
+      final newsQueue = _pickNewsQueue(pool, newsCount, recentTexts);
+      final featureQueue = _pickFeatureQueue(
+        pool,
+        featureCount,
+        recentTexts,
+        day,
+      );
+      final newsTarget = newsQueue.length < newsCount
+          ? newsQueue.length
+          : newsCount;
+      final featureTarget = featureQueue.length < featureCount
+          ? featureQueue.length
+          : featureCount;
+      final total = newsTarget + featureTarget;
+      if (total == 0) {
+        throw GenerationException('这次没有找到不重复的题材，稍后再试？');
+      }
+      _externalProgressTotal = total;
+      notifyListeners();
+
+      final generator = DailyPostGenerator(config: config);
+      var newsIndex = 0;
+      for (final candidate in newsQueue) {
+        if (newsIndex >= newsTarget) break;
+        try {
+          final draft = await generator.rewriteNews(
+            candidate,
+            id: '$day-news-$newsIndex',
+            day: day,
+            index: newsIndex,
+          );
+          if (draft.warnings.isNotEmpty) {
+            debugPrint('新闻未通过事实检查：${draft.warnings.join('；')}');
+            continue;
+          }
+          await _uploadSingle(draft);
+          onPost?.call(draft);
+          newsIndex++;
+          published++;
+          _externalProgressDone = published;
+          notifyListeners();
+        } catch (error) {
+          debugPrint('生成新闻失败：$error');
+        }
+      }
+      var featureIndex = 0;
+      for (final candidate in featureQueue) {
+        if (featureIndex >= featureTarget) break;
+        try {
+          final draft = await generator.rewriteNews(
+            candidate,
+            id: '$day-feature-$featureIndex',
+            day: day,
+            index: newsCount + featureIndex,
+          );
+          if (draft.warnings.isNotEmpty) {
+            debugPrint('栏目未通过事实检查：${draft.warnings.join('；')}');
+            continue;
+          }
+          await _uploadSingle(draft);
+          onPost?.call(draft);
+          featureIndex++;
+          published++;
+          _externalProgressDone = published;
+          notifyListeners();
+        } catch (error) {
+          debugPrint('生成栏目失败：$error');
+        }
+      }
+    } finally {
+      _externalGenerating = false;
+      notifyListeners();
+    }
+    if (published == 0) {
+      throw GenerationException('这次没有内容通过事实检查，稍后再试？');
+    }
+  }
+
+  /// 发布者删除一篇外刊（云端 + 本机）。
+  Future<void> deleteExternalPost(ExternalPost post) async {
+    if (accountEmail != ownerEmail) {
+      throw GenerationException('只有发布者可以管理外刊。');
+    }
+    await CloudConfig.initializeClient();
+    await CloudConfig.client.from('daily_posts').delete().eq('id', post.id);
+    await _dailyPosts.deleteById(post.id);
+    _externalPosts = await _dailyPosts.recent();
+    notifyListeners();
+  }
+
+  /// 发布者替换一篇外刊：重新抓一条同栏目素材，生成后顶替原位置。
+  Future<void> regenerateExternalPost(ExternalPost post) async {
+    if (_externalGenerating) {
+      throw GenerationException('外刊正在生成中，稍等一下？');
+    }
+    if (accountEmail != ownerEmail) {
+      throw GenerationException('只有发布者可以管理外刊。');
+    }
+    final config = _aiConfig ?? await AiConfig.load();
+    if (!config.isConfigured) {
+      throw GenerationException('先在设置里填好 AI 接口，再发布外刊。');
+    }
+    if (!signedIn) {
+      throw GenerationException('发布外刊要先登录（内容要写到云端）');
+    }
     final generator = DailyPostGenerator(config: config);
-    final avoidTitles = {for (final post in _externalPosts) post.title};
-    final candidates = await NewsSource.fetch(
-      limit: 12,
-      avoidTitles: avoidTitles,
-    );
-    if (candidates.isEmpty) {
-      throw GenerationException('这次没抓到新闻，检查网络后再试？');
+    final avoidTitles = {
+      for (final item in _externalPosts)
+        if (item.id != post.id) item.title,
+    };
+    String? oldUrl;
+    for (final part in post.source.split(' · ').reversed) {
+      final value = part.trim();
+      if (value.startsWith('http')) {
+        oldUrl = value;
+        break;
+      }
+    }
+    _externalGenerating = true;
+    _externalProgressDone = 0;
+    _externalProgressTotal = 1;
+    notifyListeners();
+    try {
+      final recent = await _recentExternalTexts();
+      final pool = await NewsSource.fetchPool(avoidTitles: avoidTitles);
+      final candidates = post.isNews
+          ? <NewsCandidate>[
+              if (pool.headline != null) pool.headline!,
+              ...pool.domestic,
+              ...pool.news,
+            ]
+          : [...pool.features]
+              ..sort((a, b) {
+                final left = a.tag == post.tag ? 1 : 0;
+                final right = b.tag == post.tag ? 1 : 0;
+                return left.compareTo(right);
+              });
+      for (final candidate in candidates) {
+        if (candidate.isFeature == post.isNews) continue;
+        if (oldUrl != null && candidate.url == oldUrl) continue;
+        if (avoidTitles.contains(candidate.title)) continue;
+        if (_isSimilar(candidate.title, candidate.content, recent)) continue;
+        try {
+          final draft = await generator.rewriteNews(
+            candidate,
+            id: post.id,
+            day: post.day,
+            index: post.sortOrder,
+          );
+          if (draft.warnings.isNotEmpty) continue;
+          await _uploadSingle(draft);
+          _externalProgressDone = 1;
+          return;
+        } catch (error) {
+          debugPrint('重新生成失败：$error');
+        }
+      }
+      throw GenerationException('没找到合适的新素材，稍后再试？');
+    } finally {
+      _externalGenerating = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> _uploadSingle(DailyPostDraft draft) async {
+    await CloudConfig.initializeClient();
+    await CloudConfig.client.from('daily_posts').upsert([draft.toRemote()]);
+    await _dailyPosts.upsertRemote([draft.toRemote()]);
+    _externalPosts = await _dailyPosts.recent();
+    notifyListeners();
+  }
+
+  Future<List<String>> _recentExternalTexts() async {
+    final texts = <String>[
+      for (final post in _externalPosts) '${post.title} ${post.summary}',
+    ];
+    if (signedIn) {
+      try {
+        await CloudConfig.initializeClient();
+        final start = _day(DateTime.now().subtract(const Duration(days: 13)));
+        final response = await CloudConfig.client
+            .from('daily_posts')
+            .select('title, summary')
+            .gte('day', start);
+        for (final row in (response as List).cast<Map<String, dynamic>>()) {
+          texts.add('${row['title'] ?? ''} ${row['summary'] ?? ''}');
+        }
+      } catch (_) {
+        // 最近记录读不到时只用本地缓存。
+      }
+    }
+    return texts;
+  }
+
+  List<NewsCandidate> _pickNewsQueue(
+    NewsPool pool,
+    int count,
+    List<String> recent,
+  ) {
+    final result = <NewsCandidate>[];
+    final usedTopics = <String>{};
+    final usedUrls = <String>{};
+
+    bool usable(NewsCandidate c) {
+      if (usedUrls.contains(c.url)) return false;
+      if (usedTopics.contains(c.topic)) return false;
+      if (_isSimilar(c.title, c.content, recent)) return false;
+      for (final chosen in result) {
+        if (_isSimilar(
+          c.title,
+          c.content,
+          ['${chosen.title} ${chosen.content}'],
+        )) {
+          return false;
+        }
+      }
+      return true;
     }
 
-    final drafts = <DailyPostDraft>[];
-    final usedTopics = <String>{};
-    for (final candidate in candidates) {
-      if (drafts.length >= 3) break;
-      if (usedTopics.contains(candidate.topic)) continue;
-      try {
-        final draft = await generator.rewriteNews(
-          candidate,
-          id: '$day-news-${drafts.length}',
-          day: day,
-          index: drafts.length,
-        );
-        if (draft.warnings.isNotEmpty) {
-          debugPrint('新闻未通过事实检查：${draft.warnings.join('；')}');
-          continue;
-        }
-        usedTopics.add(candidate.topic);
-        drafts.add(draft);
-      } catch (error) {
-        debugPrint('改写新闻失败：$error');
+    void add(NewsCandidate c) {
+      result.add(c);
+      usedTopics.add(c.topic);
+      usedUrls.add(c.url);
+    }
+
+    final headline = pool.headline;
+    if (headline != null && usable(headline)) add(headline);
+    for (final c in pool.domestic) {
+      if (usable(c)) {
+        add(c);
+        break;
       }
     }
 
-    if (drafts.length < 3) {
-      throw GenerationException(
-        '今天只有 ${drafts.length} 条新闻通过事实检查，还不够 3 条；稍后再试或换一批新闻。',
-      );
+    // 多备几条候选：前面某条改写/自查失败时可以顺延，不影响已经发布的内容。
+    final limit = count + 4;
+    final otherSources = <String>{};
+    final poolNews = [...pool.news];
+    var internationalOthers = 0;
+    bool isDomestic(NewsCandidate c) =>
+        c.topic == '国内' || c.sourceName.toUpperCase().contains('CGTN');
+    for (var pass = 0; pass < 2 && result.length < limit; pass++) {
+      final strictSource = pass == 0;
+      while (result.length < limit) {
+        NewsCandidate? best;
+        var bestScore = 1 << 20;
+        for (var i = 0; i < poolNews.length; i++) {
+          final c = poolNews[i];
+          if (!usable(c)) continue;
+          if (strictSource && otherSources.contains(c.sourceName)) continue;
+          var score = i;
+          if (otherSources.contains(c.sourceName)) score += 1000;
+          final domestic = isDomestic(c);
+          // 其他新闻尽量保持 2 篇国际 + 1 篇国内。
+          if (domestic && internationalOthers < 2) score += 500;
+          if (!domestic && internationalOthers >= 2) score += 500;
+          if (score < bestScore) {
+            bestScore = score;
+            best = c;
+          }
+        }
+        if (best == null) break;
+        add(best);
+        poolNews.remove(best);
+        otherSources.add(best.sourceName);
+        if (!isDomestic(best)) internationalOthers++;
+      }
     }
-
-    drafts.add(
-      await generator.generate(
-        news: false,
-        index: 3,
-        id: '$day-story-0',
-        day: day,
-      ),
-    );
-    return drafts;
+    return result;
   }
 
-  /// 把预览确认过的外刊写入云端和本机。
-  Future<int> uploadExternalDrafts(List<DailyPostDraft> drafts) async {
-    if (drafts.isEmpty) return 0;
-    await CloudConfig.initializeClient();
-    await CloudConfig.client.from('daily_posts').upsert([
-      for (final draft in drafts) draft.toRemote(),
-    ]);
-    await _dailyPosts.upsertRemote([
-      for (final draft in drafts) draft.toRemote(),
-    ]);
-    _externalPosts = await _dailyPosts.recent();
-    notifyListeners();
-    return drafts.length;
+  List<NewsCandidate> _pickFeatureQueue(
+    NewsPool pool,
+    int count,
+    List<String> recent,
+    String day,
+  ) {
+    if (count <= 0) return const [];
+    final result = <NewsCandidate>[];
+    final yesterdayTags = {
+      for (final post in _externalPosts)
+        if (post.day != day) post.tag,
+    };
+    final sorted = [...pool.features]
+      ..sort((a, b) {
+        final left = yesterdayTags.contains(a.tag) ? 1 : 0;
+        final right = yesterdayTags.contains(b.tag) ? 1 : 0;
+        return left.compareTo(right);
+      });
+    final limit = count + 2;
+    for (final c in sorted) {
+      if (result.length >= limit) break;
+      if (_isSimilar(c.title, c.content, recent)) continue;
+      if (result.any(
+        (r) => _isSimilar(c.title, c.content, ['${r.title} ${r.content}']),
+      )) {
+        continue;
+      }
+      result.add(c);
+    }
+    return result;
+  }
+
+  bool _isSimilar(String title, String content, List<String> others) {
+    final a = _tokens('$title $content');
+    if (a.isEmpty) return false;
+    for (final other in others) {
+      final b = _tokens(other);
+      if (b.isEmpty) continue;
+      final inter = a.intersection(b).length;
+      final union = a.union(b).length;
+      if (union > 0 && inter / union >= 0.28) return true;
+    }
+    return false;
+  }
+
+  static const _stopWords = {
+    'the', 'and', 'with', 'from', 'that', 'this', 'have', 'has', 'were',
+    'was', 'are', 'for', 'its', 'their', 'after', 'over', 'into', 'about',
+    'more', 'than', 'will', 'would', 'could', 'should', 'been', 'being',
+    'also', 'but', 'not', 'you', 'your', 'they', 'them', 'his', 'her',
+    'she', 'him', 'who', 'what', 'when', 'where', 'which', 'while', 'said',
+    'says', 'one', 'two', 'new', 'year', 'years', 'last', 'first', 'out',
+    'off', 'against', 'between', 'during', 'under', 'before',
+  };
+
+  Set<String> _tokens(String text) {
+    final words = RegExp(r'[a-z]{4,}')
+        .allMatches(text.toLowerCase())
+        .map((match) => match.group(0)!)
+        .where((word) => !_stopWords.contains(word))
+        .toSet();
+    if (words.length <= 80) return words;
+    return words.take(80).toSet();
   }
 
   static String _day(DateTime value) {

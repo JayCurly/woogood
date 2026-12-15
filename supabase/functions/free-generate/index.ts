@@ -1,10 +1,10 @@
 // 免费生成 + 积分制。
 //
 // 会员（登录用户）每天的免费积分由这里统一发放和扣减：
-//   - 当天第一次调用发 20 分
-//   - 使用满 15 分钟再加 10 分（action = 'active'）
-//   - 阅读 / 写作每次 5 分，补词按词 1 分，翻译每篇 1 分
-//   - 所有用户当天合计最多消耗 300 分（发布者不计入）
+//   - 当天第一次调用发基础积分（默认 20，可在 app_config 调整）
+//   - 使用满 15 分钟再加活跃奖励（默认 10，可在 app_config 调整）
+//   - 阅读 / 写作每次 5 分，补词按词 1 分
+//   - 所有用户当天合计最多消耗全局上限（默认 300，可在 app_config 调整；发布者不计入）
 // 发布者账号不扣分也不计入全局用量。
 //
 // 真正调用 AI 用的是发布者存在 app_secrets 里的配置，
@@ -17,6 +17,29 @@ const DAILY_BASE = 20;
 const DAILY_ACTIVE = 10;
 const ACTIVE_SECONDS = 15 * 60;
 const GLOBAL_DAILY_CAP = 300;
+
+type CreditConfig = { dailyBase: number; activeBonus: number; globalCap: number };
+
+async function loadCreditConfig(admin: any): Promise<CreditConfig> {
+  try {
+    const { data } = await admin
+      .from("app_config")
+      .select("daily_base, active_bonus, global_cap")
+      .eq("id", "main")
+      .maybeSingle();
+    const num = (v: unknown, fallback: number) => {
+      const n = Number(v);
+      return Number.isFinite(n) && n >= 0 ? Math.floor(n) : fallback;
+    };
+    return {
+      dailyBase: num(data?.daily_base, DAILY_BASE),
+      activeBonus: num(data?.active_bonus, DAILY_ACTIVE),
+      globalCap: num(data?.global_cap, GLOBAL_DAILY_CAP),
+    };
+  } catch (_) {
+    return { dailyBase: DAILY_BASE, activeBonus: DAILY_ACTIVE, globalCap: GLOBAL_DAILY_CAP };
+  }
+}
 const COST: Record<string, number> = {
   reading: 5,
   writing: 5,
@@ -81,6 +104,13 @@ Deno.serve(async (req) => {
   }
   const action = String(body.action ?? "generate");
   const isPublisher = user.id === OWNER_UID;
+  const creditConfig = await loadCreditConfig(admin);
+  const maxCredits = creditConfig.dailyBase + creditConfig.activeBonus;
+  const cfgFields = {
+    dailyBase: creditConfig.dailyBase,
+    activeBonus: creditConfig.activeBonus,
+    globalCap: creditConfig.globalCap,
+  };
 
   async function ensureDay() {
     const { data } = await admin
@@ -89,37 +119,55 @@ Deno.serve(async (req) => {
       .eq("user_id", user!.id)
       .eq("day", day)
       .maybeSingle();
-    if (data) return data;
-    await admin.from("free_credits").upsert(
-      {
-        user_id: user!.id,
-        day,
-        granted: DAILY_BASE,
-        used: 0,
-        active_seconds: 0,
-        active_granted: false,
-      },
-      { onConflict: "user_id,day", ignoreDuplicates: true },
-    );
-    const { data: created } = await admin
-      .from("free_credits")
-      .select("*")
-      .eq("user_id", user!.id)
-      .eq("day", day)
-      .maybeSingle();
-    return created;
+    let row = data;
+    if (!row) {
+      await admin.from("free_credits").upsert(
+        {
+          user_id: user!.id,
+          day,
+          granted: creditConfig.dailyBase,
+          used: 0,
+          active_seconds: 0,
+          active_granted: false,
+        },
+        { onConflict: "user_id,day", ignoreDuplicates: true },
+      );
+      const { data: created } = await admin
+        .from("free_credits")
+        .select("*")
+        .eq("user_id", user!.id)
+        .eq("day", day)
+        .maybeSingle();
+      row = created;
+    }
+    if (row) {
+      // 发布者改了基础积分/活跃奖励时，当天立即按新值调整已发放额度。
+      const desired =
+        creditConfig.dailyBase + (row.active_granted ? creditConfig.activeBonus : 0);
+      if (Number(row.granted) !== desired) {
+        await admin
+          .from("free_credits")
+          .update({ granted: desired, updated_at: new Date().toISOString() })
+          .eq("user_id", user!.id)
+          .eq("day", day);
+        row = { ...row, granted: desired };
+      }
+    }
+    return row;
   }
 
   if (action === "status") {
     const row = await ensureDay();
     if (isPublisher) {
-      return reply({ credits: -1, granted: -1, used: 0, unlimited: true });
+      return reply({ credits: -1, granted: -1, used: 0, unlimited: true, max: maxCredits, ...cfgFields });
     }
     return reply({
-      credits: Math.max((row?.granted ?? DAILY_BASE) - (row?.used ?? 0), 0),
-      granted: row?.granted ?? DAILY_BASE,
+      credits: Math.max((row?.granted ?? creditConfig.dailyBase) - (row?.used ?? 0), 0),
+      granted: row?.granted ?? creditConfig.dailyBase,
       used: row?.used ?? 0,
       activeGranted: row?.active_granted ?? false,
+      max: maxCredits,
+      ...cfgFields,
     });
   }
 
@@ -127,17 +175,29 @@ Deno.serve(async (req) => {
     const seconds = Math.max(0, Math.min(Number(body.seconds ?? 0) || 0, 86400));
     const row = await ensureDay();
     if (isPublisher || !row) {
-      return reply({ credits: -1, granted: -1, used: 0, unlimited: true });
+      return reply({ credits: -1, granted: -1, used: 0, unlimited: true, max: maxCredits, ...cfgFields });
     }
     const { data: credits, error } = await admin.rpc("free_credits_active", {
       p_user: user.id,
       p_day: day,
       p_seconds: seconds,
-      p_bonus: DAILY_ACTIVE,
+      p_bonus: creditConfig.activeBonus,
       p_threshold: ACTIVE_SECONDS,
     });
     if (error) return reply({ error: error.message }, 500);
-    return reply({ credits: Math.max(Number(credits) || 0, 0) });
+    const { data: updated } = await admin
+      .from("free_credits")
+      .select("granted, used")
+      .eq("user_id", user.id)
+      .eq("day", day)
+      .maybeSingle();
+    return reply({
+      credits: Math.max(Number(credits) || 0, 0),
+      granted: updated?.granted ?? row.granted,
+      used: updated?.used ?? row.used,
+      max: maxCredits,
+      ...cfgFields,
+    });
   }
 
   // 以下是生成。先确认余额，生成成功才真正扣分，失败退回。
@@ -147,7 +207,7 @@ Deno.serve(async (req) => {
   const deferCharge = body.deferCharge === true;
 
   if (action === "charge") {
-    if (isPublisher) return reply({ credits: -1, unlimited: true });
+    if (isPublisher) return reply({ credits: -1, unlimited: true, max: maxCredits, ...cfgFields });
     const row = await ensureDay();
     if (!row) {
       return reply({ error: "积分记录初始化失败，稍后重试？", code: "internal" });
@@ -156,7 +216,7 @@ Deno.serve(async (req) => {
       p_user: user.id,
       p_day: day,
       p_cost: cost,
-      p_cap: GLOBAL_DAILY_CAP,
+      p_cap: creditConfig.globalCap,
     });
     if (error) return reply({ error: error.message, code: "internal" });
     const value = Number(balance);
@@ -165,16 +225,20 @@ Deno.serve(async (req) => {
         error: "今天的免费积分已经被大家用完了，明天再来，或在设置里填自己的 AI Key。",
         code: "daily_cap",
         credits: 0,
+        max: maxCredits,
+        ...cfgFields,
       });
     }
     if (value === -2) {
       return reply({
-        error: "今天的免费积分用完了（阅读/写作 5 分，补词/翻译 1 分，每天 0 点恢复）。",
+        error: "今天的免费积分用完了（阅读/写作 5 分，补词 1 分/词，每天 0 点恢复）。",
         code: "credits_exhausted",
         credits: Math.max((row.granted ?? 0) - (row.used ?? 0), 0),
+        max: maxCredits,
+        ...cfgFields,
       });
     }
-    return reply({ credits: Math.max(value, 0) });
+    return reply({ credits: Math.max(value, 0), max: maxCredits, ...cfgFields });
   }
 
   const systemPrompt = String(body.systemPrompt ?? "");
@@ -191,7 +255,7 @@ Deno.serve(async (req) => {
       p_user: user.id,
       p_day: day,
       p_cost: cost,
-      p_cap: GLOBAL_DAILY_CAP,
+      p_cap: creditConfig.globalCap,
     });
     if (error) return reply({ error: error.message, code: "internal" }, 500);
     const value = Number(balance);
@@ -200,13 +264,17 @@ Deno.serve(async (req) => {
         error: "今天的免费积分已经被大家用完了，明天再来，或在设置里填自己的 AI Key。",
         code: "daily_cap",
         credits: 0,
+        max: maxCredits,
+        ...cfgFields,
       });
     }
     if (value === -2) {
       return reply({
-        error: "今天的免费积分用完了（阅读/写作 5 分，补词/翻译 1 分，每天 0 点恢复）。",
+        error: "今天的免费积分用完了（阅读/写作 5 分，补词 1 分/词，每天 0 点恢复）。",
         code: "credits_exhausted",
         credits: Math.max((row.granted ?? 0) - (row.used ?? 0), 0),
+        max: maxCredits,
+        ...cfgFields,
       });
     }
     charged = cost;
@@ -293,7 +361,7 @@ Deno.serve(async (req) => {
         .maybeSingle();
       credits = Math.max((row?.granted ?? 0) - (row?.used ?? 0), 0);
     }
-    return reply({ content, credits });
+    return reply({ content, credits, unlimited: isPublisher, max: maxCredits, ...cfgFields });
   } catch (_) {
     await refund();
     return reply({

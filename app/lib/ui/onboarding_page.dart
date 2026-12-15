@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../app_controller.dart';
+import '../services/app_config.dart';
 import '../services/exam_level.dart';
 import '../services/onboarding.dart';
 import 'theme/app_spacing.dart';
@@ -74,11 +75,11 @@ class _OnboardingPageState extends State<OnboardingPage> {
                     level: _level,
                     onChanged: (value) => setState(() => _level = value),
                   ),
-                  const _NavSlide(),
+                  _NavSlide(config: widget.controller.appConfig),
                   const _LoopSlide(),
                   const _ShanbaySlide(),
                   const _SyncSlide(),
-                  const _AiSlide(),
+                  _AiSlide(config: widget.controller.appConfig),
                 ],
               ),
             ),
@@ -288,27 +289,32 @@ class _GoalSlide extends StatelessWidget {
 }
 
 class _NavSlide extends StatelessWidget {
-  const _NavSlide();
+  const _NavSlide({required this.config});
+
+  final AppConfig config;
 
   @override
   Widget build(BuildContext context) {
-    return const _SlideScaffold(
+    final featureText = config.featureCount > 0
+        ? ' + ${config.featureCount} 篇人文栏目'
+        : '';
+    return _SlideScaffold(
       icon: Icons.apps_outlined,
       title: '五个栏目，各管一件事',
       subtitle: '五个栏目，导航顺序可以在「设置 → 外观与交互」里调整。',
       child: Column(
         children: [
-          _MiniRow(
+          const _MiniRow(
             icon: Icons.today_outlined,
             title: '今日',
             detail: '当天的计划、完成度、连续天数，点一下就开始',
           ),
-          _MiniRow(
+          const _MiniRow(
             icon: Icons.school_outlined,
             title: '单词',
             detail: '错词复习，三档自评；点「中文释义」可切成英文',
           ),
-          _MiniRow(
+          const _MiniRow(
             icon: Icons.edit_note_outlined,
             title: '练习',
             detail: '阅读、完形、七选五和写作素材，按目标出题',
@@ -316,9 +322,9 @@ class _NavSlide extends StatelessWidget {
           _MiniRow(
             icon: Icons.newspaper_outlined,
             title: '外刊',
-            detail: '每天 3 篇新闻 + 1 篇故事，可离线查词、看译文',
+            detail: '每天 ${config.newsCount} 篇新闻$featureText，可离线查词、看译文',
           ),
-          _MiniRow(
+          const _MiniRow(
             icon: Icons.bookmark_border,
             title: '收藏',
             detail: '单词、句子、文章、题目都存在这里',
@@ -431,7 +437,9 @@ class _SyncSlide extends StatelessWidget {
 }
 
 class _AiSlide extends StatelessWidget {
-  const _AiSlide();
+  const _AiSlide({required this.config});
+
+  final AppConfig config;
 
   @override
   Widget build(BuildContext context) {
@@ -442,10 +450,12 @@ class _AiSlide extends StatelessWidget {
       subtitle: '每台设备都能单独填 Key 生成；登录后还有每日免费积分。',
       child: Column(
         children: [
-          const _MiniRow(
+          _MiniRow(
             icon: Icons.toll_outlined,
             title: '免费积分',
-            detail: '每天 20 分，用满 15 分钟再 +10；阅读/写作 5 分，补词/翻译 1 分',
+            detail:
+                '每天 ${config.dailyBase} 分，用满 15 分钟再 +${config.activeBonus}；'
+                '阅读/写作 5 分，补词 1 分/词',
           ),
           const _MiniRow(
             icon: Icons.devices_other_outlined,
