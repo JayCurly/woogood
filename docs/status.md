@@ -5,15 +5,15 @@
 
 ## 当前版本
 
-- 源码版本：`1.5.1-beta.6+37`（测试版：精读小字展示、分享文案、今日活跃账号总数）
+- 源码版本：`1.5.1-beta.7+38`（测试版：回声论坛、AI 翻译与写作建议）
 - 当前最新（Latest）：<https://github.com/JayCurly/woogood/releases/tag/v1.5.0>
   （正式版，arm64 25.08 MB / armeabi-v7a 23.15 MB，versionCode 2031 / 1031）
-- 当前测试版：<https://github.com/JayCurly/woogood/releases/tag/v1.5.1-beta.6>
-  （Pre-release，arm64 25.27 MB / armeabi-v7a 23.34 MB，versionCode 2037 / 1037）
-- 上一测试版：`1.5.1-beta.5+36`
-- Windows：已构建 `app/build/windows/x64/runner/Release/Wengu.exe`（1.5.1-beta.6）
-- Edge Function：`free-generate` v11、`news-feed` v6
-- 云端迁移：13 `admin-config`、14 `feedback`、15 `vocab` 已执行；本地 schemaVersion 18
+- 当前测试版：<https://github.com/JayCurly/woogood/releases/tag/v1.5.1-beta.7>
+  （Pre-release，arm64 25.39 MB / armeabi-v7a 23.43 MB，versionCode 2038 / 1038）
+- 上一测试版：`1.5.1-beta.6+37`
+- Windows：已构建 `app/build/windows/x64/runner/Release/Wengu.exe`（1.5.1-beta.7）
+- Edge Function：`free-generate` v12、`news-feed` v6
+- 云端迁移：13 `admin-config`、14 `feedback`、15 `vocab`、16 `forum` 已执行；本地 schemaVersion 18
 - 签名：发布密钥 `CN=Wengu, OU=Personal, O=Wengu, L=Beijing, ST=Beijing, C=CN`
 - GitHub 仓库：<https://github.com/JayCurly/woogood>（已推送，`main` 跟踪 `origin/main`）
 
@@ -53,6 +53,7 @@
 14. [ ] 真机验证 beta.4：朗读暂停/继续与进度条、退出页面停止、单词发音缓存加速、分享面板、外刊精读（本段生词/重点词）。
 15. [ ] 真机验证 beta.5：发音是否始终为同一有道音色、精读按钮与内联高亮、分享文案与 README。
 16. [ ] 真机验证 beta.6：精读段落下方一行小字、精简分享文案、发布者管理「今日活跃账号」总数。
+17. [ ] 真机验证 beta.7：回声论坛发帖/评论/点赞/收藏、游客只读、AI 翻译与作者专属写作建议、精华与月度清理、手机收藏右上角与底部导航。
 
 ## 已知问题与限制
 
@@ -69,6 +70,20 @@
 - **多设备同步冲突（暂缓）**：同步是「先推后拉、后写覆盖」，且只在启动/切回前台/每 10 分钟同步；多设备交叉复习同一批词可能互相覆盖进度，手机 61 / 电脑 52 的情况已复现，用户决定先不管；以后改为拉取优先、按 `updated_at` 合并并进入练习页同步。
 
 ## 最近会话记录
+
+### 2026-12-16（1.5.1-beta.7：回声论坛、AI 翻译与写作建议）
+
+- 新增「回声 · Echo」纯文字论坛：`forum_profiles` / `forum_posts` / `forum_comments` / `forum_likes` / `forum_feedback`（迁移 16）。
+  登录用户可发帖（标题 60、正文 1000 字）、评论（500 字）、点赞、收藏、设置昵称；默认昵称为英文单词 + 4 位数字（如 `Mango3663`），可改 2–16 字。
+- 游客可只读浏览当前月帖子和精华帖、看已缓存翻译；发帖/评论/点赞/收藏/新翻译提示登录。
+- 每月 1 日（北京时间）通过 `forum_cleanup()` 清理非精华旧帖，评论/点赞级联删除；发布者可设「精华」，精华帖及评论永久保留；发布者可删除帖子和评论，用户可删除自己的内容。
+- 自己发帖自动保存到「收藏 → 文章」快照（`favorites` kind=article，refId `forum:<id>`），月度清零不丢；收藏时也保存全文。
+- AI 翻译：帖子和评论手动点「译」，调用 `free-generate` 的 `forum_translate`，非发布者每次新翻译扣 2 积分（发布者不限），结果写回 `translation` 字段缓存复用；游客可直接看缓存译文。
+- AI 写作建议：作者本人可在帖子详情请求 `forum_review`（首次 2 积分，仅作者可见；表 `forum_feedback` 仅 `auth.uid() = user_id` 可读），内容含语法/拼写、用词表达、更好写法和总评；生成后同步更新作者收藏快照，收藏时也会一并带上。
+- 手机导航：底部 5 个改为 今日 / 单词 / 练习 / 外刊 / 回声；收藏移到右上角书签图标；电脑侧边栏保留收藏并新增回声；手机导航排序只排 5 个底部图标。
+- 服务端 `free-generate` v12 已部署；实测 `forum_ensure_profile` 返回英文+4位数字昵称，发帖/翻译/写作建议/清理接口正常，测试数据已删除。
+- 同步冲突仍暂缓；`README.md`、`docs/database.md` 已更新论坛与迁移说明。
+- 验证：`flutter analyze` 通过，`flutter test -j 1` 45 项全过；APK split（arm64 25.39 MB / arm32 23.43 MB）与 Windows 构建完成。
 
 ### 2026-12-16（1.5.1-beta.6：精读小字、分享文案、今日活跃账号）
 

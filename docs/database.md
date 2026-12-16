@@ -105,7 +105,9 @@
 - `app_secrets`：发布者的 AI 接口配置，仅服务端与发布者可访问。
 - `free_credits`、`free_usage`：免费积分与用量，由 `free-generate` 用 service_role 读写；`free_credits.bonus` 记录当天反馈奖励（迁移 14）。
 - `user_feedback`：用户意见反馈，仅发布者可读；写入与奖励发放由 `free-generate` 用 service_role 完成。
-- 云迁移 9–15：`supabase-migration-9-daily-content.sql`、`-10-credits.sql`、`-11-soft-delete.sql`、`-12-article-level.sql`、`-13-admin-config.sql`、`-14-feedback.sql`、`-15-vocab.sql`。
+- `forum_profiles` / `forum_posts` / `forum_comments` / `forum_likes` / `forum_feedback`：回声论坛（迁移 16）；
+  游客只读当前月与精华，登录用户写入自己的数据，`forum_feedback` 仅作者本人可读；`forum_cleanup()` 每月清理非精华旧帖。
+- 云迁移 9–16：`supabase-migration-9-daily-content.sql`、`-10-credits.sql`、`-11-soft-delete.sql`、`-12-article-level.sql`、`-13-admin-config.sql`、`-14-feedback.sql`、`-15-vocab.sql`、`-16-forum.sql`。
 - `app_config` 在迁移 14 增加 `feedback_bonus`（默认 5，0 表示关闭反馈奖励）。
 
 ## 同步规则
