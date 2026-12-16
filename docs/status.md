@@ -5,14 +5,14 @@
 
 ## 当前版本
 
-- 源码版本：`1.5.1-beta.5+36`（测试版：发音统一、精读整改、分享文案、README 重写）
+- 源码版本：`1.5.1-beta.6+37`（测试版：精读小字展示、分享文案、今日活跃账号总数）
 - 当前最新（Latest）：<https://github.com/JayCurly/woogood/releases/tag/v1.5.0>
   （正式版，arm64 25.08 MB / armeabi-v7a 23.15 MB，versionCode 2031 / 1031）
-- 当前测试版：<https://github.com/JayCurly/woogood/releases/tag/v1.5.1-beta.5>
-  （Pre-release，arm64 25.27 MB / armeabi-v7a 23.34 MB，versionCode 2036 / 1036）
-- 上一测试版：`1.5.1-beta.4+35`
-- Windows：已构建 `app/build/windows/x64/runner/Release/Wengu.exe`（1.5.1-beta.5）
-- Edge Function：`free-generate` v10、`news-feed` v6
+- 当前测试版：<https://github.com/JayCurly/woogood/releases/tag/v1.5.1-beta.6>
+  （Pre-release，arm64 25.27 MB / armeabi-v7a 23.34 MB，versionCode 2037 / 1037）
+- 上一测试版：`1.5.1-beta.5+36`
+- Windows：已构建 `app/build/windows/x64/runner/Release/Wengu.exe`（1.5.1-beta.6）
+- Edge Function：`free-generate` v11、`news-feed` v6
 - 云端迁移：13 `admin-config`、14 `feedback`、15 `vocab` 已执行；本地 schemaVersion 18
 - 签名：发布密钥 `CN=Wengu, OU=Personal, O=Wengu, L=Beijing, ST=Beijing, C=CN`
 - GitHub 仓库：<https://github.com/JayCurly/woogood>（已推送，`main` 跟踪 `origin/main`）
@@ -52,6 +52,7 @@
 13. [ ] 真机验证 beta.3：新词发音、外刊整篇朗读、外刊每日提醒、0 积分提示、意见反馈与每天一次奖励、发布者查看反馈。
 14. [ ] 真机验证 beta.4：朗读暂停/继续与进度条、退出页面停止、单词发音缓存加速、分享面板、外刊精读（本段生词/重点词）。
 15. [ ] 真机验证 beta.5：发音是否始终为同一有道音色、精读按钮与内联高亮、分享文案与 README。
+16. [ ] 真机验证 beta.6：精读段落下方一行小字、精简分享文案、发布者管理「今日活跃账号」总数。
 
 ## 已知问题与限制
 
@@ -68,6 +69,16 @@
 - **多设备同步冲突（暂缓）**：同步是「先推后拉、后写覆盖」，且只在启动/切回前台/每 10 分钟同步；多设备交叉复习同一批词可能互相覆盖进度，手机 61 / 电脑 52 的情况已复现，用户决定先不管；以后改为拉取优先、按 `updated_at` 合并并进入练习页同步。
 
 ## 最近会话记录
+
+### 2026-12-16（1.5.1-beta.6：精读小字、分享文案、今日活跃账号）
+
+- 精读展示：去掉段落下整块卡片和 Chip，只保留正文内联高亮 + 段落下方一行小号灰色文字
+  （`生词：word 释义 · ...` / `重点词：word 释义 · ...`），点词弹层逻辑一并移除，减少代码体积。
+- 分享文案压缩为两行：开源免费、无广告，支持四六级和考研英一/英二，安卓和 Windows。
+- 今日活跃账号：`free-generate` 新增 `active_count` 动作（仅发布者），按 `free_credits` 当天行数统计登录并打开过 App 的账号总数；
+  发布者管理页新增「今日活跃账号」卡片，可手动刷新；已部署 `free-generate` v11 并实测返回当天人数。
+- 按用户决定：论坛功能暂不做；多设备同步冲突继续暂缓。
+- 验证：`flutter analyze` 通过，`flutter test -j 1` 45 项全过；APK split（arm64 25.27 MB / arm32 23.34 MB）与 Windows 构建完成。
 
 ### 2026-12-16（1.5.1-beta.5：发音统一、精读整改、分享文案、README）
 
