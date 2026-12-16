@@ -104,6 +104,7 @@ class FreeCreditsCard extends StatelessWidget {
         final credits = signedIn ? (state?.credits ?? 0) : 0;
         final used = signedIn ? (state?.used ?? 0) : 0;
         final maxCredits = state?.maxCredits ?? appConfig.maxCredits;
+        final noFreeCredits = maxCredits <= 0;
 
         return Card(
           child: Padding(
@@ -139,11 +140,15 @@ class FreeCreditsCard extends StatelessWidget {
                     Expanded(
                       child: Text(
                         !signedIn
-                            ? '登录后每天有 ${appConfig.dailyBase} 分'
+                            ? (noFreeCredits
+                                  ? '暂时没有免费积分'
+                                  : '登录后每天有 ${appConfig.dailyBase} 分')
                             : unlimited
                             ? '不限次数'
                             : state == null
                             ? '正在读取…'
+                            : noFreeCredits
+                            ? '免费积分暂停发放'
                             : '剩余 $credits / $maxCredits 分',
                         style: TextStyle(
                           fontSize: 15,
@@ -157,11 +162,41 @@ class FreeCreditsCard extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 8),
-                if (!signedIn) ...[
+                if (noFreeCredits && !unlimited) ...[
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: scheme.errorContainer.withValues(alpha: 0.35),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      signedIn
+                          ? '开发者暂时没有预算提供免费积分了😅\n'
+                                '可以到「设置 → 练习与 AI」填写自己的 AI Key，继续使用 AI 功能。'
+                          : '开发者暂时没有预算提供免费积分了😅\n'
+                                '登录后也可以用自己的 AI Key 继续使用 AI 功能。',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        height: 1.5,
+                      ),
+                    ),
+                  ),
+                  if (!signedIn) ...[
+                    const SizedBox(height: 8),
+                    FilledButton.tonalIcon(
+                      onPressed: () => _openLogin(context),
+                      icon: const Icon(Icons.login, size: 18),
+                      label: const Text('去登录'),
+                    ),
+                  ],
+                ] else if (!signedIn) ...[
                   Text(
-                    '登录后每天首次打开送 ${appConfig.dailyBase} 分，'
-                    '当天用满 15 分钟再 +${appConfig.activeBonus}；'
-                    '阅读/写作 5 分，补词 1 分/词，每天 0 点重置。',
+                    appConfig.dailyBase <= 0
+                        ? '当天用满 15 分钟再 +${appConfig.activeBonus} 分；'
+                              '阅读/写作 5 分，补词 1 分/词，每天 0 点重置。'
+                        : '登录后每天首次打开送 ${appConfig.dailyBase} 分，'
+                              '当天用满 15 分钟再 +${appConfig.activeBonus}；'
+                              '阅读/写作 5 分，补词 1 分/词，每天 0 点重置。',
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       height: 1.5,
                     ),

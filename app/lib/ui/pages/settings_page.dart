@@ -15,6 +15,7 @@ import '../widgets/review_keys_card.dart';
 import '../widgets/shanbay_card.dart';
 import '../widgets/theme_picker_card.dart';
 import '../widgets/update_card.dart';
+import 'feedback_page.dart';
 import 'publisher_admin_page.dart';
 import 'recycle_bin_page.dart';
 import 'settings_study_page.dart';
@@ -143,7 +144,7 @@ class SettingsPage extends StatelessWidget {
                         child: ListTile(
                           leading: const Icon(Icons.admin_panel_settings_outlined),
                           title: const Text('发布者管理'),
-                          subtitle: const Text('外刊每日数量、免费积分参数'),
+                          subtitle: const Text('外刊数量、免费积分、反馈奖励与用户反馈'),
                           trailing: const Icon(Icons.chevron_right),
                           onTap: () => Navigator.of(context).push(
                             MaterialPageRoute<void>(
@@ -205,6 +206,21 @@ class SettingsPage extends StatelessWidget {
                               const SizedBox(height: AppSpacing.section),
                               const _DataInfoCard(),
                             ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.section),
+                    Card(
+                      child: ListTile(
+                        leading: const Icon(Icons.feedback_outlined),
+                        title: const Text('意见反馈'),
+                        subtitle: const Text('问题、建议直接发给发布者，成功可领积分奖励'),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (context) =>
+                                FeedbackPage(controller: controller),
                           ),
                         ),
                       ),
@@ -278,7 +294,12 @@ class _UsageHelpCard extends StatelessWidget {
             const SizedBox(height: 10),
             line('游客', '数据只在本机，不上传云端。'),
             line('登录', '跨设备同步；每个账号在本机有独立数据。'),
-            line('免费积分', '每天 ${config.dailyBase} 分，用满 15 分钟再 +${config.activeBonus}；阅读/写作 5 分，补词 1 分/词。'),
+            line(
+              '免费积分',
+              config.maxCredits <= 0
+                  ? '免费积分暂时暂停发放；可在「练习与 AI」填写自己的 AI Key。'
+                  : '每天 ${config.dailyBase} 分，用满 15 分钟再 +${config.activeBonus}；阅读/写作 5 分，补词 1 分/词。',
+            ),
             line('两个 Key', 'AI Key 和扇贝 Key 都只保存在本机。'),
             line('推荐搭配', '扇贝按词书背单词，温故只复习错词。'),
           ],

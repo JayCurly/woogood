@@ -176,13 +176,24 @@ class _ReviewPageState extends State<ReviewPage> {
                   extra: {'note': card.word.note, 'source': 'review'},
                 ),
               ),
-              onSpeak: (value) => widget.controller.pronunciation.speak(
-                word: card.word.word,
-                url: value == 'uk'
-                    ? card.word.audioUkUrl
-                    : card.word.audioUsUrl,
-                accent: value,
-              ),
+              onSpeak: (value) async {
+                final ok = await widget.controller.pronunciation.speak(
+                  word: card.word.word,
+                  url: value == 'uk'
+                      ? card.word.audioUkUrl
+                      : card.word.audioUsUrl,
+                  accent: value,
+                );
+                if (!ok && context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text(
+                        '没有播放出声音：请检查网络，并在系统设置里启用英文文字转语音（TTS）语音包',
+                      ),
+                    ),
+                  );
+                }
+              },
               onRating: _submit,
               busy: widget.controller.busy,
             );

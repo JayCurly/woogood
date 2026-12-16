@@ -11,9 +11,12 @@ class PushSettings {
     required this.writingMinutes,
     required this.studyReminder,
     required this.studyMinutes,
+    required this.externalReminder,
+    required this.externalMinutes,
     required this.lastReadingDate,
     required this.lastWritingDate,
     required this.lastStudyDate,
+    required this.lastExternalDate,
   });
 
   final bool systemNotify;
@@ -29,9 +32,12 @@ class PushSettings {
   final int writingMinutes;
   final bool studyReminder;
   final int studyMinutes;
+  final bool externalReminder;
+  final int externalMinutes;
   final String lastReadingDate;
   final String lastWritingDate;
   final String lastStudyDate;
+  final String lastExternalDate;
 
   static const defaults = PushSettings(
     systemNotify: false,
@@ -42,9 +48,12 @@ class PushSettings {
     writingMinutes: 20 * 60,
     studyReminder: false,
     studyMinutes: 21 * 60,
+    externalReminder: false,
+    externalMinutes: 12 * 60 + 30,
     lastReadingDate: '',
     lastWritingDate: '',
     lastStudyDate: '',
+    lastExternalDate: '',
   );
 
   PushSettings copyWith({
@@ -56,9 +65,12 @@ class PushSettings {
     int? writingMinutes,
     bool? studyReminder,
     int? studyMinutes,
+    bool? externalReminder,
+    int? externalMinutes,
     String? lastReadingDate,
     String? lastWritingDate,
     String? lastStudyDate,
+    String? lastExternalDate,
   }) {
     return PushSettings(
       systemNotify: systemNotify ?? this.systemNotify,
@@ -69,9 +81,12 @@ class PushSettings {
       writingMinutes: writingMinutes ?? this.writingMinutes,
       studyReminder: studyReminder ?? this.studyReminder,
       studyMinutes: studyMinutes ?? this.studyMinutes,
+      externalReminder: externalReminder ?? this.externalReminder,
+      externalMinutes: externalMinutes ?? this.externalMinutes,
       lastReadingDate: lastReadingDate ?? this.lastReadingDate,
       lastWritingDate: lastWritingDate ?? this.lastWritingDate,
       lastStudyDate: lastStudyDate ?? this.lastStudyDate,
+      lastExternalDate: lastExternalDate ?? this.lastExternalDate,
     );
   }
 }
@@ -87,6 +102,7 @@ class PushPreferences {
       await prefs.setBool('push_system', false);
       await prefs.setBool('push_auto', false);
       await prefs.setBool('push_study_enabled', false);
+      await prefs.setBool('push_external_enabled', false);
       await prefs.setBool(_defaultsVersionKey, true);
     }
     const fallback = PushSettings.defaults;
@@ -104,9 +120,14 @@ class PushPreferences {
       studyReminder:
           prefs.getBool('push_study_enabled') ?? fallback.studyReminder,
       studyMinutes: prefs.getInt('push_study_minutes') ?? fallback.studyMinutes,
+      externalReminder:
+          prefs.getBool('push_external_enabled') ?? fallback.externalReminder,
+      externalMinutes:
+          prefs.getInt('push_external_minutes') ?? fallback.externalMinutes,
       lastReadingDate: prefs.getString('push_last_reading') ?? '',
       lastWritingDate: prefs.getString('push_last_writing') ?? '',
       lastStudyDate: prefs.getString('push_last_study') ?? '',
+      lastExternalDate: prefs.getString('push_last_external') ?? '',
     );
   }
 
@@ -120,8 +141,11 @@ class PushPreferences {
     await prefs.setInt('push_writing_minutes', settings.writingMinutes);
     await prefs.setBool('push_study_enabled', settings.studyReminder);
     await prefs.setInt('push_study_minutes', settings.studyMinutes);
+    await prefs.setBool('push_external_enabled', settings.externalReminder);
+    await prefs.setInt('push_external_minutes', settings.externalMinutes);
     await prefs.setString('push_last_reading', settings.lastReadingDate);
     await prefs.setString('push_last_writing', settings.lastWritingDate);
     await prefs.setString('push_last_study', settings.lastStudyDate);
+    await prefs.setString('push_last_external', settings.lastExternalDate);
   }
 }

@@ -12,6 +12,7 @@ import 'package:uuid/uuid.dart';
 import '../core/word_text.dart';
 import '../services/review_scheduler.dart';
 import 'app_database.dart';
+import '../core/word_audio.dart';
 import 'dictionary_repository.dart';
 import 'shanbay_definitions.dart';
 import 'study_models.dart';
@@ -387,6 +388,41 @@ class StudyRepository {
       );
     }
     return _findWord(normalized);
+  }
+
+  /// 给缺少发音链接的旧单词补全地址，并把 updated_at 推给云端同步。
+  Future<int> backfillPronunciationUrls() async {
+    final rows =
+        await (_database.select(_database.words)..where(
+              (table) =>
+                  table.audioUkUrl.equals('') | table.audioUsUrl.equals(''),
+            ))
+            .get();
+    if (rows.isEmpty) return 0;
+    final now = _nowUtc;
+    var updated = 0;
+    await _database.transaction(() async {
+      for (final row in rows) {
+        final uk = row.audioUkUrl.isNotEmpty
+            ? row.audioUkUrl
+            : wordAudioUrl(row.word, uk: true);
+        final us = row.audioUsUrl.isNotEmpty
+            ? row.audioUsUrl
+            : wordAudioUrl(row.word, uk: false);
+        if (uk.isEmpty && us.isEmpty) continue;
+        await (_database.update(
+          _database.words,
+        )..where((table) => table.id.equals(row.id))).write(
+          WordsCompanion(
+            audioUkUrl: Value(uk),
+            audioUsUrl: Value(us),
+            updatedAt: Value(now),
+          ),
+        );
+        updated++;
+      }
+    });
+    return updated;
   }
 
   /// AI 补全后写回音标/释义，不覆盖已有内容。
@@ -903,6 +939,8 @@ class StudyRepository {
             source: Value(source),
             externalWordId: Value(externalWordId),
             phonetic: Value(dictionaryEntry?.phonetic ?? ''),
+            audioUkUrl: Value(wordAudioUrl(word, uk: true)),
+            audioUsUrl: Value(wordAudioUrl(word, uk: false)),
             translation: Value(dictionaryEntry?.translation ?? ''),
             definition: Value(dictionaryEntry?.definition ?? ''),
             tags: Value(dictionaryEntry?.tags ?? ''),

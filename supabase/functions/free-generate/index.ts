@@ -17,14 +17,20 @@ const DAILY_BASE = 20;
 const DAILY_ACTIVE = 10;
 const ACTIVE_SECONDS = 15 * 60;
 const GLOBAL_DAILY_CAP = 300;
+const FEEDBACK_BONUS = 5;
 
-type CreditConfig = { dailyBase: number; activeBonus: number; globalCap: number };
+type CreditConfig = {
+  dailyBase: number;
+  activeBonus: number;
+  globalCap: number;
+  feedbackBonus: number;
+};
 
 async function loadCreditConfig(admin: any): Promise<CreditConfig> {
   try {
     const { data } = await admin
       .from("app_config")
-      .select("daily_base, active_bonus, global_cap")
+      .select("daily_base, active_bonus, global_cap, feedback_bonus")
       .eq("id", "main")
       .maybeSingle();
     const num = (v: unknown, fallback: number) => {
@@ -35,9 +41,15 @@ async function loadCreditConfig(admin: any): Promise<CreditConfig> {
       dailyBase: num(data?.daily_base, DAILY_BASE),
       activeBonus: num(data?.active_bonus, DAILY_ACTIVE),
       globalCap: num(data?.global_cap, GLOBAL_DAILY_CAP),
+      feedbackBonus: num(data?.feedback_bonus, FEEDBACK_BONUS),
     };
   } catch (_) {
-    return { dailyBase: DAILY_BASE, activeBonus: DAILY_ACTIVE, globalCap: GLOBAL_DAILY_CAP };
+    return {
+      dailyBase: DAILY_BASE,
+      activeBonus: DAILY_ACTIVE,
+      globalCap: GLOBAL_DAILY_CAP,
+      feedbackBonus: FEEDBACK_BONUS,
+    };
   }
 }
 const COST: Record<string, number> = {
@@ -110,6 +122,7 @@ Deno.serve(async (req) => {
     dailyBase: creditConfig.dailyBase,
     activeBonus: creditConfig.activeBonus,
     globalCap: creditConfig.globalCap,
+    feedbackBonus: creditConfig.feedbackBonus,
   };
 
   async function ensureDay() {
@@ -141,9 +154,12 @@ Deno.serve(async (req) => {
       row = created;
     }
     if (row) {
-      // 发布者改了基础积分/活跃奖励时，当天立即按新值调整已发放额度。
+      // 发布者改了基础积分/活跃奖励时，当天立即按新值调整已发放额度；
+      // 反馈奖励单独记在 bonus 里，不会被这里重置掉。
       const desired =
-        creditConfig.dailyBase + (row.active_granted ? creditConfig.activeBonus : 0);
+        creditConfig.dailyBase +
+        (row.active_granted ? creditConfig.activeBonus : 0) +
+        (Number(row.bonus) || 0);
       if (Number(row.granted) !== desired) {
         await admin
           .from("free_credits")
@@ -200,6 +216,78 @@ Deno.serve(async (req) => {
     });
   }
 
+  if (action === "feedback") {
+    const categoryRaw = String(body.category ?? "other");
+    const category = ["bug", "suggestion", "other"].includes(categoryRaw)
+      ? categoryRaw
+      : "other";
+    const content = String(body.content ?? "").trim();
+    if (content.length < 5) {
+      return reply({ error: "反馈内容太短了，多写两句吧。", code: "bad_request" }, 400);
+    }
+    if (content.length > 2000) {
+      return reply({ error: "反馈内容太长了，控制在 2000 字以内。", code: "bad_request" }, 400);
+    }
+    const platform = String(body.platform ?? "").slice(0, 40);
+    const appVersion = String(body.appVersion ?? "").slice(0, 40);
+    const email = String(user.email ?? "");
+    const id = crypto.randomUUID();
+    const { error: insertError } = await admin.from("user_feedback").insert({
+      id,
+      user_id: user.id,
+      email,
+      category,
+      content,
+      platform,
+      app_version: appVersion,
+      day,
+      rewarded: 0,
+    });
+    if (insertError) {
+      console.error(`写入反馈失败：${insertError.message}`);
+      return reply({ error: "反馈没发出去，稍后再试？", code: "internal" }, 500);
+    }
+
+    let rewarded = 0;
+    let alreadyRewardedToday = false;
+    const bonus = Math.max(
+      0,
+      Math.min(Number(creditConfig.feedbackBonus) || 0, 100),
+    );
+    if (!isPublisher && bonus > 0) {
+      const { count, error: countError } = await admin
+        .from("user_feedback")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", user.id)
+        .eq("day", day)
+        .gt("rewarded", 0);
+      if (countError) {
+        console.error(`查询反馈奖励失败：${countError.message}`);
+      } else if ((count ?? 0) > 0) {
+        alreadyRewardedToday = true;
+      } else {
+        const row = await ensureDay();
+        if (row) {
+          const { error: rewardError } = await admin.rpc("free_credits_reward", {
+            p_user: user.id,
+            p_day: day,
+            p_amount: bonus,
+          });
+          if (rewardError) {
+            console.error(`发放反馈奖励失败：${rewardError.message}`);
+          } else {
+            rewarded = bonus;
+            await admin
+              .from("user_feedback")
+              .update({ rewarded: bonus })
+              .eq("id", id);
+          }
+        }
+      }
+    }
+    return reply({ ok: true, rewarded, alreadyRewardedToday });
+  }
+
   // 以下是生成。先确认余额，生成成功才真正扣分，失败退回。
   const kind = String(body.kind ?? "");
   const units = Math.max(1, Math.min(Number(body.units ?? 1) || 1, 20));
@@ -231,7 +319,10 @@ Deno.serve(async (req) => {
     }
     if (value === -2) {
       return reply({
-        error: "今天的免费积分用完了（阅读/写作 5 分，补词 1 分/词，每天 0 点恢复）。",
+        error:
+          maxCredits <= 0
+            ? "免费积分暂时暂停发放，可以在设置里填写自己的 AI Key。"
+            : "今天的免费积分用完了（阅读/写作 5 分，补词 1 分/词，每天 0 点恢复）。",
         code: "credits_exhausted",
         credits: Math.max((row.granted ?? 0) - (row.used ?? 0), 0),
         max: maxCredits,
@@ -270,7 +361,10 @@ Deno.serve(async (req) => {
     }
     if (value === -2) {
       return reply({
-        error: "今天的免费积分用完了（阅读/写作 5 分，补词 1 分/词，每天 0 点恢复）。",
+        error:
+          maxCredits <= 0
+            ? "免费积分暂时暂停发放，可以在设置里填写自己的 AI Key。"
+            : "今天的免费积分用完了（阅读/写作 5 分，补词 1 分/词，每天 0 点恢复）。",
         code: "credits_exhausted",
         credits: Math.max((row.granted ?? 0) - (row.used ?? 0), 0),
         max: maxCredits,

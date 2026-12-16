@@ -8,6 +8,7 @@ class AppConfig {
     this.dailyBase = 20,
     this.activeBonus = 10,
     this.globalCap = 300,
+    this.feedbackBonus = 5,
   });
 
   final int newsCount;
@@ -15,6 +16,7 @@ class AppConfig {
   final int dailyBase;
   final int activeBonus;
   final int globalCap;
+  final int feedbackBonus;
 
   static const defaults = AppConfig();
 
@@ -26,6 +28,7 @@ class AppConfig {
     int? dailyBase,
     int? activeBonus,
     int? globalCap,
+    int? feedbackBonus,
   }) {
     return AppConfig(
       newsCount: newsCount ?? this.newsCount,
@@ -33,6 +36,7 @@ class AppConfig {
       dailyBase: dailyBase ?? this.dailyBase,
       activeBonus: activeBonus ?? this.activeBonus,
       globalCap: globalCap ?? this.globalCap,
+      feedbackBonus: feedbackBonus ?? this.feedbackBonus,
     );
   }
 
@@ -48,6 +52,7 @@ class AppConfig {
       dailyBase: read('daily_base', 20),
       activeBonus: read('active_bonus', 10),
       globalCap: read('global_cap', 300),
+      feedbackBonus: read('feedback_bonus', 5),
     );
   }
 
@@ -57,6 +62,7 @@ class AppConfig {
     'daily_base': dailyBase,
     'active_bonus': activeBonus,
     'global_cap': globalCap,
+    'feedback_bonus': feedbackBonus,
   };
 
   static Future<AppConfig> load() async {

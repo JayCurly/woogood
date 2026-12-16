@@ -360,18 +360,28 @@ class _WordsPageState extends State<WordsPage> {
                                 },
                               ),
                             ),
-                            onSpeak: () {
+                            onSpeak: () async {
                               final word = words[index].word;
                               final accent =
                                   widget.controller.settings?.audioAccent ??
                                   'uk';
-                              widget.controller.pronunciation.speak(
-                                word: word.word,
-                                url: accent == 'uk'
-                                    ? word.audioUkUrl
-                                    : word.audioUsUrl,
-                                accent: accent,
-                              );
+                              final ok = await widget.controller.pronunciation
+                                  .speak(
+                                    word: word.word,
+                                    url: accent == 'uk'
+                                        ? word.audioUkUrl
+                                        : word.audioUsUrl,
+                                    accent: accent,
+                                  );
+                              if (!ok && context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text(
+                                      '没有播放出声音：请检查网络，并在系统设置里启用英文文字转语音（TTS）语音包',
+                                    ),
+                                  ),
+                                );
+                              }
                             },
                           ),
                         ),

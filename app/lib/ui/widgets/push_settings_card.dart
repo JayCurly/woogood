@@ -86,6 +86,21 @@ class PushSettingsCard extends StatelessWidget {
                   ),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
+                  title: const Text('外刊'),
+                  subtitle: const Text('提醒你去看今天的外刊'),
+                  value: settings.externalReminder,
+                  onChanged: (value) =>
+                      _save(settings.copyWith(externalReminder: value)),
+                ),
+                if (settings.externalReminder)
+                  _TimeRow(
+                    label: '外刊时间',
+                    minutes: settings.externalMinutes,
+                    onChanged: (minutes) =>
+                        _save(settings.copyWith(externalMinutes: minutes)),
+                  ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
                   title: const Text('写作素材'),
                   subtitle: const Text('提醒你看今天的写作素材'),
                   value: settings.writingReminder,

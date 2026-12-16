@@ -141,8 +141,22 @@ class _ExternalReaderPageState extends State<ExternalReaderPage> {
       builder: (sheetContext) => _WordSheet(
         word: word,
         entry: entry,
-        onSpeak: () =>
-            controller.pronunciation.speak(word: word, url: '', accent: 'us'),
+        onSpeak: () async {
+          final ok = await controller.pronunciation.speak(
+            word: word,
+            url: '',
+            accent: 'us',
+          );
+          if (!ok && sheetContext.mounted) {
+            ScaffoldMessenger.of(sheetContext).showSnackBar(
+              const SnackBar(
+                content: Text(
+                  '没有播放出声音：请检查网络，并在系统设置里启用英文文字转语音（TTS）语音包',
+                ),
+              ),
+            );
+          }
+        },
         onFreeLookup: () => controller.freeLookupWord(word),
         onAdd: () async {
           add = true;
@@ -179,7 +193,11 @@ class _ExternalReaderPageState extends State<ExternalReaderPage> {
     setState(() => _speaking = false);
     if (!ok) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('系统没有可用的英文语音，请在系统设置里启用文字转语音并安装英文语音包')),
+        const SnackBar(
+          content: Text(
+            '系统没有可用的英文朗读语音：请在系统设置 → 文字转语音（TTS）中启用 Google 语音并下载英文语音包',
+          ),
+        ),
       );
     }
   }

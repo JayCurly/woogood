@@ -6,6 +6,7 @@ import '../../app_controller.dart';
 import '../../data/daily_post_repository.dart';
 import '../../services/app_config.dart';
 import '../theme/app_spacing.dart';
+import 'feedback_page.dart';
 
 /// 发布者管理：外刊每日数量、今日/明日篇目、免费积分参数。只有发布者账号可见。
 class PublisherAdminPage extends StatefulWidget {
@@ -23,6 +24,7 @@ class _PublisherAdminPageState extends State<PublisherAdminPage> {
   final _dailyBase = TextEditingController();
   final _activeBonus = TextEditingController();
   final _globalCap = TextEditingController();
+  final _feedbackBonus = TextEditingController();
   var _loaded = false;
   var _saving = false;
 
@@ -50,6 +52,7 @@ class _PublisherAdminPageState extends State<PublisherAdminPage> {
     _dailyBase.text = '${config.dailyBase}';
     _activeBonus.text = '${config.activeBonus}';
     _globalCap.text = '${config.globalCap}';
+    _feedbackBonus.text = '${config.feedbackBonus}';
   }
 
   @override
@@ -59,6 +62,7 @@ class _PublisherAdminPageState extends State<PublisherAdminPage> {
     _dailyBase.dispose();
     _activeBonus.dispose();
     _globalCap.dispose();
+    _feedbackBonus.dispose();
     super.dispose();
   }
 
@@ -74,6 +78,7 @@ class _PublisherAdminPageState extends State<PublisherAdminPage> {
       dailyBase: _read(_dailyBase, 20).clamp(0, 200),
       activeBonus: _read(_activeBonus, 10).clamp(0, 100),
       globalCap: _read(_globalCap, 300).clamp(0, 5000),
+      feedbackBonus: _read(_feedbackBonus, 5).clamp(0, 100),
     );
     setState(() => _saving = true);
     try {
@@ -187,6 +192,21 @@ class _PublisherAdminPageState extends State<PublisherAdminPage> {
                       ),
                     ),
                   Card(
+                    child: ListTile(
+                      leading: const Icon(Icons.feedback_outlined),
+                      title: const Text('用户反馈'),
+                      subtitle: const Text('查看同学们发来的问题与建议'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (context) =>
+                              FeedbackInboxPage(controller: widget.controller),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.section),
+                  Card(
                     child: Padding(
                       padding: const EdgeInsets.all(AppSpacing.card),
                       child: Column(
@@ -274,6 +294,11 @@ class _PublisherAdminPageState extends State<PublisherAdminPage> {
                           _NumberField(
                             controller: _globalCap,
                             label: '全局每日上限（0–5000）',
+                          ),
+                          const SizedBox(height: 10),
+                          _NumberField(
+                            controller: _feedbackBonus,
+                            label: '反馈奖励积分（0–100，每天最多 1 次）',
                           ),
                         ],
                       ),

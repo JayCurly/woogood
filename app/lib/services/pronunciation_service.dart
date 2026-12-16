@@ -1,6 +1,8 @@
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 
+import '../core/word_audio.dart';
+
 /// 单词发音：优先播放词典真人音，失败时回退到系统 TTS。
 ///
 /// 安卓上会优先挑 Google 语音服务；找不到时用系统默认引擎，
@@ -14,6 +16,11 @@ class PronunciationService {
   bool _ttsConfigured = false;
   String _configuredLanguage = '';
   bool _engineChecked = false;
+
+  void _resetTts() {
+    _ttsConfigured = false;
+    _configuredLanguage = '';
+  }
 
   Future<void> _ensureEngine() async {
     if (_engineChecked) return;
@@ -41,7 +48,7 @@ class PronunciationService {
       }
       if (preferred != null) await _tts.setEngine(preferred);
     } catch (_) {
-      // 引擎列表拿不到时继续用系统默认。
+      _engineChecked = false;
     }
   }
 
@@ -51,10 +58,13 @@ class PronunciationService {
     try {
       var target = language;
       if (!await _languageAvailable(target)) {
-        target = target == 'en-GB' ? 'en-US' : 'en-GB';
-        if (!await _languageAvailable(target)) return false;
+        final alternative = target == 'en-GB' ? 'en-US' : 'en-GB';
+        if (await _languageAvailable(alternative)) target = alternative;
       }
-      await _tts.setLanguage(target);
+      final result = await _tts.setLanguage(target);
+      if (result == 0 || result == false) return false;
+      await _tts.setSpeechRate(0.42);
+      await _tts.setPitch(1.0);
       return true;
     } catch (_) {
       return false;
@@ -70,40 +80,47 @@ class PronunciationService {
     }
   }
 
-  /// [url] 为空或播放失败时，用系统语音朗读 [word]。
+  /// [url] 为空或播放失败时回退：先重试自动生成的词典音频，再走系统 TTS。
   /// [accent] 取 'uk' 或 'us'。
-  Future<void> speak({
+  Future<bool> speak({
     required String word,
     required String url,
     required String accent,
   }) async {
-    if (url.isNotEmpty) {
+    final effectiveUrl = url.trim().isNotEmpty
+        ? url.trim()
+        : wordAudioUrl(word, uk: accent == 'uk');
+    if (effectiveUrl.isNotEmpty) {
       try {
+        await _tts.stop();
         await _player.stop();
-        await _player.setSourceUrl(url);
+        await _player.setSourceUrl(effectiveUrl);
         await _player.resume();
-        return;
+        return true;
       } catch (_) {
         // 网络不可用或链接失效，继续走 TTS。
       }
     }
-    await _speakWithTts(word, accent);
+    return _speakWithTts(word, accent);
   }
 
-  Future<void> _speakWithTts(String word, String accent) async {
+  Future<bool> _speakWithTts(String word, String accent) async {
     final language = accent == 'uk' ? 'en-GB' : 'en-US';
     try {
       if (!_ttsConfigured || _configuredLanguage != language) {
-        if (!await _configure(language)) return;
-        await _tts.setSpeechRate(0.42);
-        await _tts.setPitch(1.0);
+        if (!await _configure(language)) {
+          _resetTts();
+          return false;
+        }
         _configuredLanguage = language;
         _ttsConfigured = true;
       }
       await _tts.stop();
-      await _tts.speak(word);
+      final result = await _tts.speak(word);
+      return result == 1 || result == true;
     } catch (_) {
-      // 系统没有可用语音引擎时静默失败，不影响复习流程。
+      _resetTts();
+      return false;
     }
   }
 
@@ -118,7 +135,10 @@ class PronunciationService {
     try {
       await _player.stop();
       await _tts.stop();
-      if (!await _configure(language)) return false;
+      if (!await _configure(language)) {
+        _resetTts();
+        return false;
+      }
       await _tts.setSpeechRate(0.5);
       await _tts.setPitch(1.0);
       await _tts.awaitSpeakCompletion(true);
@@ -132,6 +152,7 @@ class PronunciationService {
       final result = await _tts.speak(text);
       return result == 1 || result == true;
     } catch (_) {
+      _resetTts();
       return false;
     }
   }

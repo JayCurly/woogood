@@ -490,11 +490,22 @@ class _FavoriteTile extends StatelessWidget {
                 if (item.kind == FavoriteKind.word)
                   IconButton(
                     tooltip: '发音',
-                    onPressed: () => controller.pronunciation.speak(
-                      word: item.title,
-                      url: '',
-                      accent: 'us',
-                    ),
+                    onPressed: () async {
+                      final ok = await controller.pronunciation.speak(
+                        word: item.title,
+                        url: '',
+                        accent: 'us',
+                      );
+                      if (!ok && context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              '没有播放出声音：请检查网络，并在系统设置里启用英文文字转语音（TTS）语音包',
+                            ),
+                          ),
+                        );
+                      }
+                    },
                     icon: const Icon(Icons.volume_up, size: 20),
                   ),
               ],

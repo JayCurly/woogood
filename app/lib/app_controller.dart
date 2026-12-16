@@ -29,6 +29,7 @@ import 'services/cloud_config.dart';
 import 'services/daily_post_generator.dart';
 import 'services/display_preferences.dart';
 import 'services/exam_level.dart';
+import 'services/feedback_models.dart';
 import 'services/free_credits.dart';
 import 'services/nav_preferences.dart';
 import 'services/news_source.dart';
@@ -40,6 +41,7 @@ import 'services/review_key_preferences.dart';
 import 'services/review_preferences.dart';
 import 'services/shanbay_api.dart';
 import 'services/sync_service.dart';
+import 'services/update_service.dart';
 import 'services/word_enricher.dart';
 import 'services/writing_generator.dart';
 import 'ui/study_app.dart';
@@ -106,6 +108,91 @@ class AppController extends ChangeNotifier {
     await refreshFreeCredits();
   }
 
+  List<UserFeedbackItem> get feedbacks => _feedbacks;
+  bool get feedbackLoading => _feedbackLoading;
+
+  Future<FeedbackSubmitResult> submitFeedback({
+    required String category,
+    required String content,
+  }) async {
+    if (!signedIn) {
+      throw GenerationException('登录账号后才能发送反馈并领取奖励。');
+    }
+    final text = content.trim();
+    if (text.length < 5) {
+      throw GenerationException('反馈内容太短了，多写两句吧。');
+    }
+    if (text.length > 2000) {
+      throw GenerationException('反馈内容太长了，控制在 2000 字以内。');
+    }
+    var version = '';
+    try {
+      version = await UpdateService.instance.currentVersion();
+    } catch (_) {}
+    final platform = Platform.isAndroid
+        ? 'Android'
+        : Platform.isWindows
+        ? 'Windows'
+        : Platform.operatingSystem;
+    await CloudConfig.initializeClient();
+    late final FunctionResponse response;
+    try {
+      response = await CloudConfig.client.functions.invoke(
+        'free-generate',
+        body: {
+          'action': 'feedback',
+          'category': category,
+          'content': text,
+          'platform': platform,
+          'appVersion': version,
+        },
+      );
+    } on FunctionException catch (error) {
+      final details = error.details;
+      if (details is Map && details['error'] != null) {
+        throw GenerationException(details['error'].toString());
+      }
+      if (error.status == 0) {
+        throw GenerationException('网络好像断了一下，再试一次？');
+      }
+      throw GenerationException('反馈没发出去（${error.status}），稍后再试？');
+    }
+    final data = response.data;
+    if (data is Map) {
+      final error = data['error'];
+      if (error != null) throw GenerationException(error.toString());
+      if (data['ok'] == true) {
+        await refreshFreeCredits();
+        return FeedbackSubmitResult(
+          rewarded: (data['rewarded'] as num?)?.toInt() ?? 0,
+          alreadyRewardedToday: data['alreadyRewardedToday'] == true,
+        );
+      }
+    }
+    throw GenerationException('反馈没发出去，稍后再试？');
+  }
+
+  Future<void> loadFeedbacks() async {
+    if (!signedIn || accountEmail != ownerEmail) return;
+    _feedbackLoading = true;
+    notifyListeners();
+    try {
+      await CloudConfig.initializeClient();
+      final response = await CloudConfig.client
+          .from('user_feedback')
+          .select()
+          .order('created_at', ascending: false)
+          .limit(200);
+      _feedbacks = [
+        for (final row in (response as List).cast<Map<String, dynamic>>())
+          UserFeedbackItem.fromMap(row),
+      ];
+    } finally {
+      _feedbackLoading = false;
+      notifyListeners();
+    }
+  }
+
   /// 单词发音服务，页面可直接调用。
   final PronunciationService pronunciation = PronunciationService();
 
@@ -147,6 +234,8 @@ class AppController extends ChangeNotifier {
   int _externalProgressDone = 0;
   int _externalProgressTotal = 0;
   AppConfig _appConfig = AppConfig.defaults;
+  List<UserFeedbackItem> _feedbacks = const [];
+  bool _feedbackLoading = false;
   static const ownerEmail = '1974103524@qq.com';
   Set<String> _favoriteKeys = const {};
   FreeCreditState? _freeCredits;
@@ -205,6 +294,7 @@ class AppController extends ChangeNotifier {
       await NotificationService.cancel(11);
       await NotificationService.cancel(12);
       await NotificationService.cancel(13);
+      await NotificationService.cancel(14);
       return;
     }
     if (settings.readingReminder) {
@@ -236,6 +326,16 @@ class AppController extends ChangeNotifier {
       );
     } else {
       await NotificationService.cancel(13);
+    }
+    if (settings.externalReminder) {
+      await NotificationService.scheduleDaily(
+        14,
+        '今天的外刊',
+        '还没看外刊？读一篇只要几分钟。',
+        settings.externalMinutes,
+      );
+    } else {
+      await NotificationService.cancel(14);
     }
   }
 
@@ -299,6 +399,13 @@ class AppController extends ChangeNotifier {
           settings.lastStudyDate != today) {
         messages.add('错词在等你，花 10 分钟过一遍？');
         settings = settings.copyWith(lastStudyDate: today);
+      }
+
+      if (settings.externalReminder &&
+          minutes >= settings.externalMinutes &&
+          settings.lastExternalDate != today) {
+        messages.add('今天的外刊还没看，来读一篇？');
+        settings = settings.copyWith(lastExternalDate: today);
       }
 
       if (settings.systemNotify && messages.isNotEmpty) {
@@ -444,6 +551,7 @@ class AppController extends ChangeNotifier {
   }
 
   Future<void> refresh() async {
+    await _repository.backfillPronunciationUrls();
     _settings = await _repository.getSettings();
     _summary = await _repository.getTodaySummary();
     _statistics = await _repository.getStatistics();
@@ -771,11 +879,18 @@ class AppController extends ChangeNotifier {
     final dailyBase = data['dailyBase'];
     final activeBonus = data['activeBonus'];
     final globalCap = data['globalCap'];
-    if (dailyBase is! num && activeBonus is! num && globalCap is! num) return;
+    final feedbackBonus = data['feedbackBonus'];
+    if (dailyBase is! num &&
+        activeBonus is! num &&
+        globalCap is! num &&
+        feedbackBonus is! num) {
+      return;
+    }
     _appConfig = _appConfig.copyWith(
       dailyBase: dailyBase is num ? dailyBase.toInt() : null,
       activeBonus: activeBonus is num ? activeBonus.toInt() : null,
       globalCap: globalCap is num ? globalCap.toInt() : null,
+      feedbackBonus: feedbackBonus is num ? feedbackBonus.toInt() : null,
     );
   }
 

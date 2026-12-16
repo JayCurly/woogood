@@ -453,9 +453,10 @@ class _AiSlide extends StatelessWidget {
           _MiniRow(
             icon: Icons.toll_outlined,
             title: '免费积分',
-            detail:
-                '每天 ${config.dailyBase} 分，用满 15 分钟再 +${config.activeBonus}；'
-                '阅读/写作 5 分，补词 1 分/词',
+            detail: config.maxCredits <= 0
+                ? '免费积分暂时暂停发放，可以在设置里填写自己的 AI Key'
+                : '每天 ${config.dailyBase} 分，用满 15 分钟再 +${config.activeBonus}；'
+                      '阅读/写作 5 分，补词 1 分/词',
           ),
           const _MiniRow(
             icon: Icons.devices_other_outlined,
