@@ -390,26 +390,18 @@ class StudyRepository {
     return _findWord(normalized);
   }
 
-  /// 给缺少发音链接的旧单词补全地址，并把 updated_at 推给云端同步。
+  /// 把所有旧发音链接统一为有道发音地址，并把 updated_at 推给云端同步。
   Future<int> backfillPronunciationUrls() async {
-    final rows =
-        await (_database.select(_database.words)..where(
-              (table) =>
-                  table.audioUkUrl.equals('') | table.audioUsUrl.equals(''),
-            ))
-            .get();
+    final rows = await _database.select(_database.words).get();
     if (rows.isEmpty) return 0;
     final now = _nowUtc;
     var updated = 0;
     await _database.transaction(() async {
       for (final row in rows) {
-        final uk = row.audioUkUrl.isNotEmpty
-            ? row.audioUkUrl
-            : wordAudioUrl(row.word, uk: true);
-        final us = row.audioUsUrl.isNotEmpty
-            ? row.audioUsUrl
-            : wordAudioUrl(row.word, uk: false);
+        final uk = wordAudioUrl(row.word, uk: true);
+        final us = wordAudioUrl(row.word, uk: false);
         if (uk.isEmpty && us.isEmpty) continue;
+        if (row.audioUkUrl == uk && row.audioUsUrl == us) continue;
         await (_database.update(
           _database.words,
         )..where((table) => table.id.equals(row.id))).write(

@@ -17,6 +17,7 @@ class BilingualAnnotatedParagraphs extends StatefulWidget {
     required this.onCollect,
     required this.onClear,
     this.onLookup,
+    this.footerBuilder,
     this.translateAll = false,
     this.fontSize = 16.5,
     this.height = 1.9,
@@ -38,6 +39,8 @@ class BilingualAnnotatedParagraphs extends StatefulWidget {
   final Future<void> Function(String text, int start, int end) onCollect;
   final Future<void> Function(int start, int end) onClear;
   final Future<void> Function(String word)? onLookup;
+  final Widget? Function(BuildContext context, int index, ParagraphSpan span)?
+  footerBuilder;
 
   @override
   State<BilingualAnnotatedParagraphs> createState() =>
@@ -163,6 +166,9 @@ class _BilingualAnnotatedParagraphsState
                 ),
               ),
             ),
+          if (widget.footerBuilder != null)
+            widget.footerBuilder!(context, index, span) ??
+                const SizedBox.shrink(),
         ],
       ),
     );

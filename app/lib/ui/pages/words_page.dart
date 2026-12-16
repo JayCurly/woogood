@@ -26,6 +26,21 @@ class _WordsPageState extends State<WordsPage> {
   final Set<String> _selected = <String>{};
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final accent = widget.controller.settings?.audioAccent ?? 'uk';
+      for (final item in widget.controller.words.take(12)) {
+        widget.controller.pronunciation.prepare(
+          item.word.word,
+          accent: accent,
+        );
+      }
+    });
+  }
+
+  @override
   void dispose() {
     _searchController.dispose();
     super.dispose();

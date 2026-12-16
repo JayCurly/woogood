@@ -9,6 +9,8 @@ import '../../data/daily_post_repository.dart';
 import '../../data/dictionary_repository.dart';
 import '../../data/favorites_repository.dart';
 import '../../data/reading_repository.dart';
+import '../../services/article_speech.dart';
+import '../../services/reading_vocab.dart';
 import '../theme/app_spacing.dart';
 import '../widgets/annotated_text.dart';
 import '../widgets/bilingual_annotated_paragraphs.dart';
@@ -33,8 +35,12 @@ class _ExternalReaderPageState extends State<ExternalReaderPage> {
   List<AnnotationItem> _annotations = const [];
   var _showChinese = false;
   var _segmentMode = false;
-  var _speaking = false;
-  var _progress = 0.0;
+  var _intensive = false;
+  late final ArticleSpeechController _speech;
+  late final List<KeyWordItem> _keyWords;
+  Map<int, List<KeyWordItem>> _localKeyWords = const {};
+  var _loadingLocalVocab = false;
+  String? _shownSpeechError;
 
   String _sourceLabel(String source) {
     final parts = source.split(' · ');
@@ -65,8 +71,199 @@ class _ExternalReaderPageState extends State<ExternalReaderPage> {
   @override
   void initState() {
     super.initState();
+    _keyWords = parseKeyWords(_post.vocab);
+    _speech = ArticleSpeechController()..addListener(_onSpeechChanged);
     _loadAnnotations();
     widget.controller.markExternalRead(_post.id);
+  }
+
+  Future<void> _toggleIntensive() async {
+    setState(() => _intensive = !_intensive);
+    if (_intensive && _keyWords.isEmpty) {
+      await _loadLocalVocab();
+    }
+  }
+
+  Future<void> _loadLocalVocab() async {
+    if (_loadingLocalVocab || _localKeyWords.isNotEmpty) return;
+    _loadingLocalVocab = true;
+    final spans = splitParagraphSpans(parseArticleBody(_post.body).body);
+    final result = <int, List<KeyWordItem>>{};
+    for (var index = 0; index < spans.length; index++) {
+      final items = await extractLocalKeyWords(
+        paragraphIndex: index,
+        paragraph: spans[index].text,
+        lookup: widget.controller.lookupOffline,
+      );
+      if (items.isNotEmpty) result[index] = items;
+      if (!mounted) return;
+    }
+    if (!mounted) return;
+    setState(() {
+      _localKeyWords = result;
+      _loadingLocalVocab = false;
+    });
+  }
+
+  Map<String, String> _personalMap() {
+    final map = <String, String>{};
+    for (final item in widget.controller.words) {
+      final word = item.word.word.toLowerCase().trim();
+      if (word.isEmpty) continue;
+      final meaning = item.senses.isNotEmpty
+          ? item.senses
+                .where((sense) => sense.language == 'cn')
+                .map((sense) => sense.display)
+                .join('；')
+          : item.word.translation;
+      map[word] = meaning.trim().isEmpty ? item.word.translation : meaning.trim();
+    }
+    return map;
+  }
+
+  Iterable<String> _wordCandidates(String raw) sync* {
+    yield raw;
+    if (raw.endsWith("'s")) yield raw.substring(0, raw.length - 2);
+    if (raw.endsWith('ies')) yield '${raw.substring(0, raw.length - 3)}y';
+    if (raw.endsWith('es')) yield raw.substring(0, raw.length - 2);
+    if (raw.endsWith('s')) yield raw.substring(0, raw.length - 1);
+    if (raw.endsWith('ed')) {
+      yield raw.substring(0, raw.length - 2);
+      yield raw.substring(0, raw.length - 1);
+    }
+    if (raw.endsWith('ing')) {
+      yield raw.substring(0, raw.length - 3);
+      yield '${raw.substring(0, raw.length - 3)}e';
+    }
+  }
+
+  List<({String word, String meaning})> _matchPersonal(
+    String text,
+    Map<String, String> personal,
+  ) {
+    final result = <({String word, String meaning})>[];
+    final seen = <String>{};
+    for (final match in RegExp(r"[A-Za-z][A-Za-z'-]+").allMatches(text)) {
+      final raw = match.group(0)!.toLowerCase().replaceAll('’', "'");
+      for (final candidate in _wordCandidates(raw)) {
+        final meaning = personal[candidate];
+        if (meaning == null) continue;
+        if (seen.add(candidate)) {
+          result.add((word: match.group(0)!, meaning: meaning));
+        }
+        break;
+      }
+    }
+    return result;
+  }
+
+  Widget _paragraphFooter(
+    BuildContext context,
+    int index,
+    ParagraphSpan span,
+    Map<String, String> personal,
+  ) {
+    if (!_intensive) return const SizedBox.shrink();
+    final personalItems = _matchPersonal(span.text, personal);
+    final keyItems = _keyWords.isNotEmpty
+        ? _keyWords.where((item) => item.paragraph == index).toList()
+        : (_localKeyWords[index] ?? const <KeyWordItem>[]);
+    if (personalItems.isEmpty && keyItems.isEmpty) {
+      return const SizedBox.shrink();
+    }
+    return _ParagraphVocabPanel(
+      personal: personalItems,
+      keyWords: keyItems,
+      onTapPersonal: (item) => _showVocabMeaning(
+        item.word,
+        item.meaning,
+        canAdd: false,
+      ),
+      onTapKeyWord: (item) => _showVocabMeaning(
+        item.word,
+        item.meaning,
+        canAdd: true,
+      ),
+    );
+  }
+
+  Future<void> _showVocabMeaning(
+    String word,
+    String meaning, {
+    required bool canAdd,
+  }) async {
+    var add = false;
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(22, 0, 22, 22),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(word, style: Theme.of(sheetContext).textTheme.titleLarge),
+              const SizedBox(height: 8),
+              Text(
+                meaning,
+                style: Theme.of(
+                  sheetContext,
+                ).textTheme.bodyMedium?.copyWith(height: 1.5),
+              ),
+              if (canAdd) ...[
+                const SizedBox(height: 16),
+                FilledButton.icon(
+                  onPressed: () {
+                    add = true;
+                    Navigator.of(sheetContext).pop();
+                  },
+                  icon: const Icon(Icons.bookmark_add_outlined, size: 18),
+                  label: const Text('加入生词本'),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+    if (!mounted || !add) return;
+    final result = await widget.controller.collectWord(
+      word,
+      meaning: meaning,
+      sourceTitle: _post.title,
+    );
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('已加入生词本：${result?.word ?? word}')),
+    );
+  }
+
+  @override
+  void dispose() {
+    _speech.removeListener(_onSpeechChanged);
+    _speech.dispose();
+    super.dispose();
+  }
+
+  void _onSpeechChanged() {
+    if (!mounted) return;
+    final error = _speech.error;
+    if (error != null && error != _shownSpeechError) {
+      _shownSpeechError = error;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(error),
+            duration: const Duration(seconds: 4),
+            showCloseIcon: true,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      });
+    }
+    setState(() {});
   }
 
   Future<void> _loadAnnotations() async {
@@ -172,33 +369,16 @@ class _ExternalReaderPageState extends State<ExternalReaderPage> {
         .showSnackBar(const SnackBar(content: Text('已加入生词本')));
   }
 
-  Future<void> _speak() async {
-    if (_speaking) {
-      await widget.controller.pronunciation.stop();
-      if (mounted) setState(() => _speaking = false);
-      return;
-    }
-    setState(() {
-      _speaking = true;
-      _progress = 0;
-    });
-    final extras = parseArticleBody(_post.body);
-    final ok = await widget.controller.pronunciation.speakText(
-      extras.body,
-      onProgress: (value) {
-        if (mounted) setState(() => _progress = value);
-      },
-    );
-    if (!mounted) return;
-    setState(() => _speaking = false);
-    if (!ok) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            '系统没有可用的英文朗读语音：请在系统设置 → 文字转语音（TTS）中启用 Google 语音并下载英文语音包',
-          ),
-        ),
-      );
+  Future<void> _toggleSpeech() async {
+    final status = _speech.status;
+    if (status == ArticleSpeechStatus.playing) {
+      await _speech.pause();
+    } else if (status == ArticleSpeechStatus.paused) {
+      await _speech.resume();
+    } else {
+      _shownSpeechError = null;
+      final extras = parseArticleBody(_post.body);
+      await _speech.start(extras.body);
     }
   }
 
@@ -206,6 +386,10 @@ class _ExternalReaderPageState extends State<ExternalReaderPage> {
   Widget build(BuildContext context) {
     final extras = parseArticleBody(_post.body);
     final canSpeak = Platform.isAndroid;
+    final spans = splitParagraphSpans(extras.body);
+    final personalMap = _personalMap();
+    final showTranslation =
+        (_showChinese || _segmentMode) && extras.translations.isNotEmpty;
 
     return Scaffold(
       appBar: AppBar(
@@ -213,9 +397,19 @@ class _ExternalReaderPageState extends State<ExternalReaderPage> {
         actions: [
           if (canSpeak)
             IconButton(
-              tooltip: _speaking ? '停止朗读' : '朗读全文',
-              onPressed: _speak,
-              icon: Icon(_speaking ? Icons.stop_circle : Icons.volume_up),
+              tooltip: _speech.status == ArticleSpeechStatus.playing
+                  ? '暂停朗读'
+                  : _speech.status == ArticleSpeechStatus.paused
+                  ? '继续朗读'
+                  : '朗读全文',
+              onPressed: _toggleSpeech,
+              icon: Icon(
+                _speech.status == ArticleSpeechStatus.playing
+                    ? Icons.pause_circle_outline
+                    : _speech.status == ArticleSpeechStatus.paused
+                    ? Icons.play_circle_outline
+                    : Icons.volume_up,
+              ),
             ),
           FavoriteButton(
             controller: widget.controller,
@@ -258,10 +452,12 @@ class _ExternalReaderPageState extends State<ExternalReaderPage> {
           child: ListView(
             padding: const EdgeInsets.all(AppSpacing.page),
             children: [
-              if (_speaking)
+              if (_speech.isActive)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 12),
-                  child: LinearProgressIndicator(value: _progress),
+                  child: LinearProgressIndicator(
+                    value: _speech.progress.clamp(0.0, 1.0),
+                  ),
                 ),
               Text(
                 _post.title,
@@ -285,18 +481,37 @@ class _ExternalReaderPageState extends State<ExternalReaderPage> {
                     ),
                 ],
               ),
+              const SizedBox(height: 4),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: OutlinedButton.icon(
+                  onPressed: _toggleIntensive,
+                  icon: Icon(
+                    _intensive ? Icons.menu_book : Icons.menu_book_outlined,
+                    size: 18,
+                  ),
+                  label: Text(_intensive ? '收起精读' : '精读：本段生词 / 重点词'),
+                ),
+              ),
               const Divider(height: 28),
-              if ((_showChinese || _segmentMode) &&
-                  extras.translations.isNotEmpty)
+              if (_intensive || showTranslation)
                 BilingualAnnotatedParagraphs(
-                  spans: splitParagraphSpans(extras.body),
-                  translations: extras.translations,
+                  spans: spans,
+                  translations: showTranslation ? extras.translations : const [],
                   annotations: _annotations,
-                  translateAll: _showChinese,
+                  translateAll: _showChinese && showTranslation,
                   onAnnotate: _annotate,
                   onCollect: _collect,
                   onClear: _clear,
                   onLookup: _lookup,
+                  footerBuilder: _intensive
+                      ? (context, index, span) => _paragraphFooter(
+                          context,
+                          index,
+                          span,
+                          personalMap,
+                        )
+                      : null,
                 )
               else
                 AnnotatedText(
@@ -337,6 +552,83 @@ class _ExternalReaderPageState extends State<ExternalReaderPage> {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _ParagraphVocabPanel extends StatelessWidget {
+  const _ParagraphVocabPanel({
+    required this.personal,
+    required this.keyWords,
+    required this.onTapPersonal,
+    required this.onTapKeyWord,
+  });
+
+  final List<({String word, String meaning})> personal;
+  final List<KeyWordItem> keyWords;
+  final void Function(({String word, String meaning}) item) onTapPersonal;
+  final void Function(KeyWordItem item) onTapKeyWord;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final sectionStyle = theme.textTheme.labelMedium?.copyWith(
+      color: scheme.primary,
+      fontWeight: FontWeight.w700,
+    );
+    return Container(
+      margin: const EdgeInsets.only(top: 6, bottom: 10),
+      padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHighest.withValues(alpha: 0.45),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (personal.isNotEmpty) ...[
+            Text('本段生词', style: sectionStyle),
+            const SizedBox(height: 4),
+            Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              children: [
+                for (final item in personal)
+                  Tooltip(
+                    message: item.meaning,
+                    child: ActionChip(
+                      label: Text(item.word),
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => onTapPersonal(item),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+          if (personal.isNotEmpty && keyWords.isNotEmpty)
+            const SizedBox(height: 8),
+          if (keyWords.isNotEmpty) ...[
+            Text('本段重点词', style: sectionStyle),
+            const SizedBox(height: 4),
+            Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              children: [
+                for (final item in keyWords)
+                  Tooltip(
+                    message: item.meaning,
+                    child: ActionChip(
+                      label: Text(item.word),
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => onTapKeyWord(item),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ],
       ),
     );
   }

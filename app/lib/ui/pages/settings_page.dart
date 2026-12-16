@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app_controller.dart';
@@ -225,12 +226,67 @@ class SettingsPage extends StatelessWidget {
                         ),
                       ),
                     ),
+                    const SizedBox(height: AppSpacing.section),
+                    Card(
+                      child: ListTile(
+                        leading: const Icon(Icons.share_outlined),
+                        title: const Text('分享给同学'),
+                        subtitle: const Text('把温故推荐给一起备考的朋友'),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => _shareApp(context),
+                      ),
+                    ),
                   ],
                 ),
               ),
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  static const _shareChannel = MethodChannel('wengu/share');
+  static const _shareUrl =
+      'https://github.com/JayCurly/woogood/releases/latest';
+  static const _shareText =
+      '推荐一个考研英语复习 App「温故 · WooGood」：\n'
+      '扇贝错词复习、AI 外刊、阅读和写作，支持安卓和 Windows。\n'
+      '下载：$_shareUrl';
+
+  Future<void> _shareApp(BuildContext context) async {
+    if (Platform.isAndroid) {
+      try {
+        await _shareChannel.invokeMethod('shareText', {'text': _shareText});
+        return;
+      } catch (_) {
+        // 系统分享不可用时退回复制链接。
+      }
+    }
+    if (!context.mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('分享给同学'),
+        content: const SelectableText(_shareText),
+        actions: [
+          TextButton(
+            onPressed: () async {
+              await Clipboard.setData(const ClipboardData(text: _shareText));
+              if (dialogContext.mounted) Navigator.of(dialogContext).pop();
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('分享文案和链接已复制')),
+                );
+              }
+            },
+            child: const Text('复制'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('关闭'),
+          ),
+        ],
       ),
     );
   }

@@ -35,6 +35,7 @@ class _ReviewPageState extends State<ReviewPage> {
   final _stopwatch = Stopwatch();
   String? _cardId;
   String? _spokenCardId;
+  String? _preparedCardId;
   var _revealed = false;
   var _verticalRatings = false;
   var _showEnglishDefinition = false;
@@ -265,11 +266,17 @@ class _ReviewPageState extends State<ReviewPage> {
 
   void _scheduleAutoSpeak(ReviewCardData? card) {
     if (card == null || !widget.active) return;
+    final accent = widget.controller.settings?.audioAccent ?? 'uk';
+    if (_preparedCardId != card.word.id) {
+      _preparedCardId = card.word.id;
+      // 提前把当前词的英/美音缓存到本地，点喇叭时不用等网络。
+      widget.controller.pronunciation.prepare(card.word.word, accent: 'uk');
+      widget.controller.pronunciation.prepare(card.word.word, accent: 'us');
+    }
     if (!widget.controller.autoSpeak) return;
     if (_spokenCardId == card.word.id) return;
     _spokenCardId = card.word.id;
 
-    final accent = widget.controller.settings?.audioAccent ?? 'uk';
     final url = accent == 'uk' ? card.word.audioUkUrl : card.word.audioUsUrl;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !widget.active || !widget.controller.autoSpeak) return;

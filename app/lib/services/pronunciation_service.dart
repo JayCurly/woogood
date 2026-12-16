@@ -1,17 +1,23 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:audioplayers/audioplayers.dart';
+import 'package:crypto/crypto.dart';
 import 'package:flutter_tts/flutter_tts.dart';
+import 'package:http/http.dart' as http;
+import 'package:path_provider/path_provider.dart';
 
 import '../core/word_audio.dart';
 
-/// 单词发音：优先播放词典真人音，失败时回退到系统 TTS。
-///
-/// 安卓上会优先挑 Google 语音服务；找不到时用系统默认引擎，
-/// 并检查 en-US / en-GB 是否可用，避免「有 TTS 组件却不出声」。
+/// 单词发音：统一下载有道发音并缓存到本地；缓存未命中先用系统 TTS 兜底，
+/// 同时后台下载，下次点同一个词就是本地即时播放。
 class PronunciationService {
   PronunciationService();
 
   final AudioPlayer _player = AudioPlayer();
   final FlutterTts _tts = FlutterTts();
+  final _AudioCache _cache = _AudioCache();
 
   bool _ttsConfigured = false;
   String _configuredLanguage = '';
@@ -52,7 +58,6 @@ class PronunciationService {
     }
   }
 
-  /// 设置语言；首选不可用时自动换另一种口音。
   Future<bool> _configure(String language) async {
     await _ensureEngine();
     try {
@@ -80,28 +85,41 @@ class PronunciationService {
     }
   }
 
-  /// [url] 为空或播放失败时回退：先重试自动生成的词典音频，再走系统 TTS。
+  /// 提前下载发音文件；不影响调用方，失败也无所谓。
+  Future<void> prepare(String word, {String accent = 'uk'}) async {
+    final value = word.trim();
+    if (value.isEmpty) return;
+    await _cache.fetch(value, accent);
+  }
+
+  /// 统一使用有道发音地址；优先本地缓存，缓存没有时先 TTS 兜底并后台下载。
   /// [accent] 取 'uk' 或 'us'。
   Future<bool> speak({
     required String word,
     required String url,
     required String accent,
   }) async {
-    final effectiveUrl = url.trim().isNotEmpty
-        ? url.trim()
-        : wordAudioUrl(word, uk: accent == 'uk');
-    if (effectiveUrl.isNotEmpty) {
-      try {
-        await _tts.stop();
-        await _player.stop();
-        await _player.setSourceUrl(effectiveUrl);
-        await _player.resume();
-        return true;
-      } catch (_) {
-        // 网络不可用或链接失效，继续走 TTS。
-      }
+    final value = word.trim();
+    if (value.isEmpty) return false;
+    final cached = await _cache.cached(value, accent);
+    if (cached != null && await _playFile(cached)) return true;
+    unawaited(_cache.fetch(value, accent));
+    final ttsOk = await _speakWithTts(value, accent);
+    if (ttsOk) return true;
+    final file = await _cache.fetch(value, accent);
+    if (file != null) return _playFile(file);
+    return false;
+  }
+
+  Future<bool> _playFile(File file) async {
+    try {
+      await _tts.stop();
+      await _player.stop();
+      await _player.play(DeviceFileSource(file.path));
+      return true;
+    } catch (_) {
+      return false;
     }
-    return _speakWithTts(word, accent);
   }
 
   Future<bool> _speakWithTts(String word, String accent) async {
@@ -124,39 +142,6 @@ class PronunciationService {
     }
   }
 
-  /// 朗读整段文字，并用 [onProgress] 回报 0–1 的进度。
-  /// 返回 false 表示系统里没有可用的英文语音。
-  Future<bool> speakText(
-    String text, {
-    String accent = 'us',
-    void Function(double value)? onProgress,
-  }) async {
-    final language = accent == 'uk' ? 'en-GB' : 'en-US';
-    try {
-      await _player.stop();
-      await _tts.stop();
-      if (!await _configure(language)) {
-        _resetTts();
-        return false;
-      }
-      await _tts.setSpeechRate(0.5);
-      await _tts.setPitch(1.0);
-      await _tts.awaitSpeakCompletion(true);
-      if (onProgress != null) {
-        _tts.setProgressHandler((value, start, end, word) {
-          if (value.isNotEmpty) {
-            onProgress((end / value.length).clamp(0.0, 1.0));
-          }
-        });
-      }
-      final result = await _tts.speak(text);
-      return result == 1 || result == true;
-    } catch (_) {
-      _resetTts();
-      return false;
-    }
-  }
-
   Future<void> stop() async {
     try {
       await _player.stop();
@@ -171,5 +156,71 @@ class PronunciationService {
     try {
       await _player.dispose();
     } catch (_) {}
+  }
+}
+
+class _AudioCache {
+  final Map<String, Future<File?>> _inflight = {};
+
+  Future<Directory> _directory() async {
+    final base = await getApplicationSupportDirectory();
+    final dir = Directory(
+      '${base.path}${Platform.pathSeparator}audio_cache',
+    );
+    if (!await dir.exists()) await dir.create(recursive: true);
+    return dir;
+  }
+
+  String _fileName(String word, String accent) {
+    final hash = sha1
+        .convert(utf8.encode('$accent:${word.toLowerCase()}'))
+        .toString();
+    return '$hash.mp3';
+  }
+
+  Future<File?> cached(String word, String accent) async {
+    try {
+      final dir = await _directory();
+      final file = File(
+        '${dir.path}${Platform.pathSeparator}${_fileName(word, accent)}',
+      );
+      if (await file.exists() && await file.length() > 500) return file;
+    } catch (_) {}
+    return null;
+  }
+
+  Future<File?> fetch(String word, String accent) {
+    final key = '$accent:${word.toLowerCase()}';
+    final running = _inflight[key];
+    if (running != null) return running;
+    final future = _download(word, accent).whenComplete(() {
+      _inflight.remove(key);
+    });
+    _inflight[key] = future;
+    return future;
+  }
+
+  Future<File?> _download(String word, String accent) async {
+    try {
+      final existing = await cached(word, accent);
+      if (existing != null) return existing;
+      final url = wordAudioUrl(word, uk: accent == 'uk');
+      if (url.isEmpty) return null;
+      final response = await http
+          .get(Uri.parse(url), headers: const {'User-Agent': 'Wengu/1.0'})
+          .timeout(const Duration(seconds: 10));
+      final bytes = response.bodyBytes;
+      if (response.statusCode != 200 || bytes.length < 500) return null;
+      final dir = await _directory();
+      final file = File(
+        '${dir.path}${Platform.pathSeparator}${_fileName(word, accent)}',
+      );
+      final temp = File('${file.path}.tmp');
+      await temp.writeAsBytes(bytes, flush: true);
+      await temp.rename(file.path);
+      return file;
+    } catch (_) {
+      return null;
+    }
   }
 }

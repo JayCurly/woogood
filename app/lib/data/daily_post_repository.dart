@@ -17,6 +17,7 @@ class ExternalPost {
     required this.createdAt,
     this.readAt,
     this.tag = '',
+    this.vocab = '',
   });
 
   final String id;
@@ -31,6 +32,7 @@ class ExternalPost {
   final DateTime createdAt;
   final DateTime? readAt;
   final String tag;
+  final String vocab;
 
   bool get isNews => kind == 'news';
   bool get isRead => readAt != null;
@@ -109,6 +111,7 @@ class DailyPostRepository {
               source: Value((row['source'] ?? '').toString()),
               sortOrder: Value(_int(row['sort_order'])),
               tag: Value((row['tag'] ?? '').toString()),
+              vocab: Value((row['vocab'] ?? '').toString()),
               createdAt: Value(
                 _date(row['created_at']) ?? DateTime.now().toUtc(),
               ),
@@ -130,6 +133,7 @@ class DailyPostRepository {
     createdAt: row.createdAt,
     readAt: row.readAt,
     tag: row.tag,
+    vocab: row.vocab,
   );
 
   static int _int(Object? value) {

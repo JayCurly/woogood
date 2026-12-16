@@ -5,15 +5,15 @@
 
 ## 当前版本
 
-- 源码版本：`1.5.1-beta.3+34`（测试版：发音修复、外刊朗读、外刊提醒、反馈奖励、0 积分提示）
+- 源码版本：`1.5.1-beta.4+35`（测试版：外刊朗读修复、发音缓存、分享、外刊精读）
 - 当前最新（Latest）：<https://github.com/JayCurly/woogood/releases/tag/v1.5.0>
   （正式版，arm64 25.08 MB / armeabi-v7a 23.15 MB，versionCode 2031 / 1031）
-- 当前测试版：<https://github.com/JayCurly/woogood/releases/tag/v1.5.1-beta.3>
-  （Pre-release，arm64 25.20 MB / armeabi-v7a 23.29 MB，versionCode 2034 / 1034）
-- 上一测试版：`1.5.1-beta.2+33`
-- Windows：已构建 `app/build/windows/x64/runner/Release/Wengu.exe`（1.5.1-beta.3）
+- 当前测试版：<https://github.com/JayCurly/woogood/releases/tag/v1.5.1-beta.4>
+  （Pre-release，arm64 25.27 MB / armeabi-v7a 23.34 MB，versionCode 2035 / 1035）
+- 上一测试版：`1.5.1-beta.3+34`
+- Windows：已构建 `app/build/windows/x64/runner/Release/Wengu.exe`（1.5.1-beta.4）
 - Edge Function：`free-generate` v10、`news-feed` v6
-- 云端迁移：`docs/supabase-migration-13-admin-config.sql`、`-14-feedback.sql` 已执行
+- 云端迁移：13 `admin-config`、14 `feedback`、15 `vocab` 已执行；本地 schemaVersion 18
 - 签名：发布密钥 `CN=Wengu, OU=Personal, O=Wengu, L=Beijing, ST=Beijing, C=CN`
 - GitHub 仓库：<https://github.com/JayCurly/woogood>（已推送，`main` 跟踪 `origin/main`）
 
@@ -50,6 +50,7 @@
 11. [ ] 真机验证 beta.10：外刊新栏目标签与来源、渐进发布进度条、长按删除/重新生成、发布者管理页与积分配置当天生效。
 12. [ ] 真机验证 beta.2：短新闻正文过滤、DW/NPR/ScienceDaily 轮换、最终提示自动消失、双语段落划词批注。
 13. [ ] 真机验证 beta.3：新词发音、外刊整篇朗读、外刊每日提醒、0 积分提示、意见反馈与每天一次奖励、发布者查看反馈。
+14. [ ] 真机验证 beta.4：朗读暂停/继续与进度条、退出页面停止、单词发音缓存加速、分享面板、外刊精读（本段生词/重点词）。
 
 ## 已知问题与限制
 
@@ -65,6 +66,19 @@
 - **构建警告**：`flutter_tts` 仍使用 Kotlin Gradle Plugin，未来 Flutter 版本可能拒绝构建。
 
 ## 最近会话记录
+
+### 2026-12-16（1.5.1-beta.4：朗读修复、发音缓存、分享、外刊精读）
+
+- 外刊整篇朗读改用 `ArticleSpeechController`：按句切块顺序朗读，支持暂停/继续，进度条用「已完成块 + 当前块进度」
+  并有定时器兜底，不再依赖引擎 `onRangeStart`；停止不再误报「没有 TTS」；退出阅读页自动停止并重置。
+- 单词发音统一用有道发音链接，旧 Shanbay 音频链接在刷新时统一替换并同步；新增本地音频缓存（运行时目录，不打包进 APK），
+  复习页自动预加载当前词英/美音，词库页预加载前 12 个词；缓存未命中先 TTS 兜底并后台下载。
+- 新增「分享给同学」：设置 → 数据与关于；Android 走原生分享 Intent（无新依赖），Windows 弹出可复制的分享文案与链接。
+- 外刊精读：生成外刊时让 AI 额外输出每段 `key_words`（重点词/短语 + 中文语境义），存入 `daily_posts.vocab`
+  （本地 schemaVersion 18、云端迁移 15）；外刊阅读页新增「精读」开关，下方显示「本段生词」（匹配用户错词库/生词本，支持简单词形变化）
+  和「本段重点词」（AI 预生成；旧文章用离线词典考研/四六级/托福标签兜底），点词看语境义并可加入生词本。
+- 体积控制：不新增依赖和资源，音频缓存只在运行时下载；APK arm64 25.27 MB / arm32 23.34 MB。
+- 验证：`flutter analyze` 通过，`flutter test -j 1` 45 项全过；APK split 与 Windows 构建完成。
 
 ### 2026-12-16（1.5.1-beta.3：发音修复、外刊朗读、外刊提醒、反馈奖励）
 

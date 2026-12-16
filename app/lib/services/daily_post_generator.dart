@@ -6,10 +6,12 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:uuid/uuid.dart';
 
-import '../data/reading_repository.dart' show translationMarker;
+import '../data/reading_repository.dart'
+    show splitParagraphs, translationMarker;
 import 'ai_config.dart';
 import 'news_source.dart';
 import 'reading_generator.dart' show GenerationException;
+import 'reading_vocab.dart';
 
 /// 一篇待发布的外刊。
 class DailyPostDraft {
@@ -25,6 +27,7 @@ class DailyPostDraft {
     required this.sortOrder,
     this.warnings = const [],
     this.tag = 'NEWS',
+    this.vocab = '',
   });
 
   final String id;
@@ -40,6 +43,9 @@ class DailyPostDraft {
   /// 左上角标签：NEWS / DID YOU KNOW / ON THIS DAY / FEATURE。
   final String tag;
 
+  /// 每段重点词/短语的 JSON 数组。
+  final String vocab;
+
   /// 事实自查留下的提醒；为空表示没发现问题。
   final List<String> warnings;
 
@@ -54,6 +60,7 @@ class DailyPostDraft {
     'source': source,
     'sort_order': sortOrder,
     'tag': tag,
+    'vocab': vocab,
   };
 }
 
@@ -155,6 +162,7 @@ class DailyPostGenerator {
       sortOrder: draft.sortOrder,
       warnings: issues,
       tag: draft.tag,
+      vocab: draft.vocab,
     );
   }
 
@@ -179,6 +187,7 @@ class DailyPostGenerator {
 4. 语言自然，句子长短交替，不用冷僻词；不出现材料里没有的真实人物。
 5. summary 是一句英文摘要（不超过 30 词）。
 6. 不要照抄原文，用自己的话改写。
+7. 另从每段挑 1–3 个重点词或短语（考研高频或影响理解的词，跳过 the/is 等基础词），写入 key_words：paragraph 从 1 开始，word 必须是正文里的原词或原短语，meaning 写中文语境义，type 写 word 或 phrase。
 
 素材来源：${news.sourceName}
 素材标题：${news.title}
@@ -186,7 +195,7 @@ class DailyPostGenerator {
 ${news.content}
 $avoid
 JSON：
-{"title":"英文标题","summary":"英文摘要","body":"正文（段落之间空一行）","translations":["第一段中文","第二段中文", ...]}
+{"title":"英文标题","summary":"英文摘要","body":"正文（段落之间空一行）","translations":["第一段中文","第二段中文", ...],"key_words":[{"paragraph":1,"word":"...","meaning":"中文语境义","type":"word"}]}
 $_commonRules'''
         : '''
 你是外刊编辑。请根据下面这条真实新闻，改写一篇适合中国学生做每日阅读的英文短新闻。
@@ -202,6 +211,7 @@ $_commonRules'''
 8. 语言自然，句子长短交替，不用冷僻词；不出现材料里没有的真实人物。
 9. summary 是一句英文摘要（不超过 30 词）。
 10. 不要照抄原文段落，用自己的话改写。
+11. 另从每段挑 1–3 个重点词或短语（考研高频或影响理解的词，跳过 the/is 等基础词），写入 key_words：paragraph 从 1 开始，word 必须是正文里的原词或原短语，meaning 写中文语境义，type 写 word 或 phrase。
 
 新闻来源：${news.sourceName}
 原标题：${news.title}
@@ -209,7 +219,7 @@ $_commonRules'''
 ${news.content}
 $avoid
 JSON：
-{"title":"英文标题","summary":"英文摘要","body":"正文（段落之间空一行）","translations":["第一段中文","第二段中文", ...]}
+{"title":"英文标题","summary":"英文摘要","body":"正文（段落之间空一行）","translations":["第一段中文","第二段中文", ...],"key_words":[{"paragraph":1,"word":"...","meaning":"中文语境义","type":"word"}]}
 $_commonRules''';
     final content = await _request(
       prompt,
@@ -235,6 +245,7 @@ $_commonRules''';
     final withTranslation = translations.isEmpty
         ? body
         : '$body$translationMarker${jsonEncode(translations)}';
+    final vocab = _sanitizeKeyWords(payload['key_words'], body);
     return DailyPostDraft(
       id: id ?? _uuid.v4(),
       day: day ?? _today(),
@@ -246,7 +257,52 @@ $_commonRules''';
       source: news.sourceWithUrl,
       sortOrder: index,
       tag: news.tag,
+      vocab: vocab,
     );
+  }
+
+  String _sanitizeKeyWords(Object? raw, String body) {
+    if (raw is! List) return '';
+    final paragraphs = splitParagraphs(body);
+    if (paragraphs.isEmpty) return '';
+    final result = <KeyWordItem>[];
+    final perParagraph = <int, int>{};
+    final seen = <String>{};
+    for (final item in raw) {
+      if (item is! Map) continue;
+      final paragraph = (item['paragraph'] as num?)?.toInt();
+      final word = (item['word'] ?? '').toString().trim();
+      final meaning = (item['meaning'] ?? '').toString().trim();
+      if (paragraph == null ||
+          paragraph < 1 ||
+          paragraph > paragraphs.length ||
+          word.isEmpty ||
+          meaning.isEmpty) {
+        continue;
+      }
+      final index = paragraph - 1;
+      final text = paragraphs[index];
+      final lowerText = text.toLowerCase();
+      final lowerWord = word.toLowerCase();
+      final matched = lowerText.contains(lowerWord);
+      if (!matched) continue;
+      if ((perParagraph[index] ?? 0) >= 4) continue;
+      final key = '$index:$lowerWord';
+      if (!seen.add(key)) continue;
+      perParagraph[index] = (perParagraph[index] ?? 0) + 1;
+      result.add(
+        KeyWordItem(
+          paragraph: index,
+          word: word,
+          meaning: meaning,
+          type: (item['type'] ?? 'word').toString() == 'phrase'
+              ? 'phrase'
+              : 'word',
+        ),
+      );
+      if (result.length >= 16) break;
+    }
+    return encodeKeyWords(result);
   }
 
   Future<List<String>> _factCheck(
