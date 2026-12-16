@@ -517,25 +517,60 @@ class _ForumNicknameCardState extends State<ForumNicknameCard> {
         final signedIn = controller.signedIn;
         final nickname = controller.forumNickname;
         return Card(
-          child: ListTile(
-            leading: const Icon(Icons.badge_outlined),
-            title: const Text('论坛昵称'),
-            subtitle: Text(
-              !signedIn
-                  ? '登录后可查看和修改回声论坛昵称'
-                  : _loading && nickname == null
-                  ? '正在读取…'
-                  : nickname == null
-                  ? '还没有昵称，点击设置'
-                  : '回声和主页显示为：$nickname\n2–16 个字，不能与别人重名',
-            ),
-            isThreeLine: signedIn && nickname != null,
-            trailing: signedIn
-                ? TextButton(
-                    onPressed: _edit,
-                    child: Text(nickname == null ? '设置' : '修改'),
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.card),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(
+                      Icons.badge_outlined,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      '论坛昵称',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const Spacer(),
+                    if (signedIn)
+                      TextButton(
+                        onPressed: _edit,
+                        child: Text(nickname == null ? '设置' : '修改'),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                if (!signedIn)
+                  Text(
+                    '登录后可查看和修改回声论坛昵称',
+                    style: Theme.of(context).textTheme.bodySmall,
                   )
-                : null,
+                else if (_loading && nickname == null)
+                  Text('正在读取…', style: Theme.of(context).textTheme.bodySmall)
+                else if (nickname == null)
+                  Text(
+                    '还没有昵称，点击设置',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  )
+                else ...[
+                  Text('回声和主页显示为', style: Theme.of(context).textTheme.bodySmall),
+                  const SizedBox(height: 2),
+                  Text(
+                    nickname,
+                    style: Theme.of(
+                      context,
+                    ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '2–16 个字，不能与别人重名',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
+              ],
+            ),
           ),
         );
       },

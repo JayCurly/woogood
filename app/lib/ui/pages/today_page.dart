@@ -263,6 +263,8 @@ class _ExternalCard extends StatelessWidget {
     final todays = posts.where((post) => post.day == today).toList()
       ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
     final read = todays.where((post) => post.isRead).length;
+    final newsCount = todays.where((post) => post.isNews).length;
+    final featureCount = todays.length - newsCount;
     final lead = todays.isEmpty ? null : todays.first;
     final scheme = Theme.of(context).colorScheme;
 
@@ -319,7 +321,11 @@ class _ExternalCard extends StatelessWidget {
               Row(
                 children: [
                   Text(
-                    '新闻 3 篇 · 故事 1 篇',
+                    todays.isEmpty
+                        ? '新闻与栏目每日更新'
+                        : featureCount > 0
+                            ? '新闻 $newsCount 篇 · 栏目 $featureCount 篇'
+                            : '新闻 $newsCount 篇',
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                   const Spacer(),
