@@ -9,11 +9,11 @@
 - 当前最新（Latest）：<https://github.com/JayCurly/woogood/releases/tag/v1.5.0>
   （正式版，arm64 25.08 MB / armeabi-v7a 23.15 MB，versionCode 2031 / 1031）
 - 当前测试版：<https://github.com/JayCurly/woogood/releases/tag/v1.5.1-beta.11>
-  （Pre-release，APK 大小与 versionCode 待构建后确认）
+  （Pre-release，arm64 25.64 MB / armeabi-v7a 23.71 MB，versionCode 2042 / 1042）
 - 上一测试版：`1.5.1-beta.10+41`
-- Windows：待构建 `app/build/windows/x64/runner/Release/Wengu.exe`（1.5.1-beta.11）
-- Edge Function：`free-generate` v16、`news-feed` v6
-- 云端迁移：13 `admin-config`、14 `feedback`、15 `vocab`、16 `forum`、17 `forum-v2`、18 `nickname-unique`、19 `forum-topic` 已执行；本地 schemaVersion 18
+- Windows：已构建 `app/build/windows/x64/runner/Release/Wengu.exe`（1.5.1-beta.11）
+- Edge Function：`free-generate` v17、`news-feed` v6、`forum-topic-auto` v1
+- 云端迁移：13 `admin-config`、14 `feedback`、15 `vocab`、16 `forum`、17 `forum-v2`、18 `nickname-unique`、19 `forum-topic`、20 `forum-topics-rewards` 已执行；本地 schemaVersion 18
 - 签名：发布密钥 `CN=Wengu, OU=Personal, O=Wengu, L=Beijing, ST=Beijing, C=CN`
 - GitHub 仓库：<https://github.com/JayCurly/woogood>（已推送，`main` 跟踪 `origin/main`）
 
@@ -57,6 +57,7 @@
 18. [ ] 真机验证 beta.8：手机收藏独立页与右上角书签、练习/回声标题、发帖完整编辑与编辑重生成建议、收藏「最新/精华/收藏」、评论点赞、收藏展开全文、整套题/作文快照、积分电池与发帖/互动奖励、发布者新配置项。
 19. [ ] 真机验证 beta.9：练习界面唯一收藏按钮、收藏「练习」分类、写作整套收藏、外刊收藏中文翻译、论坛收藏译文/评论与刷新快照、免费积分问号规则弹窗、查词与单词收藏/批量加入复习、收藏单词自动入队开关、论坛昵称查重与注销释放昵称。
 20. [ ] 真机验证 beta.10：中文意思查英文单词、帖子列表发布时间+已编辑与详情编辑时间、精简后的新手引导/设置说明、单词收藏页入队状态小字。
+21. [ ] 真机验证 beta.11：词典标签导入、今日话题在回声列表第一项/主页卡片、发布者管理话题编辑/生成/删除/自动开关与 `forum-topic-auto` 定时任务、发帖带今日话题标签与收藏文末展示、给别人帖子点赞/评论双向互动奖励、外刊补充维基百科栏目。
 
 ## 已知问题与限制
 
@@ -82,7 +83,8 @@
 - 帖子话题标签：`forum_posts` 增加 `topic_day`/`topic_text`；发帖编辑页可选择「带上今日话题标签」（从今日话题点「写一帖」默认勾选），帖子列表/详情显示话题；收藏快照保存话题文本，在收藏全文页文末与复制文本中展示。
 - 互动奖励双向：给别人帖子点赞/评论时，帖子作者和操作者各获得一次互动奖励；沿用同人同内容去重、每日次数上限和电池容量限制。
 - 外刊维基百科栏目修复：排查发现 `news-feed` 当前能返回 3 个 Wikipedia 栏目，12-17 缺少栏目应是发布当时 Wikimedia 抓取暂时为空而被静默跳过；`publishExternalPosts` 增加栏目缺失重试和明确的失败提示（不再悄悄只发新闻），发布者管理新增「补充维基百科栏目」按钮，可单独补齐某天缺失的栏目。
-- 测试：`flutter analyze` 通过，新增 collection_test 标签导入用例；`flutter test -j 1` 53 项全过。云端部署与构建记录待补。
+- 测试：`flutter analyze` 通过，新增 collection_test 标签导入用例；`flutter test -j 1` 53 项全过；APK split（arm64 25.64 MB / arm32 23.71 MB，versionCode 2042 / 1042）与 Windows release 构建完成；已发布 Pre-release `v1.5.1-beta.11`，Latest 仍为 `v1.5.0`。
+- 云端迁移 20 已执行：`pg_cron` + `pg_net` 已启用，定时任务 `forum-daily-topic-auto`（UTC 16:05 / 北京时间 00:05）active；`free-generate` v17 与 `forum-topic-auto` v1 已部署并实测今日缓存、明日生成和自动函数；互动双向奖励 SQL 实测生成 `given_post_like` / `given_post_comment` 事件，测试数据已清理。外刊维基栏目补充功能待真机验证。
 
 ### 2026-12-16（1.5.1-beta.10：中文查词、帖子时间、引导与说明精简）
 
