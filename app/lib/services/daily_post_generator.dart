@@ -187,7 +187,7 @@ class DailyPostGenerator {
 4. 语言自然，句子长短交替，不用冷僻词；不出现材料里没有的真实人物。
 5. summary 是一句英文摘要（不超过 30 词）。
 6. 不要照抄原文，用自己的话改写。
-7. 另从每段挑 1–3 个重点词或短语（考研高频或影响理解的词，跳过 the/is 等基础词），写入 key_words：paragraph 从 1 开始，word 必须是正文里的原词或原短语，meaning 写中文语境义，type 写 word 或 phrase。
+7. 另从每段挑 2–4 个重点词或短语（考研/四六级高频或影响理解的词，跳过 the/is 等基础词），写入 key_words：paragraph 从 1 开始，word 必须逐字照抄正文里的连续原词或原短语（保持大小写和拼写一致），meaning 写中文语境义，type 写 word 或 phrase。
 
 素材来源：${news.sourceName}
 素材标题：${news.title}
@@ -211,7 +211,7 @@ $_commonRules'''
 8. 语言自然，句子长短交替，不用冷僻词；不出现材料里没有的真实人物。
 9. summary 是一句英文摘要（不超过 30 词）。
 10. 不要照抄原文段落，用自己的话改写。
-11. 另从每段挑 1–3 个重点词或短语（考研高频或影响理解的词，跳过 the/is 等基础词），写入 key_words：paragraph 从 1 开始，word 必须是正文里的原词或原短语，meaning 写中文语境义，type 写 word 或 phrase。
+11. 另从每段挑 2–4 个重点词或短语（考研/四六级高频或影响理解的词，跳过 the/is 等基础词），写入 key_words：paragraph 从 1 开始，word 必须逐字照抄正文里的连续原词或原短语（保持大小写和拼写一致），meaning 写中文语境义，type 写 word 或 phrase。
 
 新闻来源：${news.sourceName}
 原标题：${news.title}
@@ -271,7 +271,10 @@ $_commonRules''';
     for (final item in raw) {
       if (item is! Map) continue;
       final paragraph = (item['paragraph'] as num?)?.toInt();
-      final word = (item['word'] ?? '').toString().trim();
+      final word = (item['word'] ?? '')
+          .toString()
+          .trim()
+          .replaceAll(RegExp(r'^[\s"“”.,;:!?]+|[\s"“”.,;:!?]+$'), '');
       final meaning = (item['meaning'] ?? '').toString().trim();
       if (paragraph == null ||
           paragraph < 1 ||
@@ -286,7 +289,7 @@ $_commonRules''';
       final lowerWord = word.toLowerCase();
       final matched = lowerText.contains(lowerWord);
       if (!matched) continue;
-      if ((perParagraph[index] ?? 0) >= 4) continue;
+      if ((perParagraph[index] ?? 0) >= 5) continue;
       final key = '$index:$lowerWord';
       if (!seen.add(key)) continue;
       perParagraph[index] = (perParagraph[index] ?? 0) + 1;

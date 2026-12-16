@@ -5,13 +5,13 @@
 
 ## 当前版本
 
-- 源码版本：`1.5.1-beta.4+35`（测试版：外刊朗读修复、发音缓存、分享、外刊精读）
+- 源码版本：`1.5.1-beta.5+36`（测试版：发音统一、精读整改、分享文案、README 重写）
 - 当前最新（Latest）：<https://github.com/JayCurly/woogood/releases/tag/v1.5.0>
   （正式版，arm64 25.08 MB / armeabi-v7a 23.15 MB，versionCode 2031 / 1031）
-- 当前测试版：<https://github.com/JayCurly/woogood/releases/tag/v1.5.1-beta.4>
-  （Pre-release，arm64 25.27 MB / armeabi-v7a 23.34 MB，versionCode 2035 / 1035）
-- 上一测试版：`1.5.1-beta.3+34`
-- Windows：已构建 `app/build/windows/x64/runner/Release/Wengu.exe`（1.5.1-beta.4）
+- 当前测试版：<https://github.com/JayCurly/woogood/releases/tag/v1.5.1-beta.5>
+  （Pre-release，arm64 25.27 MB / armeabi-v7a 23.34 MB，versionCode 2036 / 1036）
+- 上一测试版：`1.5.1-beta.4+35`
+- Windows：已构建 `app/build/windows/x64/runner/Release/Wengu.exe`（1.5.1-beta.5）
 - Edge Function：`free-generate` v10、`news-feed` v6
 - 云端迁移：13 `admin-config`、14 `feedback`、15 `vocab` 已执行；本地 schemaVersion 18
 - 签名：发布密钥 `CN=Wengu, OU=Personal, O=Wengu, L=Beijing, ST=Beijing, C=CN`
@@ -51,6 +51,7 @@
 12. [ ] 真机验证 beta.2：短新闻正文过滤、DW/NPR/ScienceDaily 轮换、最终提示自动消失、双语段落划词批注。
 13. [ ] 真机验证 beta.3：新词发音、外刊整篇朗读、外刊每日提醒、0 积分提示、意见反馈与每天一次奖励、发布者查看反馈。
 14. [ ] 真机验证 beta.4：朗读暂停/继续与进度条、退出页面停止、单词发音缓存加速、分享面板、外刊精读（本段生词/重点词）。
+15. [ ] 真机验证 beta.5：发音是否始终为同一有道音色、精读按钮与内联高亮、分享文案与 README。
 
 ## 已知问题与限制
 
@@ -64,8 +65,21 @@
 - **同步不是实时**：启动后异步同步一次，界面没有后台轮询。
 - **AI 功能**：依赖用户自备的 OpenAI 兼容接口；默认每日限额 1 次。
 - **构建警告**：`flutter_tts` 仍使用 Kotlin Gradle Plugin，未来 Flutter 版本可能拒绝构建。
+- **多设备同步冲突（暂缓）**：同步是「先推后拉、后写覆盖」，且只在启动/切回前台/每 10 分钟同步；多设备交叉复习同一批词可能互相覆盖进度，手机 61 / 电脑 52 的情况已复现，用户决定先不管；以后改为拉取优先、按 `updated_at` 合并并进入练习页同步。
 
 ## 最近会话记录
+
+### 2026-12-16（1.5.1-beta.5：发音统一、精读整改、分享文案、README）
+
+- 发音统一：`PronunciationService.speak` 不再先用 TTS；缓存未命中时静默下载有道音频后再播，只有离线/失败才回退 TTS；
+  词库页预加载前 20 个词，复习页仍预加载当前词。
+- 精读整改：阅读页元信息行加入紧凑的「精读/收起」按钮；开启后重点词和生词在正文内联高亮
+  （`AnnotatedText` 支持 `TextHighlight`，生词琥珀色、重点词暖色底），段落下保留小标签和点词看语境义/加入生词本；
+  旧文章不补全，只显示个人生词；移除离线词典兜底代码；AI 生成要求每段 2–4 个并逐字照抄原文，校验时清理词两端标点、每段上限 5 个。
+- 分享文案改为「英语学习 App，支持四六级、考研英一/英二，可切换难度」。
+- README 重写：更新功能列表、免费积分/外刊/朗读/提醒/反馈、安装、数据隐私与文档索引。
+- 同步冲突暂缓：确认两端同一账号，手机与电脑交叉复习导致进度不一致；用户决定先不管，已记入已知问题。
+- 验证：`flutter analyze` 通过，`flutter test -j 1` 45 项全过；APK split（arm64 25.27 MB / arm32 23.34 MB）与 Windows 构建完成。
 
 ### 2026-12-16（1.5.1-beta.4：朗读修复、发音缓存、分享、外刊精读）
 

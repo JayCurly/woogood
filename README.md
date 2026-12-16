@@ -1,47 +1,65 @@
 # 温故 · WooGood
 
-个人自用的考研英语学习应用。Android 和 Windows 共用一套 Flutter 代码，数据默认只存在本机，
-可选通过 Supabase 在手机和电脑之间同步。
+一个面向大学英语四六级、考研英语（英语一 / 英语二）的个人学习 App：错词复习 + AI 阅读/写作 + 每日外刊，Android 和 Windows 共用一套 Flutter 代码。
 
-> 这是一个自用项目，不是面向大众的商业产品。功能和数据结构会随个人学习需求调整。
+不登录也能离线使用；登录后可使用内置云同步、免费积分和反馈奖励。AI 是可选能力，既可以填写自己的 OpenAI 兼容接口，也可以使用发布者提供的每日免费积分。
 
 ## 功能
 
-- **错词导入**：导入扇贝每日快照生成的 CSV，同一「日期 + 单词」重复导入不会重复累计。
-- **离线词库**：ECDICT 精简词库兜底，扇贝释义按词性分行，含英/美音标和发音。
-- **FSRS 复习**：忘记 / 困难 / 良好 / 简单四档评分，按记忆保持率安排复习。
-- **每日计划**：按时间或任务量生成当天的复习和新词。
-- **阅读理解**：AI 生成文章和题目，支持阅读、完形填空、七选五。
-- **写作素材**：AI 生成话题、范文、好词好句，可隐藏范文自测。
-- **收藏与批注**：单词、好词好句、文章、题目统一收藏；阅读和范文支持高亮/下划线。
-- **学习统计**：近 14 天复习量、正确率、高频错词。
-- **云同步**：手机和电脑共用一份数据，离线可用，联网后增量同步。
-- **应用内更新**：设置页检查新版本，下载并调起系统安装器。
-- **外观**：多套主题、字体缩放、可调整的底部导航顺序；开屏动画按当前主题显示对应的脸（温 / 故 / Woo / Good）。桌面图标固定为单色象牙白，不随主题变。
+- **错词与复习**
+  - 通过扇贝 API Key 自动拉取每天不认识的词，也支持导入扇贝 CSV、手动添加、阅读中收藏生词。
+  - 内置 ECDICT 离线词库（音标、释义、词性）；复习时三档自评（不认识 / 模糊 / 认识），FSRS 安排复习。
+  - 每日计划可按时间或任务量设置，支持新词上限、背词顺序、复习历史与错题回收站。
+- **发音**
+  - 单词英/美发音统一使用在线发音并缓存到本机，复习页和词库页提前预加载，点喇叭更快；离线时回退系统 TTS。
+  - 外刊支持整篇朗读（Android），分段朗读、暂停/继续、进度条，退出页面自动停止。
+- **每日外刊**
+  - 新闻来自 BBC、The Guardian、DW、NPR、ScienceDaily、CGTN，栏目来自 Wikipedia（特色条目 / 你知道吗 / 历史上的今天）。
+  - 每篇带来源、原文链接、逐段中文翻译；支持划词、高亮/下划线、复制、收藏和生词本。
+  - 发布者可以提前看到明天内容，支持长按删除 / 重新生成；外刊每天 5 篇新闻 + 1 篇栏目可在发布者管理里调整。
+  - 精读模式可查看本段生词（匹配自己的错词库）和 AI 预生成的本段重点词 / 短语。
+- **练习与写作**
+  - AI 生成阅读理解、完形填空、七选五，按四级 / 六级 / 英语二 / 英语一难度出题。
+  - 阅读生成拆分为「全文+翻译」和「题目+解析」，校验入库后才扣积分。
+  - 写作素材（话题、范文、好词好句），范文可隐藏自测。
+  - 历史文章与题目可回看，支持文章难度标签。
+- **收藏与批注**
+  - 收藏单词、好词好句、文章、题目；支持长按多选、批量删除、按分类筛选。
+  - 阅读、范文和外刊正文可高亮、下划线、写笔记；批注随账号同步。
+- **统计、提醒与外观**
+  - 14 天复习量、正确率、高频错词、每日学习时间表。
+  - 每日提醒：单词复习、阅读练习、写作素材、外刊；Android 走系统通知，Windows 在 App 内提醒（电脑端还可选择到点自动生成阅读/写作）。
+  - 四套主题（温 / 故 / Woo / Good）、字体缩放、手机底部导航长按拖拽排序、Windows 字体适配。
+- **免费积分与反馈**
+  - 登录后每天有免费积分，阅读/写作 5 分、补词 1 分/词；不够再用自己的 AI Key。积分参数由发布者在云端配置，当天立即生效。
+  - 设置里可发送意见反馈，发布者可在发布者管理中查看；成功反馈可按配置奖励当天积分（每天最多 1 次）。
+  - 设置 → 数据与关于 → 分享给同学。
+- **账号、同步与更新**
+  - 游客数据只保存在本机；登录后每个账号本机独立分库，启动、切回前台和前台每 10 分钟自动同步，也支持手动同步。
+  - App 内检查 GitHub Releases 更新并下载 APK；正式版 / 测试版通道自动识别。
 
 ## 平台
 
 | 平台 | 要求 |
 |---|---|
-| Android | 8.0（API 26）及以上；arm64 或 arm32 |
+| Android | 8.0（API 26）及以上，arm64 或 arm32 |
 | Windows | Windows 10/11 x64，自行构建 |
 
 ## 安装
 
 ### Android
 
-1. 到 [Releases](https://github.com/JayCurly/woogood/releases) 下载最新版：
-   - 绝大多数手机：`app-arm64-v8a-release.apk`
-   - 较老的 32 位设备：`app-armeabi-v7a-release.apk`
-2. 点击安装，首次会提示「未知来源」，允许一次即可。
-3. 之后可以直接在 App 内「设置 → 软件更新」升级，不必再手动传 APK。
+1. 到 [Releases](https://github.com/JayCurly/woogood/releases) 下载最新 APK：
+   - 绝大多数手机选 `app-arm64-v8a-release.apk`
+   - 较老的 32 位设备选 `app-armeabi-v7a-release.apk`
+2. 首次安装按系统提示允许「安装未知来源应用」。
+3. 后续在 App 内「设置 → 数据与关于 → 软件更新」检查和升级。
 
-升级会保留本地数据。前提是 `applicationId` 和签名不变，详见
-[`docs/update-guide.md`](docs/update-guide.md)。
+正式版请在 Releases 中选择 Latest；测试版会标记 Pre-release，可在设置里开启测试通道。
 
 ### Windows
 
-仓库暂不提供 Windows 安装包，需要从源码构建：
+目前不提供 Windows 安装包，需要源码构建：
 
 ```powershell
 cd app
@@ -49,57 +67,61 @@ flutter pub get
 flutter build windows --release
 ```
 
-产物在 `app/build/windows/x64/runner/Release/`，运行 `Wengu.exe`。
+产物位于 `app/build/windows/x64/runner/Release/`，运行其中的 `Wengu.exe`。
 
 ## 从源码运行
 
-环境要求：Flutter 3.50+（Dart 3.14+）、Android SDK、Visual Studio 2022（桌面 C++ 工作负载）。
+需要 Flutter 3.50+（Dart 3.14+）、Android SDK、Visual Studio 2022（含 C++ 桌面工作负载）。
 
 ```powershell
 cd app
 flutter pub get
-dart run build_runner build --delete-conflicting-outputs
+dart run build_runner build
 flutter run -d windows      # 或 flutter run -d <android-device>
 ```
 
-常用检查：
+检查：
 
 ```powershell
 flutter analyze
-flutter test
+flutter test -j 1
 flutter build apk --release --split-per-abi
 ```
 
-更细的环境、命令和常见坑见 [`docs/development.md`](docs/development.md)。
+更多开发信息、目录结构、常见坑见 [`docs/development.md`](docs/development.md)。
 
 ## 数据与隐私
 
-- 单词、复习记录、文章、收藏等默认保存在本机 SQLite，不上传。
-- 云同步是可选功能，需要自己填 Supabase 地址和 publishable key；开启后只同步业务数据。
-- 扇贝 API Key、Supabase 密钥、AI Key 都只存在本机 `shared_preferences`，不写入代码。
-- AI 功能请求的是你自己配置的 OpenAI 兼容接口，Key 由你提供。
-- 没有埋点、统计或任何遥测。
+- 错词、复习记录、收藏、批注、文章、设置默认保存在本机 SQLite。
+- 不登录只在本机保存；登录后使用内置 Supabase 服务器进行跨设备同步（也可在设置里改用自己的 Supabase 项目）。云端按账号 RLS 隔离，外刊内容所有人共享只读，发布者管理仅发布者账号可见。
+- 扇贝 API Key、AI Key 只保存在本机 `shared_preferences`，不上传代码仓库，不写入代码；内置 Supabase publishable key 仅用于连接内置服务器。
+- AI 生成可选择：
+  - 免费积分：由 Edge Function 代理发布者的 AI 接口，普通用户拿不到 Key，消耗每日积分；
+  - 自己的 Key：在自己的设备上直接调用 OpenAI 兼容接口，不经过发布者。
+- 意见反馈内容会存入云端供发布者查看；没有广告、埋点或第三方统计。
+- 备份：关闭 App 后复制应用私有目录下的 SQLite 文件即可；换机请优先使用同账号云同步。
 
 ## 文档
 
-| 文档 | 内容 |
+| 文档 | 用途 |
 |---|---|
-| [`docs/status.md`](docs/status.md) | 当前进度、已知问题、下一步 |
-| [`docs/development.md`](docs/development.md) | 环境、命令、约定、常见坑 |
-| [`docs/architecture.md`](docs/architecture.md) | 分层、数据流、关键决策 |
+| [`docs/status.md`](docs/status.md) | 当前进度、版本、已知问题与下一步 |
+| [`docs/development.md`](docs/development.md) | 环境、命令、约定与常见坑 |
+| [`docs/architecture.md`](docs/architecture.md) | 分层、数据流与关键决策 |
 | [`docs/database.md`](docs/database.md) | 本地表、云端表、迁移与同步 |
+| [`docs/reading-types.md`](docs/reading-types.md) | 阅读题型、出题规则与翻译存储 |
 | [`docs/update-guide.md`](docs/update-guide.md) | 应用内更新与发版 |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | 贡献方式 |
-| [`SECURITY.md`](SECURITY.md) | 安全问题上报与密钥管理 |
+| [`SECURITY.md`](SECURITY.md) | 安全与漏洞报告 |
 
-## 第三方
+## 致谢
 
-- [ECDICT](https://github.com/skywind3000/ECDICT)：离线词库，MIT 许可，许可证随词库打包。
-- [FSRS](https://pub.dev/packages/fsrs)：间隔重复调度。
+- [ECDICT](https://github.com/skywind3000/ECDICT)：离线词库，MIT 协议，许可证随词库一起分发。
+- [FSRS](https://pub.dev/packages/fsrs)：间隔重复调度算法。
 - [Flutter](https://flutter.dev)：跨平台框架。
 
 ## 许可证
 
 MIT License，见 [LICENSE](LICENSE)。
 
-第三方资源遵循各自许可证，详见上一节与 `app/assets/dictionary/ECDICT-LICENSE.txt`。
+第三方词库遵循其原始许可证，详见 `app/assets/dictionary/ECDICT-LICENSE.txt`。

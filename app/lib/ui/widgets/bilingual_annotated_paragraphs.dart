@@ -18,6 +18,7 @@ class BilingualAnnotatedParagraphs extends StatefulWidget {
     required this.onClear,
     this.onLookup,
     this.footerBuilder,
+    this.highlightsBuilder,
     this.translateAll = false,
     this.fontSize = 16.5,
     this.height = 1.9,
@@ -41,6 +42,8 @@ class BilingualAnnotatedParagraphs extends StatefulWidget {
   final Future<void> Function(String word)? onLookup;
   final Widget? Function(BuildContext context, int index, ParagraphSpan span)?
   footerBuilder;
+  final List<TextHighlight> Function(int index, ParagraphSpan span)?
+  highlightsBuilder;
 
   @override
   State<BilingualAnnotatedParagraphs> createState() =>
@@ -112,6 +115,8 @@ class _BilingualAnnotatedParagraphsState
                 child: AnnotatedText(
                   text: span.text,
                   annotations: _localAnnotations(span),
+                  highlights:
+                      widget.highlightsBuilder?.call(index, span) ?? const [],
                   fontSize: widget.fontSize,
                   height: widget.height,
                   onAnnotate: (start, end, text, style) => widget.onAnnotate(

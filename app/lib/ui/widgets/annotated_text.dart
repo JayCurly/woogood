@@ -5,6 +5,20 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/annotations_repository.dart';
 
+enum TextHighlightKind { unknownWord, keyWord }
+
+class TextHighlight {
+  const TextHighlight({
+    required this.start,
+    required this.end,
+    required this.kind,
+  });
+
+  final int start;
+  final int end;
+  final TextHighlightKind kind;
+}
+
 /// 可批注的正文：选中文字后自动浮出图标工具栏，不需要右键。
 class AnnotatedText extends StatefulWidget {
   const AnnotatedText({
@@ -17,10 +31,12 @@ class AnnotatedText extends StatefulWidget {
     required this.onCollect,
     required this.onClear,
     this.onLookup,
+    this.highlights = const [],
   });
 
   final String text;
   final List<AnnotationItem> annotations;
+  final List<TextHighlight> highlights;
   final double fontSize;
   final double height;
   final Future<void> Function(
@@ -95,40 +111,100 @@ class _AnnotatedTextState extends State<AnnotatedText> {
 
   List<InlineSpan> _buildSpans(BuildContext context, TextStyle baseStyle) {
     final scheme = Theme.of(context).colorScheme;
-    final spans = <InlineSpan>[];
+    final length = widget.text.length;
     final ordered = [...widget.annotations]
       ..sort((left, right) => left.start.compareTo(right.start));
-    var cursor = 0;
-
-    void addPlain(int start, int end) {
-      if (end > start) {
-        spans.add(TextSpan(text: widget.text.substring(start, end)));
+    final highlights = widget.highlights
+        .where((item) => item.end > item.start)
+        .toList();
+    if (highlights.isEmpty) {
+      final spans = <InlineSpan>[];
+      var cursor = 0;
+      void addPlain(int start, int end) {
+        if (end > start) {
+          spans.add(TextSpan(text: widget.text.substring(start, end)));
+        }
       }
+
+      for (final item in ordered) {
+        final start = item.start.clamp(0, length);
+        final end = item.end.clamp(0, length);
+        if (end <= start) continue;
+        final visibleStart = math.max(start, cursor);
+        if (visibleStart >= end) continue;
+        addPlain(cursor, visibleStart);
+        final style = item.style == AnnotationStyle.highlight
+            ? TextStyle(
+                backgroundColor: scheme.primary.withValues(alpha: 0.18),
+                color: scheme.onSurface,
+              )
+            : TextStyle(
+                decoration: TextDecoration.underline,
+                decorationColor: scheme.secondary,
+                decorationThickness: 2,
+              );
+        spans.add(
+          TextSpan(text: widget.text.substring(visibleStart, end), style: style),
+        );
+        cursor = end;
+      }
+      addPlain(cursor, length);
+      return spans;
     }
 
+    final cuts = <int>{0, length};
     for (final item in ordered) {
-      final start = item.start.clamp(0, widget.text.length);
-      final end = item.end.clamp(0, widget.text.length);
-      if (end <= start) continue;
-      final visibleStart = math.max(start, cursor);
-      if (visibleStart >= end) continue;
-      addPlain(cursor, visibleStart);
-      final style = item.style == AnnotationStyle.highlight
-          ? TextStyle(
-              backgroundColor: scheme.primary.withValues(alpha: 0.18),
-              color: scheme.onSurface,
-            )
-          : TextStyle(
-              decoration: TextDecoration.underline,
-              decorationColor: scheme.secondary,
-              decorationThickness: 2,
-            );
-      spans.add(
-        TextSpan(text: widget.text.substring(visibleStart, end), style: style),
-      );
-      cursor = end;
+      cuts.add(item.start.clamp(0, length));
+      cuts.add(item.end.clamp(0, length));
     }
-    addPlain(cursor, widget.text.length);
+    for (final item in highlights) {
+      cuts.add(item.start.clamp(0, length));
+      cuts.add(item.end.clamp(0, length));
+    }
+    final points = cuts.toList()..sort();
+
+    TextStyle? styleFor(int start, int end) {
+      for (final item in ordered) {
+        if (item.start <= start && item.end >= end) {
+          return item.style == AnnotationStyle.highlight
+              ? TextStyle(
+                  backgroundColor: scheme.primary.withValues(alpha: 0.18),
+                  color: scheme.onSurface,
+                )
+              : TextStyle(
+                  decoration: TextDecoration.underline,
+                  decorationColor: scheme.secondary,
+                  decorationThickness: 2,
+                );
+        }
+      }
+      for (final item in highlights) {
+        if (item.start <= start && item.end >= end) {
+          return item.kind == TextHighlightKind.unknownWord
+              ? const TextStyle(
+                  backgroundColor: Color(0x38F59E0B),
+                  fontWeight: FontWeight.w600,
+                )
+              : TextStyle(
+                  backgroundColor: scheme.tertiary.withValues(alpha: 0.16),
+                );
+        }
+      }
+      return null;
+    }
+
+    final spans = <InlineSpan>[];
+    for (var index = 0; index < points.length - 1; index++) {
+      final start = points[index];
+      final end = points[index + 1];
+      if (end <= start) continue;
+      spans.add(
+        TextSpan(
+          text: widget.text.substring(start, end),
+          style: styleFor(start, end),
+        ),
+      );
+    }
     return spans;
   }
 

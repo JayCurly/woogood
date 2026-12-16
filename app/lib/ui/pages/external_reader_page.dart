@@ -38,8 +38,6 @@ class _ExternalReaderPageState extends State<ExternalReaderPage> {
   var _intensive = false;
   late final ArticleSpeechController _speech;
   late final List<KeyWordItem> _keyWords;
-  Map<int, List<KeyWordItem>> _localKeyWords = const {};
-  var _loadingLocalVocab = false;
   String? _shownSpeechError;
 
   String _sourceLabel(String source) {
@@ -77,32 +75,8 @@ class _ExternalReaderPageState extends State<ExternalReaderPage> {
     widget.controller.markExternalRead(_post.id);
   }
 
-  Future<void> _toggleIntensive() async {
+  void _toggleIntensive() {
     setState(() => _intensive = !_intensive);
-    if (_intensive && _keyWords.isEmpty) {
-      await _loadLocalVocab();
-    }
-  }
-
-  Future<void> _loadLocalVocab() async {
-    if (_loadingLocalVocab || _localKeyWords.isNotEmpty) return;
-    _loadingLocalVocab = true;
-    final spans = splitParagraphSpans(parseArticleBody(_post.body).body);
-    final result = <int, List<KeyWordItem>>{};
-    for (var index = 0; index < spans.length; index++) {
-      final items = await extractLocalKeyWords(
-        paragraphIndex: index,
-        paragraph: spans[index].text,
-        lookup: widget.controller.lookupOffline,
-      );
-      if (items.isNotEmpty) result[index] = items;
-      if (!mounted) return;
-    }
-    if (!mounted) return;
-    setState(() {
-      _localKeyWords = result;
-      _loadingLocalVocab = false;
-    });
   }
 
   Map<String, String> _personalMap() {
@@ -110,13 +84,10 @@ class _ExternalReaderPageState extends State<ExternalReaderPage> {
     for (final item in widget.controller.words) {
       final word = item.word.word.toLowerCase().trim();
       if (word.isEmpty) continue;
-      final meaning = item.senses.isNotEmpty
-          ? item.senses
-                .where((sense) => sense.language == 'cn')
-                .map((sense) => sense.display)
-                .join('；')
-          : item.word.translation;
-      map[word] = meaning.trim().isEmpty ? item.word.translation : meaning.trim();
+      final meaning = item.summary.trim().isEmpty
+          ? item.word.translation.trim()
+          : item.summary.trim();
+      map[word] = meaning;
     }
     return map;
   }
@@ -137,11 +108,11 @@ class _ExternalReaderPageState extends State<ExternalReaderPage> {
     }
   }
 
-  List<({String word, String meaning})> _matchPersonal(
+  List<({String word, String meaning, int start, int end})> _matchPersonal(
     String text,
     Map<String, String> personal,
   ) {
-    final result = <({String word, String meaning})>[];
+    final result = <({String word, String meaning, int start, int end})>[];
     final seen = <String>{};
     for (final match in RegExp(r"[A-Za-z][A-Za-z'-]+").allMatches(text)) {
       final raw = match.group(0)!.toLowerCase().replaceAll('’', "'");
@@ -149,9 +120,62 @@ class _ExternalReaderPageState extends State<ExternalReaderPage> {
         final meaning = personal[candidate];
         if (meaning == null) continue;
         if (seen.add(candidate)) {
-          result.add((word: match.group(0)!, meaning: meaning));
+          result.add((
+            word: match.group(0)!,
+            meaning: meaning,
+            start: match.start,
+            end: match.end,
+          ));
         }
         break;
+      }
+    }
+    return result;
+  }
+
+  Iterable<({int start, int end})> _rangesOf(String text, String word) sync* {
+    final lowerText = text.toLowerCase();
+    final lowerWord = word.toLowerCase();
+    if (lowerWord.isEmpty) return;
+    var from = 0;
+    while (true) {
+      final index = lowerText.indexOf(lowerWord, from);
+      if (index < 0) break;
+      yield (start: index, end: index + lowerWord.length);
+      from = index + lowerWord.length;
+    }
+  }
+
+  List<TextHighlight> _paragraphHighlights(
+    int index,
+    ParagraphSpan span,
+    Map<String, String> personal,
+  ) {
+    if (!_intensive) return const [];
+    final result = <TextHighlight>[];
+    final personalItems = _matchPersonal(span.text, personal);
+    for (final item in personalItems) {
+      result.add(
+        TextHighlight(
+          start: item.start,
+          end: item.end,
+          kind: TextHighlightKind.unknownWord,
+        ),
+      );
+    }
+    for (final item in _keyWords.where((k) => k.paragraph == index)) {
+      for (final range in _rangesOf(span.text, item.word)) {
+        final overlaps = personalItems.any(
+          (p) => range.start < p.end && range.end > p.start,
+        );
+        if (overlaps) continue;
+        result.add(
+          TextHighlight(
+            start: range.start,
+            end: range.end,
+            kind: TextHighlightKind.keyWord,
+          ),
+        );
       }
     }
     return result;
@@ -165,14 +189,17 @@ class _ExternalReaderPageState extends State<ExternalReaderPage> {
   ) {
     if (!_intensive) return const SizedBox.shrink();
     final personalItems = _matchPersonal(span.text, personal);
-    final keyItems = _keyWords.isNotEmpty
-        ? _keyWords.where((item) => item.paragraph == index).toList()
-        : (_localKeyWords[index] ?? const <KeyWordItem>[]);
+    final keyItems = _keyWords
+        .where((item) => item.paragraph == index)
+        .toList();
     if (personalItems.isEmpty && keyItems.isEmpty) {
       return const SizedBox.shrink();
     }
     return _ParagraphVocabPanel(
-      personal: personalItems,
+      personal: [
+        for (final item in personalItems)
+          (word: item.word, meaning: item.meaning),
+      ],
       keyWords: keyItems,
       onTapPersonal: (item) => _showVocabMeaning(
         item.word,
@@ -472,6 +499,23 @@ class _ExternalReaderPageState extends State<ExternalReaderPage> {
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ),
+                  TextButton.icon(
+                    onPressed: _toggleIntensive,
+                    style: TextButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      minimumSize: const Size(0, 30),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    icon: Icon(
+                      _intensive ? Icons.menu_book : Icons.menu_book_outlined,
+                      size: 16,
+                    ),
+                    label: Text(
+                      _intensive ? '收起' : '精读',
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                  ),
                   if (_sourceUrl(_post.source) != null)
                     IconButton(
                       tooltip: '复制原文链接',
@@ -480,18 +524,6 @@ class _ExternalReaderPageState extends State<ExternalReaderPage> {
                       icon: const Icon(Icons.link, size: 18),
                     ),
                 ],
-              ),
-              const SizedBox(height: 4),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: OutlinedButton.icon(
-                  onPressed: _toggleIntensive,
-                  icon: Icon(
-                    _intensive ? Icons.menu_book : Icons.menu_book_outlined,
-                    size: 18,
-                  ),
-                  label: Text(_intensive ? '收起精读' : '精读：本段生词 / 重点词'),
-                ),
               ),
               const Divider(height: 28),
               if (_intensive || showTranslation)
@@ -504,6 +536,10 @@ class _ExternalReaderPageState extends State<ExternalReaderPage> {
                   onCollect: _collect,
                   onClear: _clear,
                   onLookup: _lookup,
+                  highlightsBuilder: _intensive
+                      ? (index, span) =>
+                            _paragraphHighlights(index, span, personalMap)
+                      : null,
                   footerBuilder: _intensive
                       ? (context, index, span) => _paragraphFooter(
                           context,

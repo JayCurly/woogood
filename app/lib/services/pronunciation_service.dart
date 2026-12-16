@@ -92,7 +92,8 @@ class PronunciationService {
     await _cache.fetch(value, accent);
   }
 
-  /// 统一使用有道发音地址；优先本地缓存，缓存没有时先 TTS 兜底并后台下载。
+  /// 统一使用有道发音：有缓存直接播；缓存没有时静默下载完再播，
+  /// 只有离线或下载失败才回退系统 TTS，避免第一次和后续声音不一样。
   /// [accent] 取 'uk' 或 'us'。
   Future<bool> speak({
     required String word,
@@ -103,12 +104,9 @@ class PronunciationService {
     if (value.isEmpty) return false;
     final cached = await _cache.cached(value, accent);
     if (cached != null && await _playFile(cached)) return true;
-    unawaited(_cache.fetch(value, accent));
-    final ttsOk = await _speakWithTts(value, accent);
-    if (ttsOk) return true;
     final file = await _cache.fetch(value, accent);
-    if (file != null) return _playFile(file);
-    return false;
+    if (file != null && await _playFile(file)) return true;
+    return _speakWithTts(value, accent);
   }
 
   Future<bool> _playFile(File file) async {

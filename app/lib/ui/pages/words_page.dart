@@ -31,7 +31,7 @@ class _WordsPageState extends State<WordsPage> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final accent = widget.controller.settings?.audioAccent ?? 'uk';
-      for (final item in widget.controller.words.take(12)) {
+      for (final item in widget.controller.words.take(20)) {
         widget.controller.pronunciation.prepare(
           item.word.word,
           accent: accent,
