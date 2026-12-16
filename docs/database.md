@@ -13,7 +13,7 @@
   - Android：应用私有目录 `/data/data/com.wy.kaoyan.kaoyan_english_app/files/`
   - Windows：`%APPDATA%\com.wy.kaoyan\kaoyan_english_app\`
 - 外键：连接时执行 `PRAGMA foreign_keys = ON`
-- `schemaVersion`：**18**（`app/lib/data/app_database.dart`）
+- `schemaVersion`：**19**（`app/lib/data/app_database.dart`）
 
 ### 表
 
@@ -25,14 +25,15 @@
 | `review_events` | 每次复习的追加记录 | `id` | 评分、耗时、前后状态、前后到期时间 |
 | `shanbay_daily_records` | 扇贝每日快照 | `id`；(`source_date`,`word_id`) 唯一 | `unknown_count`、`reported_cumulative`、`book_name` |
 | `import_batches` | 每次 CSV 导入摘要 | `id` | 行数、新增词数、变更记录数、跳过行数 |
-| `study_settings` | 学习设置（单行 `id = 1`） | `id` | 计划模式、时长、上限、保持率、发音偏好 |
+| `study_settings` | 学习设置（单行 `id = 1`） | `id` | 计划模式、时长、上限、保持率、发音偏好、背词计划模式（`word_plan_mode`） |
 | `articles` | 阅读文章 | `id` | `exercise_type`（reading/cloze/newtype）、`body`、`validated` |
 | `article_questions` | 文章题目 | `id` | 选项、答案、解析、`options_json`（七选五 A–G） |
 | `reading_attempts` | 答题记录 | `id` | `answers_json`、正确数、总题数、耗时 |
 | `writing_sessions` | 写作素材 | `id` | 话题、范文、`phrases_json`、`tips_json` |
 | `favorites` | 收藏 | `id`；(`kind`,`ref_id`) 唯一 | 五类：word/phrase/sentence/article/question；`content` 是快照 |
 | `annotations` | 批注 | `id` | `ref_type`、`ref_id`、起止偏移、`style`（highlight/underline）、`is_deleted` |
-| `daily_posts` | 每日外刊本地缓存（共享只读） | `id` | `day`、`kind`（news/story）、`tag`、`sort_order`、`read_at` |
+| `daily_posts` | 每日外刊本地缓存（共享只读） | `id` | `day`、`kind`（news/story）、`tag`、`sort_order`、`read_at`、`source_url`、`source_title`、`source_fingerprint` |
+| `daily_word_plans` | 固定每日计划当天名单（仅本机） | `day` | `word_ids`（JSON 数组，保持顺序）、`created_at` |
 | `daily_usage` | 每日各栏目使用时长 | (`day`,`section`) | `seconds` |
 | `sync_state` | 同步游标 | `key` | `account`、`cursor:<表名>` |
 
@@ -59,6 +60,7 @@
 | 16 | `articles` 增加 `level` |
 | 17 | `daily_posts` 增加 `tag`（NEWS / DID YOU KNOW / ON THIS DAY / FEATURE） |
 | 18 | `daily_posts` 增加 `vocab`（每段重点词/短语 JSON） |
+| 19 | `daily_posts` 增加 `source_url` / `source_title` / `source_fingerprint`；`study_settings` 增加 `word_plan_mode`（默认 `fixed`）；新增 `daily_word_plans` 保存固定每日计划名单 |
 
 迁移在 `onUpgrade` 里按 `from < N` 逐级执行。升级安装时数据保留，前提是
 `applicationId` 和签名不变。
@@ -100,7 +102,7 @@
 
 共享 / 服务端专用表（不参与普通账号同步，见对应迁移 SQL）：
 
-- `daily_posts`：外刊内容，所有人可读、只有发布者可写；`tag` 列在迁移 13 加入，`vocab`（每段重点词/短语 JSON）在迁移 15 加入。
+- `daily_posts`：外刊内容，所有人可读、只有发布者可写；`tag` 列在迁移 13 加入，`vocab`（每段重点词/短语 JSON）在迁移 15 加入；迁移 21 增加 `source_url` / `source_title` / `source_fingerprint` 保存原始素材用于去重。
 - `app_config`：单行 `id = 'main'`，存放外刊每日数量、免费积分与论坛奖励参数；所有人可读、只有发布者可写。
   迁移 17 增加 `battery_cap`（电池容量，默认 30，首次迁移取基础+活跃）、`first_post_bonus`（默认 10）、`interaction_bonus`（默认 5）、`interaction_daily_limit`（默认 3）。
 - `app_secrets`：发布者的 AI 接口配置，仅服务端与发布者可访问。
@@ -115,8 +117,10 @@
 - 迁移 18（`supabase-migration-18-nickname-unique.sql`）：`forum_profiles` 昵称不区分大小写唯一（已有重名自动加数字后缀），`forum_ensure_profile()` 撞名自动顺延，`forum_set_nickname()` 重名返回 `nickname_taken`；注销账号时由 `auth.users` 触发器清理该用户的论坛数据与昵称，释放昵称。
 - 迁移 19（`supabase-migration-19-forum-topic.sql`）：`app_config` 增加 `forum_topic` / `forum_topic_day`，保存发布者 AI 额度按北京时间每天生成并缓存的回声英文话题；`free-generate` 新增 `forum_daily_topic` 动作（登录用户可触发生成，游客只读公共缓存）。
 - 迁移 20（`supabase-migration-20-forum-topics-rewards.sql`）：新增 `forum_daily_topics`（按 date 保存每天话题，公开读、发布者可写）；迁移旧话题；`forum_posts` 增加 `topic_day` / `topic_text` 保存发帖时的话题快照；`app_config` 增加 `forum_topic_auto`；`pg_cron` + `pg_net` 每天 UTC 16:05（北京时间 00:05）调用 `forum-topic-auto` Edge Function 自动生成发布当天话题；更新触发器：给别人帖子点赞/评论时对方和自己各得一次互动奖励。
-- `news-feed` v7：Wikipedia 栏目素材改为抓取完整条目摘要（提升事实核查通过率），增加 Wikimedia 请求重试和 REST 备用地址；补充 Smithsonian / Atlas Obscura / NASA / Live Science 备用栏目源；客户端栏目生成重试次数提升并可在发布者管理单独补栏目。
-- 云迁移 9–20：`supabase-migration-9-daily-content.sql`、`-10-credits.sql`、`-11-soft-delete.sql`、`-12-article-level.sql`、`-13-admin-config.sql`、`-14-feedback.sql`、`-15-vocab.sql`、`-16-forum.sql`、`-17-forum-v2.sql`、`-18-nickname-unique.sql`、`-19-forum-topic.sql`、`-20-forum-topics-rewards.sql`。
+- 迁移 21（`supabase-migration-21-external-dedupe-topic-translations.sql`）：`daily_posts` 增加原始素材字段；`forum_daily_topics` 增加 `topic_zh` 中文翻译；`forum_posts` 增加 `topic_translation` 保存发帖时的话题翻译快照。
+- `news-feed` v8：头条改为 BBC World / Guardian World / Al Jazeera / DW / France 24 / NPR World 多源共同报道投票（回退 BBC World）；每源取更多候选并补抓正文；接受 `excludeUrls` / `excludeTitles` 过滤；同一天来源分散。客户端按最近 14 天源链接和原始素材指纹去重；发布者可补全缺少的新闻/栏目篇目。
+- `free-generate` v19：每日话题生成同时输出英文与中文翻译（`topicZh`），新增 `forum_topic_translate` 动作；`forum-topic-auto` v3 同步生成并保存 `topic_zh`。
+- 云迁移 9–21：`supabase-migration-9-daily-content.sql`、`-10-credits.sql`、`-11-soft-delete.sql`、`-12-article-level.sql`、`-13-admin-config.sql`、`-14-feedback.sql`、`-15-vocab.sql`、`-16-forum.sql`、`-17-forum-v2.sql`、`-18-nickname-unique.sql`、`-19-forum-topic.sql`、`-20-forum-topics-rewards.sql`、`-21-external-dedupe-topic-translations.sql`。
 - `app_config` 在迁移 14 增加 `feedback_bonus`（默认 5，0 表示关闭反馈奖励）。
 
 ## 同步规则

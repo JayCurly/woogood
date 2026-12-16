@@ -1,19 +1,19 @@
 # 项目状态
 
-> 最后更新：2026-12-16
+> 最后更新：2026-12-17
 > 新会话开始先读这一页，结束把进展写回这里。
 
 ## 当前版本
 
-- 源码版本：`1.5.1-beta.12+43`（测试版：写作建议读取话题标签、话题提示词轻松化、栏目备用源、精读生词限制、主页外刊卡片动态计数、设置论坛昵称单独成行）
+- 源码版本：`1.5.1-beta.13+44`（测试版：补全缺少篇目、外刊多源世界头条与去重、固定每日计划/FSRS 模式、任务完成感知提醒、每日话题中文翻译、回声月份显示）
 - 当前最新（Latest）：<https://github.com/JayCurly/woogood/releases/tag/v1.5.0>
   （正式版，arm64 25.08 MB / armeabi-v7a 23.15 MB，versionCode 2031 / 1031）
-- 当前测试版：<https://github.com/JayCurly/woogood/releases/tag/v1.5.1-beta.12>
-  （Pre-release，arm64 25.64 MB / armeabi-v7a 23.71 MB，versionCode 2043 / 1043）
-- 上一测试版：`1.5.1-beta.11+42`
-- Windows：已构建 `app/build/windows/x64/runner/Release/Wengu.exe`（1.5.1-beta.12）
-- Edge Function：`free-generate` v18、`news-feed` v7、`forum-topic-auto` v2
-- 云端迁移：13 `admin-config`、14 `feedback`、15 `vocab`、16 `forum`、17 `forum-v2`、18 `nickname-unique`、19 `forum-topic`、20 `forum-topics-rewards` 已执行；本地 schemaVersion 18
+- 当前测试版：<https://github.com/JayCurly/woogood/releases/tag/v1.5.1-beta.13>
+  （Pre-release，arm64 25.71 MB / armeabi-v7a 23.79 MB，versionCode 2044 / 1044）
+- 上一测试版：`1.5.1-beta.12+43`
+- Windows：已构建 `app/build/windows/x64/runner/Release/Wengu.exe`（1.5.1-beta.13）
+- Edge Function：`free-generate` v19、`news-feed` v8、`forum-topic-auto` v3
+- 云端迁移：13 `admin-config`、14 `feedback`、15 `vocab`、16 `forum`、17 `forum-v2`、18 `nickname-unique`、19 `forum-topic`、20 `forum-topics-rewards`、21 `external-dedupe-topic-translations` 已执行；本地 schemaVersion 19
 - 签名：发布密钥 `CN=Wengu, OU=Personal, O=Wengu, L=Beijing, ST=Beijing, C=CN`
 - GitHub 仓库：<https://github.com/JayCurly/woogood>（已推送，`main` 跟踪 `origin/main`）
 
@@ -59,6 +59,7 @@
 20. [ ] 真机验证 beta.10：中文意思查英文单词、帖子列表发布时间+已编辑与详情编辑时间、精简后的新手引导/设置说明、单词收藏页入队状态小字。
 21. [ ] 真机验证 beta.11：词典标签导入、今日话题在回声列表第一项/主页卡片、发布者管理话题编辑/生成/删除/自动开关与 `forum-topic-auto` 定时任务、发帖带今日话题标签与收藏文末展示、给别人帖子点赞/评论双向互动奖励、外刊补充维基百科栏目。
 22. [ ] 真机验证 beta.12：写作建议结合今日话题标签判断扣题、轻松话题提示词生成的今日话题、外刊栏目完整摘要与 Smithsonian 等备用源、发布者补栏目、精读每段最多 4 个生词与 5 个重点词、主页外刊卡片按当天实际新闻/栏目数量显示、设置论坛昵称单独成行完整显示。
+23. [ ] 真机验证 beta.13：发布者管理「补全缺少篇目」自动识别缺新闻/栏目并补齐；外刊多源世界头条与来源分散、重新生成不再重复；设置「固定每日计划 / FSRS 动态复习」切换及问号说明、固定计划完成后刷新不再出现且次日恢复、目标保持率通用；任务完成后提醒跳过/系统通知改排明天；每日话题中文翻译在主页/回声/帖子/收藏与发布者编辑中显示；回声右上角只显示 `2026-12`。
 
 ## 已知问题与限制
 
@@ -75,6 +76,25 @@
 - **多设备同步冲突（暂缓）**：同步是「先推后拉、后写覆盖」，且只在启动/切回前台/每 10 分钟同步；多设备交叉复习同一批词可能互相覆盖进度，手机 61 / 电脑 52 的情况已复现，用户决定先不管；以后改为拉取优先、按 `updated_at` 合并并进入练习页同步。
 
 ## 最近会话记录
+
+### 2026-12-17（1.5.1-beta.13：补全缺少篇目、外刊去重新规则、固定每日计划/FSRS 模式、完成感知提醒、话题中文翻译、回声月份显示）
+
+- 发布者管理「补全缺少篇目」：`publishMissingExternalPosts(day)` 比较设置数量与当天实际新闻/栏目数量，只生成缺少的类别和篇数；按钮显示缺少明细（如「补全缺少篇目（新闻 2 篇、栏目 1 篇）」），补齐后消失；优先保留已有篇目，不覆盖。
+- 外刊抓取规则（`news-feed` v8）：
+  - 头条不再用 BBC Home，改为 BBC World / The Guardian World / Al Jazeera / DW / France 24 / NPR World 前 5 条标题聚类，优先多家共同报道的同一件大事，回退顺序 BBC World → France 24 → DW → Guardian → Al Jazeera → NPR。
+  - 每个 RSS 源最多解析 12 条；`news-feed` 接受 `excludeUrls` / `excludeTitles` 并在返回前过滤；每源补抓正文（最多 3 篇保留），返回 BBC/Guardian/DW/NPR/ScienceDaily/CGTN 等来源候选。
+  - 客户端 `_pickNewsQueue` 改为同一天每个来源最多 1 篇优先（多源头条 1 + CGTN 国内 1 + Guardian/DW/NPR/France 24/ScienceDaily/Al Jazeera 按日期轮换 3），候选不足才放宽；`_rotatingNewsSources` 更新。
+  - 去重升级：新增 `news_dedupe.dart`（规范化链接去追踪参数、标题关键词相似度、原始素材指纹 Jaccard）；`daily_posts` 增加 `source_url` / `source_title` / `source_fingerprint`（迁移 21 + 本地 schema 19），客户端收集最近 14 天所有源链接并传给服务端；重新生成时排除所有近期/同日已用链接和相似原始素材，优先换不同来源与不同来源的当日文章；找不到明确提示。
+- 背词计划模式：
+  - `study_settings` 增加 `word_plan_mode`（默认 `fixed`），本地新增 `daily_word_plans` 表；设置页新增「背词计划模式」分段选择及问号说明弹窗、目标记忆保持率问号说明。
+  - 固定每日计划：每天首次生成并保存当天名单（到期词优先，剩余位置按新词额度补新词），当天刷新/同步/重开不变；完成后当天锁定不自动追加；短期 1/10 分钟复习到期时间顺延到次日；手动「再背一组」仍可用。FSRS 动态复习保留原短期步和动态队列。两种模式长期排期都用 FSRS，目标记忆保持率通用。
+  - 新增 `fixed_plan_test.dart` 验证固定计划完成后 +15 分钟刷新不会重现，FSRS 模式短期到期词会再次出现；`study_repository_test.dart` 短期间隔用例显式切到 FSRS 模式。
+- 完成感知提醒：`_syncPushCompletion` 在复习完成/生成阅读/生成写作/读完外刊后记录当天已完成；`checkDailyPush` 按实际完成状态跳过提醒；Android `MainActivity.kt` 由重复闹钟改为单次闹钟 + 响后自动排明天 + 开机恢复，客户端传 `skipToday`，当天完成时把系统通知改排到明天；阅读/写作/外刊提醒同样检查完成态。
+- 每日话题中文翻译：`forum_daily_topics.topic_zh`、`forum_posts.topic_translation`（迁移 21）；`free-generate` v19 与 `forum-topic-auto` v3 的提示词改为输出 JSON（英文话题 + 中文翻译），并新增 `forum_topic_translate` 动作；今日话题在主页回声卡、回声页今日话题卡、帖子列表/详情、发帖页话题勾选说明和收藏快照/全文/复制文本中显示中文翻译；发布者编辑话题时可同时编辑英文和中文；已回填 2026-12-16、2026-12-17 两条现有话题的中文翻译。
+- 回声界面右上角月份由「本月 2026-12」改为只显示 `2026-12`。
+- 云端实测：迁移 21 已执行；`news-feed` v8 无排除返回 5 秒，头条为 BBC World 的 `US envoys Kushner and Witkoff attend largest Ukraine-Russia prisoner swap`，domestic 3 条 CGTN，news 15 条来自 BBC/Guardian/DW/NPR/ScienceDaily/CGTN，features 4 条（3 Wikipedia + 1 Smithsonian）；带 `excludeUrls` 过滤后排除链接命中 0；`forum_topic_translate` 回填两日中文翻译成功；`forum_topic_generate` 临时生成 2026-12-18 得到英文 + 中文并已清理测试行；`forum-topic-auto` 返回 `cached=true`。
+- 验证与构建：`flutter analyze` 通过；`flutter test -j 1` 58 项全过（新增 news_dedupe 3 项、fixed_plan 2 项）；APK split arm64 26,955,547 bytes（25.71 MB，versionCode 2044）/ armeabi-v7a 24,947,037 bytes（23.79 MB，versionCode 1044）；Windows release 构建完成；Pre-release `v1.5.1-beta.13` 已发布，Latest 仍为 `v1.5.0`。
+- 备注：云端 2026-12-17 旧数据中 `2026-12-17-news-0` 与 `news-4` 仍是同一 BBC 源链接（beta.12 遗留），beta.13 里长按重新生成即可替换；其余新发布走新去重规则。
 
 ### 2026-12-16（1.5.1-beta.12：写作建议读话题、话题提示词轻松化、外刊备用源、精读生词限制、主页卡片计数与昵称单独成行）
 

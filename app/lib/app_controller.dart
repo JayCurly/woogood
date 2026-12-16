@@ -1592,6 +1592,7 @@ class AppController extends ChangeNotifier {
     _recentArticles = await _reading.recentArticles(limit: 7);
     _writingLesson = await _writing.latest();
     _writingHistory = await _writing.recent(limit: 7);
+    await _syncPushCompletion();
   }
 
   // ------------------------------------------------------------- 批注与收藏
