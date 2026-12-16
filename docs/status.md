@@ -9,9 +9,9 @@
 - 当前最新（Latest）：<https://github.com/JayCurly/woogood/releases/tag/v1.5.0>
   （正式版，arm64 25.08 MB / armeabi-v7a 23.15 MB，versionCode 2031 / 1031）
 - 当前测试版：<https://github.com/JayCurly/woogood/releases/tag/v1.5.1-beta.8>
-  （Pre-release，arm64 / armeabi-v7a 大小与 APK 待构建后确认）
+  （Pre-release，arm64 25.46 MB / armeabi-v7a 23.49 MB，versionCode 2039 / 1039）
 - 上一测试版：`1.5.1-beta.7+38`
-- Windows：待构建 `app/build/windows/x64/runner/Release/Wengu.exe`（1.5.1-beta.8）
+- Windows：已构建 `app/build/windows/x64/runner/Release/Wengu.exe`（1.5.1-beta.8）
 - Edge Function：`free-generate` v14、`news-feed` v6
 - 云端迁移：13 `admin-config`、14 `feedback`、15 `vocab`、16 `forum`、17 `forum-v2` 已执行；本地 schemaVersion 18
 - 签名：发布密钥 `CN=Wengu, OU=Personal, O=Wengu, L=Beijing, ST=Beijing, C=CN`
@@ -87,7 +87,7 @@
 - 论坛奖励（服务端触发器 + `forum_reward_events` 去重表，客户端不可伪造）：每日首次有效发帖 +`first_post_bonus`（默认 10）；帖子被赞/被评论、评论被赞给内容作者 +`interaction_bonus`（默认 5）；自己给自己不算、同人同内容只算一次、每人每天最多 `interaction_daily_limit` 次（默认 3，可 0–20）；发布者不参与；奖励受电池容量限制，满了不溢出。
 - 发布者管理新增配置：电池容量、每日首次发帖奖励、互动奖励、互动每日最多次数；`free-generate` v14 已部署并实测新用户 status（30 分）→ active（满 40）、发帖编辑 RPC 清空译文、评论点赞、奖励触发器与每日次数上限正常；SQL 测试数据已清理。
 - 文档：`README.md`、`docs/database.md`、本文件更新；新增 `docs/supabase-migration-17-forum-v2.sql`；测试新增 `app_config_test.dart`、`favorite_snapshot_test.dart`。
-- 验证：`flutter analyze` 通过，`flutter test -j 1` 48 项全过；APK split / Windows 构建与 beta.8 发布记录见下次更新。
+- 验证：`flutter analyze` 通过，`flutter test -j 1` 48 项全过（测试期间 `display_preferences_test.dart` 偶发不稳定，单跑/重跑通过）；APK split（arm64 25.46 MB / arm32 23.49 MB，versionCode 2039 / 1039）与 Windows release 构建完成；已发布 Pre-release `v1.5.1-beta.8`，Latest 仍为 `v1.5.0`。
 
 ### 2026-12-16（1.5.1-beta.7：回声论坛、AI 翻译与写作建议）
 
