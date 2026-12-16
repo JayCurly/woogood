@@ -102,8 +102,10 @@
 - `daily_posts`：外刊内容，所有人可读、只有发布者可写；`tag` 列在迁移 13 加入。
 - `app_config`：单行 `id = 'main'`，存放外刊每日数量与免费积分参数；所有人可读、只有发布者可写。
 - `app_secrets`：发布者的 AI 接口配置，仅服务端与发布者可访问。
-- `free_credits`、`free_usage`：免费积分与用量，由 `free-generate` 用 service_role 读写。
-- 云迁移 9–13：`supabase-migration-9-daily-content.sql`、`-10-credits.sql`、`-11-soft-delete.sql`、`-12-article-level.sql`、`-13-admin-config.sql`。
+- `free_credits`、`free_usage`：免费积分与用量，由 `free-generate` 用 service_role 读写；`free_credits.bonus` 记录当天反馈奖励（迁移 14）。
+- `user_feedback`：用户意见反馈，仅发布者可读；写入与奖励发放由 `free-generate` 用 service_role 完成。
+- 云迁移 9–14：`supabase-migration-9-daily-content.sql`、`-10-credits.sql`、`-11-soft-delete.sql`、`-12-article-level.sql`、`-13-admin-config.sql`、`-14-feedback.sql`。
+- `app_config` 在迁移 14 增加 `feedback_bonus`（默认 5，0 表示关闭反馈奖励）。
 
 ## 同步规则
 

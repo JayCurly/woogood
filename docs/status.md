@@ -1,19 +1,19 @@
 # 项目状态
 
-> 最后更新：2026-12-15
+> 最后更新：2026-12-16
 > 新会话开始先读这一页，结束把进展写回这里。
 
 ## 当前版本
 
-- 源码版本：`1.5.1-beta.2+33`（测试版：正文过滤、防重复、双语批注、最终提示）
+- 源码版本：`1.5.1-beta.3+34`（测试版：发音修复、外刊朗读、外刊提醒、反馈奖励、0 积分提示）
 - 当前最新（Latest）：<https://github.com/JayCurly/woogood/releases/tag/v1.5.0>
   （正式版，arm64 25.08 MB / armeabi-v7a 23.15 MB，versionCode 2031 / 1031）
-- 当前测试版：<https://github.com/JayCurly/woogood/releases/tag/v1.5.1-beta.2>
-  （Pre-release，arm64 25.20 MB / armeabi-v7a 23.23 MB，versionCode 2033 / 1033）
-- 上一测试版：`1.5.1-beta.1+32`
-- Windows：已构建 `app/build/windows/x64/runner/Release/Wengu.exe`（1.5.1-beta.2）
-- Edge Function：`free-generate` v9、`news-feed` v6
-- 云端迁移：`docs/supabase-migration-13-admin-config.sql` 已执行
+- 当前测试版：<https://github.com/JayCurly/woogood/releases/tag/v1.5.1-beta.3>
+  （Pre-release，arm64 25.20 MB / armeabi-v7a 23.29 MB，versionCode 2034 / 1034）
+- 上一测试版：`1.5.1-beta.2+33`
+- Windows：已构建 `app/build/windows/x64/runner/Release/Wengu.exe`（1.5.1-beta.3）
+- Edge Function：`free-generate` v10、`news-feed` v6
+- 云端迁移：`docs/supabase-migration-13-admin-config.sql`、`-14-feedback.sql` 已执行
 - 签名：发布密钥 `CN=Wengu, OU=Personal, O=Wengu, L=Beijing, ST=Beijing, C=CN`
 - GitHub 仓库：<https://github.com/JayCurly/woogood>（已推送，`main` 跟踪 `origin/main`）
 
@@ -49,6 +49,7 @@
 10. [ ] 真机验证 beta.6：时间饼图、目标四圈、导航图标、收藏批量、Windows 字体。
 11. [ ] 真机验证 beta.10：外刊新栏目标签与来源、渐进发布进度条、长按删除/重新生成、发布者管理页与积分配置当天生效。
 12. [ ] 真机验证 beta.2：短新闻正文过滤、DW/NPR/ScienceDaily 轮换、最终提示自动消失、双语段落划词批注。
+13. [ ] 真机验证 beta.3：新词发音、外刊整篇朗读、外刊每日提醒、0 积分提示、意见反馈与每天一次奖励、发布者查看反馈。
 
 ## 已知问题与限制
 
@@ -64,6 +65,24 @@
 - **构建警告**：`flutter_tts` 仍使用 Kotlin Gradle Plugin，未来 Flutter 版本可能拒绝构建。
 
 ## 最近会话记录
+
+### 2026-12-16（1.5.1-beta.3：发音修复、外刊朗读、外刊提醒、反馈奖励）
+
+- 单词发音：旧词有扇贝音频 URL、新词没有；新增有道词典发音链接（`audio_uk_url` / `audio_us_url`），
+  新词入库自动写入，启动/同步时自动给缺链接的旧词补全并标 `updated_at` 推到云端；音频失败仍回退 TTS。
+- 外刊朗读/文字转语音：AndroidManifest 补 `TTS_SERVICE` queries（Android 11+ 发现系统 TTS 引擎所需）；
+  PronunciationService 检查返回值、失败重置重试，单词发音失败会提示检查网络或英文 TTS 语音包。
+- 每日提醒：新增「外刊」开关和时间（默认关闭，默认 12:30），系统通知 id 14，并接入 `checkDailyPush` 的 App 内提醒；
+  Windows 仍只在 App 内提示。
+- 免费积分 0：每日基础 + 活跃奖励都为 0 时，电池下方显示「开发者暂时没有预算提供免费积分了」提示并引导填写自己的 AI Key；
+  设置积分说明、新手引导和服务端积分用完提示同步更新。
+- 用户反馈：设置 → 数据与关于 → 意见反馈（要求登录后发送，附带账号/平台/版本）；
+  云端新增 `user_feedback` 表（仅发布者可读）；发布者管理新增「用户反馈」页面。
+- 反馈奖励：`app_config` 新增 `feedback_bonus`（默认 5，0 关闭）；`free-generate` v10 处理 `feedback` 动作，
+  每天每个账号最多奖励一次，奖励写入 `free_credits.bonus`（当天有效，调整基础积分不会覆盖）；
+  额度电池、提示文字和配置响应带 `feedbackBonus`。迁移 14 已执行。
+- 验证：`flutter analyze` 通过，`flutter test -j 1` 43 项全过；APK split（arm64 25.20 MB / arm32 23.29 MB）与 Windows 构建完成；
+  实测 `free-generate status` 返回 `feedbackBonus=5`，`feedback` 接口成功（测试反馈已删除）。
 
 ### 2026-12-15（1.5.1-beta.2：正文过滤、防重复、双语批注）
 
