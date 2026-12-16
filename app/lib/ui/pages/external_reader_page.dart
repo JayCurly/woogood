@@ -282,14 +282,19 @@ class _ExternalReaderPageState extends State<ExternalReaderPage> {
 
   Future<void> _collect(String text, int start, int end) async {
     if (!RegExp(r'\s').hasMatch(text.trim())) {
-      final word = await widget.controller.collectWord(
+      await widget.controller.collectWord(
         text,
         sourceTitle: _post.title,
       );
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('已加入生词本：${word?.word ?? text}')));
+      final auto = widget.controller.autoAddFavoriteWordToReview;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            auto ? '已收藏并加入复习队列：$text' : '已收藏到单词收藏夹：$text',
+          ),
+        ),
+      );
       return;
     }
     final added = await widget.controller.toggleFavorite(
@@ -346,8 +351,12 @@ class _ExternalReaderPageState extends State<ExternalReaderPage> {
     if (!add) return;
     await controller.collectWord(word, sourceTitle: title);
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text('已加入生词本')));
+    final auto = controller.autoAddFavoriteWordToReview;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(auto ? '已收藏并加入复习队列：$word' : '已收藏到单词收藏夹：$word'),
+      ),
+    );
   }
 
   Future<void> _toggleSpeech() async {
@@ -400,7 +409,11 @@ class _ExternalReaderPageState extends State<ExternalReaderPage> {
               title: _post.title,
               subtitle: '外刊 · ${_post.kindLabel} · ${_post.day}',
               content: extras.body,
-              extra: {'source': 'external', 'day': _post.day},
+              extra: {
+                'source': 'external',
+                'day': _post.day,
+                'translations': List<String>.from(extras.translations),
+              },
             ),
           ),
           if (extras.translations.isNotEmpty)
@@ -677,7 +690,7 @@ class _WordSheetState extends State<_WordSheet> {
               FilledButton.icon(
                 onPressed: widget.onAdd,
                 icon: const Icon(Icons.add, size: 18),
-                label: const Text('加入生词本'),
+                label: const Text('收藏单词'),
               ),
             ],
           ),

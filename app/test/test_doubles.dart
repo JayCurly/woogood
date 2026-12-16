@@ -1,6 +1,6 @@
 import 'package:kaoyan_english_app/data/dictionary_repository.dart';
 
-class FakeDictionary implements DictionaryLookup {
+class FakeDictionary implements DictionaryLookup, DictionarySearch {
   @override
   Future<DictionaryEntry?> lookup(String word) async {
     return DictionaryEntry(
@@ -15,5 +15,13 @@ class FakeDictionary implements DictionaryLookup {
       frq: 0,
       exchange: '',
     );
+  }
+
+  @override
+  Future<List<DictionaryEntry>> search(String query, {int limit = 30}) async {
+    final word = query.trim();
+    if (word.isEmpty) return const [];
+    final entry = await lookup(word);
+    return entry == null ? const [] : [entry];
   }
 }

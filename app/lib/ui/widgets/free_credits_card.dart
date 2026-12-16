@@ -117,6 +117,17 @@ class FreeCreditsCard extends StatelessWidget {
                     Icon(Icons.bolt_outlined, color: scheme.primary),
                     const SizedBox(width: 8),
                     Text('免费积分', style: Theme.of(context).textTheme.titleLarge),
+                    const SizedBox(width: 2),
+                    IconButton(
+                      tooltip: '积分规则',
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => _showRules(
+                        context,
+                        maxCredits: maxCredits,
+                        noFreeCredits: noFreeCredits,
+                      ),
+                      icon: const Icon(Icons.help_outline, size: 19),
+                    ),
                     const Spacer(),
                     if (signedIn)
                       IconButton(
@@ -171,11 +182,8 @@ class FreeCreditsCard extends StatelessWidget {
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(
-                      signedIn
-                          ? '开发者暂时没有预算提供免费积分了😅\n'
-                                '可以到「设置 → 练习与 AI」填写自己的 AI Key，继续使用 AI 功能。'
-                          : '开发者暂时没有预算提供免费积分了😅\n'
-                                '登录后也可以用自己的 AI Key 继续使用 AI 功能。',
+                      '开发者暂时没有预算提供免费积分了😅\n'
+                      '可以填写自己的 AI Key 继续使用 AI 功能。',
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         height: 1.5,
                       ),
@@ -191,15 +199,8 @@ class FreeCreditsCard extends StatelessWidget {
                   ],
                 ] else if (!signedIn) ...[
                   Text(
-                    appConfig.dailyBase <= 0
-                        ? '电池容量 ${appConfig.batteryCap} 分；当天用满 15 分钟再 +${appConfig.activeBonus} 分；'
-                              '阅读/写作 5 分，补词 1 分/词，每天 0 点重置。'
-                        : '登录后每天首次打开送 ${appConfig.dailyBase} 分，电池最多 ${appConfig.batteryCap} 分；'
-                              '当天用满 15 分钟再 +${appConfig.activeBonus}；'
-                              '阅读/写作 5 分，补词 1 分/词，每天 0 点重置。',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      height: 1.5,
-                    ),
+                    '登录后可使用每日免费积分，点上方问号查看规则。',
+                    style: Theme.of(context).textTheme.bodySmall,
                   ),
                   const SizedBox(height: 8),
                   FilledButton.tonalIcon(
@@ -211,18 +212,8 @@ class FreeCreditsCard extends StatelessWidget {
                   Text(
                     unlimited
                         ? '发布者账号不扣分，也不计入全局上限。'
-                        : '已用 $used 分 · 阅读/写作 5 分，补词 1 分/词',
+                        : '已用 $used 分 · 阅读/写作 5 分 · 每天 0 点恢复',
                     style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    '电池容量 $maxCredits 分；当天使用满 15 分钟再 +${appConfig.activeBonus}；'
-                    '发帖、收到点赞/评论和反馈可以继续充电，花掉后有空位就能再涨；'
-                    '先用免费积分，不够再用自己的 Key；每天 0 点恢复，'
-                    '所有用户当天合计最多消耗 ${appConfig.globalCap} 分。',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      height: 1.45,
-                    ),
                   ),
                 ],
               ],
@@ -230,6 +221,90 @@ class FreeCreditsCard extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+
+  Future<void> _showRules(
+    BuildContext context, {
+    required int maxCredits,
+    required bool noFreeCredits,
+  }) async {
+    final config = controller.appConfig;
+    Widget line(String title, String body) => Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: RichText(
+        text: TextSpan(
+          style: TextStyle(
+            fontSize: 13,
+            height: 1.55,
+            color: Theme.of(context).colorScheme.onSurface,
+          ),
+          children: [
+            TextSpan(
+              text: '$title：',
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+            TextSpan(text: body),
+          ],
+        ),
+      ),
+    );
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Row(
+          children: [
+            Icon(Icons.help_outline, size: 20),
+            SizedBox(width: 8),
+            Text('免费积分规则'),
+          ],
+        ),
+        content: SizedBox(
+          width: 460,
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                line(
+                  '电池容量',
+                  '$maxCredits 分${noFreeCredits ? '（当前暂停发放，可填写自己的 AI Key）' : ''}',
+                ),
+                line(
+                  '启动充电',
+                  '每天首次打开 +${config.dailyBase} 分；当天使用满 15 分钟再 +${config.activeBonus} 分（每天一次）',
+                ),
+                line(
+                  '额外充电',
+                  '意见反馈 +${config.feedbackBonus}（每天最多 1 次）；'
+                      '每日首次发帖 +${config.firstPostBonus}；'
+                      '帖子被赞/被评论、评论被赞 +${config.interactionBonus}'
+                      '（同人同内容只算一次，每天最多 ${config.interactionDailyLimit} 次）',
+                ),
+                line(
+                  '电池规则',
+                  '所有来源加起来不能超过电池容量；电池满时奖励不会溢出，花掉积分后有空位可以继续充电，每天 0 点恢复。',
+                ),
+                line(
+                  '消耗',
+                  '阅读/写作 5 分，AI 翻译/写作建议 2 分，补词 1 分/词。',
+                ),
+                line(
+                  '其他',
+                  '先用免费积分，不够再用自己的 AI Key；发布者账号不扣分；'
+                      '所有用户当天合计最多消耗 ${config.globalCap} 分。',
+                ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('知道了'),
+          ),
+        ],
+      ),
     );
   }
 

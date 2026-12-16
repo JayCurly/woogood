@@ -151,6 +151,20 @@ class _StudyPlanSettingsState extends State<StudyPlanSettings> {
                     _persist();
                   },
                 ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('收藏单词自动加入复习队列'),
+                  subtitle: const Text(
+                    '关闭时阅读、外刊、查词收藏的单词只进单词收藏夹；可在收藏页长按批量加入复习',
+                  ),
+                  value: widget.controller.autoAddFavoriteWordToReview,
+                  onChanged: (value) async {
+                    await widget.controller.setAutoAddFavoriteWordToReview(
+                      value,
+                    );
+                    if (mounted) setState(() {});
+                  },
+                ),
               ],
             ),
           ),

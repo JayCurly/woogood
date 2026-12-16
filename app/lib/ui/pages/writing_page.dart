@@ -11,6 +11,32 @@ import '../theme/app_spacing.dart';
 import '../widgets/annotated_text.dart';
 import '../widgets/favorite_button.dart';
 
+/// 整套写作练习收藏：进入练习收藏夹，不拆出单独的「范文收藏」。
+FavoriteDraft _writingSetFavoriteDraft(WritingLesson lesson) {
+  return FavoriteDraft(
+    kind: FavoriteKind.question,
+    refId: 'writing:${lesson.id}',
+    title: lesson.topic,
+    subtitle: '写作整套 · ${lesson.wordCount} 词',
+    content: lesson.essay,
+    extra: {
+      'source': 'writing',
+      'promptCn': lesson.promptCn,
+      'essay': lesson.essay,
+      'wordCount': lesson.wordCount,
+      'phrases': [
+        for (final phrase in lesson.phrases)
+          {
+            'en': phrase.english,
+            'zh': phrase.chinese,
+            'note': phrase.note,
+          },
+      ],
+      'tips': List<String>.from(lesson.tips),
+    },
+  );
+}
+
 /// 写作页：每日主题、范文、好词好句和写作提示。
 class WritingPage extends StatefulWidget {
   const WritingPage({super.key, required this.controller});
@@ -65,6 +91,11 @@ class _WritingPageState extends State<WritingPage> {
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
                       const Spacer(),
+                      FavoriteButton(
+                        controller: controller,
+                        size: 22,
+                        draft: _writingSetFavoriteDraft(lesson),
+                      ),
                       if (controller.writingHistory.length > 1)
                         TextButton.icon(
                           onPressed: _showHistory,
@@ -437,13 +468,19 @@ class _EssayCardState extends State<_EssayCard> {
       return;
     }
 
-    final word = await widget.controller.collectWord(
+    await widget.controller.collectWord(
       text,
       sourceTitle: widget.lesson.topic,
     );
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text('已加入生词本：${word?.word ?? text}')));
+    final auto = widget.controller.autoAddFavoriteWordToReview;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          auto ? '已收藏并加入复习队列：$text' : '已收藏到单词收藏夹：$text',
+        ),
+      ),
+    );
   }
 
   @override
@@ -468,31 +505,6 @@ class _EssayCardState extends State<_EssayCard> {
                 children: [
                   Text('范文', style: Theme.of(context).textTheme.titleMedium),
                   const Spacer(),
-                  FavoriteButton(
-                    controller: widget.controller,
-                    draft: FavoriteDraft(
-                      kind: FavoriteKind.article,
-                      refId: 'writing:${lesson.id}',
-                      title: lesson.topic,
-                      subtitle: '写作范文 · ${lesson.wordCount} 词',
-                      content: lesson.essay,
-                      extra: {
-                        'source': 'writing',
-                        'promptCn': lesson.promptCn,
-                        'essay': lesson.essay,
-                        'wordCount': lesson.wordCount,
-                        'phrases': [
-                          for (final phrase in lesson.phrases)
-                            {
-                              'en': phrase.english,
-                              'zh': phrase.chinese,
-                              'note': phrase.note,
-                            },
-                        ],
-                        'tips': List<String>.from(lesson.tips),
-                      },
-                    ),
-                  ),
                   IconButton(
                     tooltip: _revealed ? '隐藏范文' : '显示范文',
                     onPressed: () => setState(() => _revealed = !_revealed),

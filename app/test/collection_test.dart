@@ -10,7 +10,24 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'test_doubles.dart';
 
-/// 从阅读/范文收藏的生词要真正进入复习队列，句子只进收藏。
+Future<AppController> _controller(AppDatabase database) async {
+  final controller = AppController(
+    repository: StudyRepository(
+      database: database,
+      dictionary: FakeDictionary(),
+      clock: () => DateTime(2026, 12, 12, 20),
+    ),
+    database: database,
+    reading: ReadingRepository(database: database),
+    writing: WritingRepository(database: database),
+    favorites: FavoritesRepository(database: database),
+    dictionary: FakeDictionary(),
+  );
+  await controller.initialize();
+  return controller;
+}
+
+/// 收藏单词默认只进单词收藏夹；开启自动加入或手动批量操作才进复习队列。
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -18,31 +35,23 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  test('收藏生词会建卡片，短语也能进复习；句子只进收藏', () async {
+  test('默认只收藏不进复习；开启自动加入后才建卡片', () async {
     final database = AppDatabase(NativeDatabase.memory());
-    final controller = AppController(
-      repository: StudyRepository(
-        database: database,
-        dictionary: FakeDictionary(),
-        clock: () => DateTime(2026, 12, 12, 20),
-      ),
-      database: database,
-      reading: ReadingRepository(database: database),
-      writing: WritingRepository(database: database),
-      favorites: FavoritesRepository(database: database),
-    );
-    await controller.initialize();
+    final controller = await _controller(database);
 
-    final word = await controller.collectWord('abandon', meaning: '放弃');
-    expect(word, isNotNull);
-    expect(word!.translation, '放弃');
+    final first = await controller.collectWord('abandon', meaning: '放弃');
+    expect(first, isNull);
+    expect(await controller.isWordInLibrary('abandon'), isFalse);
+    expect(controller.isWordFavorited('abandon'), isTrue);
 
+    await controller.setAutoAddFavoriteWordToReview(true);
     final phrase = await controller.collectWord(
       'in the long run',
       meaning: '从长远看',
     );
     expect(phrase, isNotNull);
     expect(phrase!.word, 'in the long run');
+    expect(await controller.isWordInLibrary('in the long run'), isTrue);
 
     await controller.collectSentence(
       text: 'Self-discipline is a skill that can be trained.',
@@ -68,6 +77,51 @@ void main() {
       (item) => item.kind == FavoriteKind.sentence,
     );
     expect(sentence.title, contains('Self-discipline'));
+
+    await database.close();
+  });
+
+  test('收藏的单词可以手动批量加入复习队列', () async {
+    final database = AppDatabase(NativeDatabase.memory());
+    final controller = await _controller(database);
+
+    await controller.collectWord('abandon', meaning: '放弃');
+    await controller.collectWord('benefit', meaning: '好处');
+    expect(await controller.isWordInLibrary('abandon'), isFalse);
+    expect(await controller.isWordInLibrary('benefit'), isFalse);
+
+    final words = controller.favorites
+        .where((item) => item.kind == FavoriteKind.word)
+        .toList();
+    final first = await controller.addFavoriteWordsToReview([words.first]);
+    expect(first.added, 1);
+    expect(first.already, 0);
+    expect(await controller.isWordInLibrary(words.first.title), isTrue);
+
+    final batch = await controller.addFavoriteWordsToReview(words);
+    expect(batch.added, 1);
+    expect(batch.already, 1);
+
+    await database.close();
+  });
+
+  test('查词收藏只进收藏夹，加入复习才进词库', () async {
+    final database = AppDatabase(NativeDatabase.memory());
+    final controller = await _controller(database);
+    final entry = await controller.lookupOffline('abandon');
+
+    expect(entry, isNotNull);
+    final favorited = await controller.toggleDictionaryWordFavorite(entry!);
+    expect(favorited, isTrue);
+    expect(controller.isWordFavorited('abandon'), isTrue);
+    expect(await controller.isWordInLibrary('abandon'), isFalse);
+
+    await controller.addDictionaryWordToReview(entry);
+    expect(await controller.isWordInLibrary('abandon'), isTrue);
+
+    final unfavorited = await controller.toggleDictionaryWordFavorite(entry);
+    expect(unfavorited, isFalse);
+    expect(controller.isWordFavorited('abandon'), isFalse);
 
     await database.close();
   });

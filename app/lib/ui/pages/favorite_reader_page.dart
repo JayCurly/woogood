@@ -6,8 +6,8 @@ import '../../data/favorites_repository.dart';
 import '../../data/reading_repository.dart';
 import '../theme/app_spacing.dart';
 
-/// 收藏内容全文页：文章、论坛帖子、写作素材、整套题目都按各自结构展示。
-class FavoriteReaderPage extends StatelessWidget {
+/// 收藏内容全文页：文章、论坛帖子、写作素材、整套练习都按各自结构展示。
+class FavoriteReaderPage extends StatefulWidget {
   const FavoriteReaderPage({
     super.key,
     required this.controller,
@@ -20,21 +20,63 @@ class FavoriteReaderPage extends StatelessWidget {
   final VoidCallback? onEditNote;
 
   @override
+  State<FavoriteReaderPage> createState() => _FavoriteReaderPageState();
+}
+
+class _FavoriteReaderPageState extends State<FavoriteReaderPage> {
+  var _refreshing = false;
+
+  Future<void> _refreshForumSnapshot(FavoriteItem current) async {
+    if (_refreshing) return;
+    setState(() => _refreshing = true);
+    try {
+      await widget.controller.refreshForumFavoriteSnapshot(current);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('已同步帖子最新译文和评论')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('$error')));
+    } finally {
+      if (mounted) setState(() => _refreshing = false);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final controller = widget.controller;
     return ListenableBuilder(
       listenable: controller,
       builder: (context, _) {
-        var current = item;
+        var current = widget.item;
         for (final favorite in controller.favorites) {
-          if (favorite.id == item.id) {
+          if (favorite.id == widget.item.id) {
             current = favorite;
             break;
           }
         }
+        final isForum = (current.extra['source'] ?? '').toString() == 'forum';
         return Scaffold(
           appBar: AppBar(
             title: Text('${current.kind.label}全文'),
             actions: [
+              if (isForum)
+                IconButton(
+                  tooltip: '刷新收藏快照',
+                  onPressed: _refreshing
+                      ? null
+                      : () => _refreshForumSnapshot(current),
+                  icon: _refreshing
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.sync, size: 20),
+                ),
               IconButton(
                 tooltip: '复制',
                 onPressed: () {
@@ -78,12 +120,12 @@ class FavoriteReaderPage extends StatelessWidget {
                       ),
                     ),
                   ],
-                  if (onEditNote != null) ...[
+                  if (widget.onEditNote != null) ...[
                     const SizedBox(height: 12),
                     Align(
                       alignment: Alignment.centerRight,
                       child: OutlinedButton.icon(
-                        onPressed: onEditNote,
+                        onPressed: widget.onEditNote,
                         icon: const Icon(Icons.edit_note, size: 18),
                         label: Text(current.note.isEmpty ? '写笔记' : '编辑笔记'),
                       ),
@@ -110,6 +152,8 @@ String favoritePlainText(FavoriteItem item) {
   } else if (source == 'writing') {
     final data = _WritingData.fromExtra(item.extra, item.content);
     buffer.write('\n\n${data.plainText()}');
+  } else if (source == 'forum') {
+    buffer.write('\n\n${_forumPlainText(item)}');
   } else {
     final instructions = (item.extra['instructions'] ?? '').toString().trim();
     if (instructions.isNotEmpty) buffer.write('\n\n$instructions');
@@ -144,6 +188,9 @@ class FavoriteSnapshotView extends StatelessWidget {
     }
     if (source == 'forum') {
       return _ForumFavoriteView(item: item);
+    }
+    if (source == 'external' || source == 'reading') {
+      return _ArticleFavoriteView(item: item);
     }
     return _GenericFavoriteView(item: item);
   }
@@ -220,6 +267,92 @@ class _GenericFavoriteView extends StatelessWidget {
   }
 }
 
+class _ArticleFavoriteView extends StatefulWidget {
+  const _ArticleFavoriteView({required this.item});
+
+  final FavoriteItem item;
+
+  @override
+  State<_ArticleFavoriteView> createState() => _ArticleFavoriteViewState();
+}
+
+class _ArticleFavoriteViewState extends State<_ArticleFavoriteView> {
+  var _showTranslation = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final item = widget.item;
+    final instructions = (item.extra['instructions'] ?? '').toString().trim();
+    final translations = _stringList(item.extra['translations']);
+    final source = (item.extra['source'] ?? '').toString();
+    final paragraphs = splitParagraphs(item.content);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SelectableText(
+          item.title,
+          style: theme.textTheme.headlineSmall?.copyWith(height: 1.4),
+        ),
+        if (item.subtitle.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          Text(item.subtitle, style: theme.textTheme.bodySmall),
+        ],
+        if (instructions.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Text(instructions, style: theme.textTheme.bodySmall),
+        ],
+        const Divider(height: 24),
+        if (translations.isNotEmpty)
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              onPressed: () => setState(
+                () => _showTranslation = !_showTranslation,
+              ),
+              icon: const Icon(Icons.translate, size: 18),
+              label: Text(_showTranslation ? '收起中文翻译' : '查看中文翻译'),
+            ),
+          ),
+        if (_showTranslation && translations.isNotEmpty)
+          for (var i = 0; i < paragraphs.length; i++) ...[
+            SelectableText(
+              paragraphs[i],
+              style: const TextStyle(fontSize: 16, height: 1.75),
+            ),
+            if (i < translations.length)
+              Padding(
+                padding: const EdgeInsets.only(top: 4, bottom: 12),
+                child: SelectableText(
+                  translations[i],
+                  style: TextStyle(
+                    fontSize: 14,
+                    height: 1.65,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              )
+            else
+              const SizedBox(height: 12),
+          ]
+        else
+          SelectableText(
+            item.content,
+            style: const TextStyle(fontSize: 16, height: 1.85),
+          ),
+        if (source == 'external' && translations.isEmpty) ...[
+          const SizedBox(height: 12),
+          Text(
+            '这条收藏没有保存外刊翻译；如果本机缓存还在，重新打开收藏时会自动补全。',
+            style: theme.textTheme.bodySmall,
+          ),
+        ],
+      ],
+    );
+  }
+}
+
 class _ForumFavoriteView extends StatelessWidget {
   const _ForumFavoriteView({required this.item});
 
@@ -229,12 +362,7 @@ class _ForumFavoriteView extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final marker = '\n\n${AppController.forumFeedbackHeader}\n';
-    final index = item.content.indexOf(marker);
-    final body = index >= 0 ? item.content.substring(0, index) : item.content;
-    final feedback = index >= 0
-        ? item.content.substring(index + marker.length).trim()
-        : '';
+    final data = _ForumSnapshotData.fromItem(item);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -248,10 +376,38 @@ class _ForumFavoriteView extends StatelessWidget {
         ],
         const SizedBox(height: 16),
         SelectableText(
-          body,
+          data.body,
           style: theme.textTheme.bodyLarge?.copyWith(height: 1.75),
         ),
-        if (feedback.isNotEmpty) ...[
+        if (data.postTranslation.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: scheme.primary.withValues(alpha: 0.06),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'AI 译文',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: scheme.primary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                SelectableText(
+                  data.postTranslation,
+                  style: theme.textTheme.bodyMedium?.copyWith(height: 1.55),
+                ),
+              ],
+            ),
+          ),
+        ],
+        if (data.feedback.isNotEmpty) ...[
           const SizedBox(height: 16),
           Container(
             width: double.infinity,
@@ -272,16 +428,189 @@ class _ForumFavoriteView extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 SelectableText(
-                  feedback,
+                  data.feedback,
                   style: theme.textTheme.bodyMedium?.copyWith(height: 1.6),
                 ),
               ],
             ),
           ),
         ],
+        if (data.comments.isNotEmpty) ...[
+          const Divider(height: 28),
+          Text(
+            '评论 ${data.comments.length}',
+            style: theme.textTheme.titleMedium,
+          ),
+          const SizedBox(height: 8),
+          for (final comment in data.comments)
+            _FavoriteCommentCard(comment: comment),
+        ],
       ],
     );
   }
+}
+
+class _ForumSnapshotComment {
+  const _ForumSnapshotComment({
+    required this.nickname,
+    required this.body,
+    required this.translation,
+    required this.likeCount,
+    required this.createdAt,
+  });
+
+  final String nickname;
+  final String body;
+  final String translation;
+  final int likeCount;
+  final DateTime? createdAt;
+}
+
+class _ForumSnapshotData {
+  const _ForumSnapshotData({
+    required this.body,
+    required this.postTranslation,
+    required this.feedback,
+    required this.comments,
+  });
+
+  final String body;
+  final String postTranslation;
+  final String feedback;
+  final List<_ForumSnapshotComment> comments;
+
+  factory _ForumSnapshotData.fromItem(FavoriteItem item) {
+    final extra = item.extra;
+    final structured =
+        extra.containsKey('comments') ||
+        extra.containsKey('postTranslation') ||
+        extra.containsKey('snapshotAt');
+    if (!structured) {
+      final marker = '\n\n${AppController.forumFeedbackHeader}\n';
+      final index = item.content.indexOf(marker);
+      return _ForumSnapshotData(
+        body: index >= 0 ? item.content.substring(0, index) : item.content,
+        postTranslation: '',
+        feedback: index >= 0
+            ? item.content.substring(index + marker.length).trim()
+            : '',
+        comments: const [],
+      );
+    }
+    final comments = <_ForumSnapshotComment>[];
+    final rawComments = extra['comments'];
+    if (rawComments is List) {
+      for (final raw in rawComments) {
+        if (raw is! Map) continue;
+        comments.add(
+          _ForumSnapshotComment(
+            nickname: (raw['nickname'] ?? '').toString(),
+            body: (raw['body'] ?? '').toString(),
+            translation: (raw['translation'] ?? '').toString().trim(),
+            likeCount: (raw['likeCount'] as num?)?.toInt() ?? 0,
+            createdAt: DateTime.tryParse(
+              (raw['createdAt'] ?? '').toString(),
+            )?.toLocal(),
+          ),
+        );
+      }
+    }
+    return _ForumSnapshotData(
+      body: item.content,
+      postTranslation: (extra['postTranslation'] ?? '').toString().trim(),
+      feedback: (extra['feedback'] ?? '').toString().trim(),
+      comments: comments,
+    );
+  }
+}
+
+class _FavoriteCommentCard extends StatelessWidget {
+  const _FavoriteCommentCard({required this.comment});
+
+  final _ForumSnapshotComment comment;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final time = comment.createdAt;
+    final timeText = time == null
+        ? ''
+        : '${time.month.toString().padLeft(2, '0')}-'
+              '${time.day.toString().padLeft(2, '0')} '
+              '${time.hour.toString().padLeft(2, '0')}:'
+              '${time.minute.toString().padLeft(2, '0')}';
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHighest.withValues(alpha: 0.35),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '${comment.nickname}${timeText.isEmpty ? '' : ' · $timeText'}',
+                  style: theme.textTheme.bodySmall,
+                ),
+              ),
+              if (comment.likeCount > 0)
+                Text(
+                  '赞 ${comment.likeCount}',
+                  style: theme.textTheme.bodySmall,
+                ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          SelectableText(
+            comment.body,
+            style: theme.textTheme.bodyMedium?.copyWith(height: 1.5),
+          ),
+          if (comment.translation.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: scheme.primary.withValues(alpha: 0.06),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: SelectableText(
+                comment.translation,
+                style: theme.textTheme.bodySmall?.copyWith(height: 1.45),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+String _forumPlainText(FavoriteItem item) {
+  final data = _ForumSnapshotData.fromItem(item);
+  final buffer = StringBuffer(data.body);
+  if (data.postTranslation.isNotEmpty) {
+    buffer.write('\n\nAI 译文：\n${data.postTranslation}');
+  }
+  if (data.feedback.isNotEmpty) {
+    buffer.write('\n\nAI 写作建议（仅自己可见）：\n${data.feedback}');
+  }
+  if (data.comments.isNotEmpty) {
+    buffer.write('\n\n评论 ${data.comments.length}：');
+    for (final comment in data.comments) {
+      buffer.write('\n\n${comment.nickname}：${comment.body}');
+      if (comment.translation.isNotEmpty) {
+        buffer.write('\n译文：${comment.translation}');
+      }
+    }
+  }
+  return buffer.toString();
 }
 
 class _WritingData {

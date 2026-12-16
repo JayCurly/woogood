@@ -140,7 +140,6 @@ class _ReadingPageState extends State<ReadingPage> {
             );
             final questionPane = _QuestionPane(
               article: article,
-              controller: widget.controller,
               answers: _answers,
               result: _result,
               onSelect: (index, value) {
@@ -154,6 +153,8 @@ class _ReadingPageState extends State<ReadingPage> {
             );
             final toolbar = _Toolbar(
               articleCount: controller.recentArticles.length,
+              controller: widget.controller,
+              favoriteDraft: _readingSetFavoriteDraft(article, controller),
               onOpenHistory: _showHistory,
               onGenerate: _pickTypeAndGenerate,
               generating: controller.generatingArticle,
@@ -459,12 +460,16 @@ class _ReadingPageState extends State<ReadingPage> {
 class _Toolbar extends StatelessWidget {
   const _Toolbar({
     required this.articleCount,
+    required this.controller,
+    required this.favoriteDraft,
     required this.onOpenHistory,
     required this.onGenerate,
     required this.generating,
   });
 
   final int articleCount;
+  final AppController controller;
+  final FavoriteDraft favoriteDraft;
   final VoidCallback onOpenHistory;
   final Future<void> Function()? onGenerate;
   final bool generating;
@@ -475,6 +480,11 @@ class _Toolbar extends StatelessWidget {
       children: [
         Text('每日练习', style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(width: 4),
+        FavoriteButton(
+          controller: controller,
+          size: 22,
+          draft: favoriteDraft,
+        ),
         if (articleCount > 1)
           IconButton(
             tooltip: '历史练习',
@@ -796,13 +806,19 @@ class _ArticlePaneState extends State<_ArticlePane> {
       return;
     }
 
-    final word = await widget.controller.collectWord(
+    await widget.controller.collectWord(
       text,
       sourceTitle: widget.article.title,
     );
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text('已加入生词本：${word?.word ?? text}')));
+    final auto = widget.controller.autoAddFavoriteWordToReview;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          auto ? '已收藏并加入复习队列：$text' : '已收藏到单词收藏夹：$text',
+        ),
+      ),
+    );
   }
 
   @override
@@ -827,22 +843,6 @@ class _ArticlePaneState extends State<_ArticlePane> {
                   child: Text(
                     article.title,
                     style: Theme.of(context).textTheme.headlineSmall,
-                  ),
-                ),
-                FavoriteButton(
-                  controller: controller,
-                  size: 22,
-                  draft: FavoriteDraft(
-                    kind: FavoriteKind.article,
-                    refId: article.id,
-                    title: article.title,
-                    subtitle: '$typeLabel · ${article.wordCount} 词',
-                    content: displayBody,
-                    extra: {
-                      'source': 'reading',
-                      'instructions': article.instructions,
-                      'translations': List<String>.from(extras.translations),
-                    },
                   ),
                 ),
                 if (extras.translations.isNotEmpty)
@@ -917,7 +917,7 @@ class _ArticlePaneState extends State<_ArticlePane> {
                         ? '中文显示在每段英文下方，英文仍可划词和批注；再点右上角可收起中文。'
                         : _segmentMode
                         ? '点每段右侧「译」展开中文，英文保留，可继续划词和批注；再次长按可退出。'
-                        : '选中文字后可以高亮、划线，或加入生词本；右上角翻译短按中文、长按分段。',
+                        : '选中文字后可以高亮、划线，或收藏单词；右上角翻译短按中文、长按分段。',
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ),
@@ -943,7 +943,6 @@ class _ArticlePaneState extends State<_ArticlePane> {
 class _QuestionPane extends StatelessWidget {
   const _QuestionPane({
     required this.article,
-    required this.controller,
     required this.answers,
     required this.result,
     required this.onSelect,
@@ -955,7 +954,6 @@ class _QuestionPane extends StatelessWidget {
   });
 
   final ReadingArticle article;
-  final AppController controller;
   final List<int?> answers;
   final ReadingResult? result;
   final void Function(int questionIndex, int value) onSelect;
@@ -982,13 +980,6 @@ class _QuestionPane extends StatelessWidget {
             Row(
               children: [
                 Text('答题', style: Theme.of(context).textTheme.titleMedium),
-                const SizedBox(width: 4),
-                FavoriteButton(
-                  controller: controller,
-                  showLabel: true,
-                  size: 19,
-                  draft: _readingSetFavoriteDraft(article, controller),
-                ),
                 const Spacer(),
                 if (finished)
                   Chip(

@@ -19,27 +19,6 @@ void _loginHint(BuildContext context, String action) {
   );
 }
 
-FavoriteDraft _forumFavoriteDraft(ForumPost post, {String feedback = ''}) {
-  final trimmed = feedback.trim();
-  final content = trimmed.isEmpty
-      ? post.body
-      : '${post.body}\n\n${AppController.forumFeedbackHeader}\n$trimmed';
-  return FavoriteDraft(
-    kind: FavoriteKind.article,
-    refId: 'forum:${post.id}',
-    title: post.title,
-    subtitle: '回声 · ${post.nickname}',
-    content: content,
-    extra: {
-      'source': 'forum',
-      'postId': post.id,
-      'month': post.month,
-      'nickname': post.nickname,
-      if (trimmed.isNotEmpty) 'hasFeedback': true,
-    },
-  );
-}
-
 enum _ForumFilter { latest, featured, favorites }
 
 /// 回声 · Echo 论坛列表页。
@@ -651,6 +630,7 @@ class _ForumPostDetailPageState extends State<ForumPostDetailPage> {
   var _loadingFeedback = false;
   var _requestingFeedback = false;
   var _feedbackExpanded = true;
+  var _refreshingSnapshot = false;
   final Set<String> _likingComments = <String>{};
 
   bool get _isOwner =>
@@ -687,6 +667,12 @@ class _ForumPostDetailPageState extends State<ForumPostDetailPage> {
       final feedback = await widget.controller.requestForumFeedback(_post);
       if (!mounted) return;
       setState(() => _myFeedback = feedback);
+      await widget.controller.saveForumFavoriteSnapshot(
+        post: _post,
+        feedback: feedback,
+        comments: _comments,
+      );
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('AI 写作建议已生成，仅你自己可见，并已保存到收藏文章')),
       );
@@ -760,7 +746,11 @@ class _ForumPostDetailPageState extends State<ForumPostDetailPage> {
     setState(() => _favoriting = true);
     try {
       final added = await widget.controller.toggleFavorite(
-        _forumFavoriteDraft(_post, feedback: _myFeedback ?? ''),
+        widget.controller.forumFavoriteDraft(
+          _post,
+          feedback: _myFeedback ?? '',
+          comments: _comments,
+        ),
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -829,9 +819,38 @@ class _ForumPostDetailPageState extends State<ForumPostDetailPage> {
       _myFeedback = null;
       _showPostTranslation = false;
     });
+    await widget.controller.saveForumFavoriteSnapshot(
+      post: updated,
+      comments: _comments,
+    );
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('已保存；旧译文和 AI 写作建议已清空，可以重新生成')),
     );
+  }
+
+  Future<void> _refreshFavoriteSnapshot() async {
+    if (_refreshingSnapshot) return;
+    setState(() => _refreshingSnapshot = true);
+    try {
+      await widget.controller.saveForumFavoriteSnapshot(
+        post: _post,
+        feedback: _myFeedback ?? '',
+        comments: _comments,
+        onlyIfFavorited: false,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('已刷新收藏快照')));
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('刷新收藏快照失败：$error')));
+    } finally {
+      if (mounted) setState(() => _refreshingSnapshot = false);
+    }
   }
 
   Future<void> _toggleCommentLike(ForumComment comment) async {
@@ -1033,6 +1052,23 @@ class _ForumPostDetailPageState extends State<ForumPostDetailPage> {
       appBar: AppBar(
         title: const Text('帖子'),
         actions: [
+          if (controller.isFavorite(
+            FavoriteKind.article,
+            'forum:${_post.id}',
+          ))
+            IconButton(
+              tooltip: '刷新收藏快照',
+              onPressed: _refreshingSnapshot
+                  ? null
+                  : _refreshFavoriteSnapshot,
+              icon: _refreshingSnapshot
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.sync, size: 21),
+            ),
           if (canManagePost)
             PopupMenuButton<String>(
               tooltip: '管理帖子',

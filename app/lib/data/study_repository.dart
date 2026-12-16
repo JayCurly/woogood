@@ -308,6 +308,13 @@ class StudyRepository {
     );
   }
 
+  /// 按单词文本查找本地词库里的词（不创建、不改复习状态）。
+  Future<Word?> findWordByText(String value) async {
+    final normalized = normalizeWord(value);
+    if (normalized.isEmpty) return null;
+    return _findWord(normalized);
+  }
+
   Future<Word?> addManualWord(String value, {String note = ''}) async {
     final displayWord = value.trim();
     final normalized = normalizeWord(displayWord);

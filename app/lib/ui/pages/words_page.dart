@@ -159,7 +159,7 @@ class _WordsPageState extends State<WordsPage> {
                         controller: _searchController,
                         style: const TextStyle(fontSize: 14),
                         decoration: InputDecoration(
-                          hintText: '搜索单词',
+                          hintText: '搜索错词库',
                           isDense: true,
                           contentPadding: const EdgeInsets.symmetric(
                             horizontal: 12,

@@ -76,9 +76,9 @@ void main() {
     expect(text, contains('第一段。'));
   });
 
-  testWidgets('写作收藏完整展示题目要求、范文、好词好句和提示', (tester) async {
+  testWidgets('写作整套收藏展示题目要求、范文、好词好句和提示', (tester) async {
     final item = _item(
-      kind: FavoriteKind.article,
+      kind: FavoriteKind.question,
       title: 'Online Learning',
       content: 'Essay body.',
       extra: {
@@ -110,5 +110,78 @@ void main() {
     final text = favoritePlainText(item);
     expect(text, contains('好词好句'));
     expect(text, contains('in the long run'));
+  });
+
+  testWidgets('论坛收藏展示帖子译文、写作建议和评论译文', (tester) async {
+    final item = _item(
+      kind: FavoriteKind.article,
+      title: 'Practice makes perfect',
+      content: 'Original post body.',
+      extra: {
+        'source': 'forum',
+        'postId': 'p1',
+        'postTranslation': '原帖译文。',
+        'feedback': '写作建议内容。',
+        'comments': [
+          {
+            'nickname': 'Sunny1234',
+            'createdAt': '2026-12-16T10:00:00.000Z',
+            'body': 'Nice post!',
+            'translation': '好帖！',
+            'likeCount': 2,
+          },
+        ],
+      },
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(child: FavoriteSnapshotView(item: item)),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Original post body.'), findsOneWidget);
+    expect(find.text('原帖译文。'), findsOneWidget);
+    expect(find.text('写作建议内容。'), findsOneWidget);
+    expect(find.text('Nice post!'), findsOneWidget);
+    expect(find.text('好帖！'), findsOneWidget);
+    expect(find.text('赞 2'), findsOneWidget);
+
+    final text = favoritePlainText(item);
+    expect(text, contains('原帖译文'));
+    expect(text, contains('Nice post!'));
+    expect(text, contains('好帖！'));
+  });
+
+  testWidgets('外刊收藏可以展开中文翻译', (tester) async {
+    final item = _item(
+      kind: FavoriteKind.article,
+      title: 'External News',
+      content: 'First paragraph.\n\nSecond paragraph.',
+      extra: {
+        'source': 'external',
+        'day': '2026-12-16',
+        'translations': ['第一段。', '第二段。'],
+      },
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(child: FavoriteSnapshotView(item: item)),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('First paragraph.'), findsOneWidget);
+    expect(find.text('第一段。'), findsNothing);
+    await tester.tap(find.text('查看中文翻译'));
+    await tester.pumpAndSettle();
+    expect(find.text('First paragraph.'), findsOneWidget);
+    expect(find.text('第一段。'), findsOneWidget);
   });
 }

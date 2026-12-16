@@ -37,10 +37,15 @@ abstract interface class DictionaryLookup {
   Future<DictionaryEntry?> lookup(String word);
 }
 
+/// 支持离线查词（精确 + 前缀）的词典接口。
+abstract interface class DictionarySearch {
+  Future<List<DictionaryEntry>> search(String query, {int limit = 30});
+}
+
 /// 随 App 分发的 ECDICT 精简离线词库。
 ///
 /// 首次启动时把资源文件复制到应用数据目录，之后以只读方式打开。
-class AssetDictionaryRepository implements DictionaryLookup {
+class AssetDictionaryRepository implements DictionaryLookup, DictionarySearch {
   AssetDictionaryRepository({
     this.assetPath = 'assets/dictionary/ecdict_core.sqlite',
     this.versionAssetPath = 'assets/dictionary/version.txt',
@@ -112,8 +117,34 @@ class AssetDictionaryRepository implements DictionaryLookup {
       [normalized],
     );
     if (rows.isEmpty) return null;
+    return _entryFromRow(rows.first);
+  }
 
-    final row = rows.first;
+  @override
+  Future<List<DictionaryEntry>> search(String query, {int limit = 30}) async {
+    final database = _database;
+    if (database == null) {
+      throw StateError('词库尚未初始化');
+    }
+    final normalized = normalizeWord(query);
+    if (normalized.isEmpty) return const [];
+
+    final rows = database.select(
+      '''
+      SELECT word, phonetic, translation, definition, tags,
+             collins, oxford, bnc, frq, exchange
+      FROM dictionary_entries
+      WHERE normalized_word = ? OR normalized_word LIKE ?
+      ORDER BY CASE WHEN normalized_word = ? THEN 0 ELSE 1 END,
+               length(word), collins DESC, oxford DESC, bnc ASC, frq ASC
+      LIMIT ?
+      ''',
+      [normalized, '$normalized%', normalized, limit.clamp(1, 100)],
+    );
+    return [for (final row in rows) _entryFromRow(row)];
+  }
+
+  DictionaryEntry _entryFromRow(Row row) {
     return DictionaryEntry(
       word: row['word'] as String,
       phonetic: row['phonetic'] as String,

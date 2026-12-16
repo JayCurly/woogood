@@ -10,7 +10,7 @@ enum FavoriteKind {
   phrase('phrase', '句子/短语'),
   sentence('sentence', '句子/短语'),
   article('article', '文章'),
-  question('question', '题目');
+  question('question', '练习');
 
   const FavoriteKind(this.id, this.label);
 

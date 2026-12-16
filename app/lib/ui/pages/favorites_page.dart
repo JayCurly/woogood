@@ -7,7 +7,7 @@ import '../theme/app_spacing.dart';
 import '../theme/app_theme.dart';
 import 'favorite_reader_page.dart';
 
-/// 收藏夹：单词、好词好句、文章、题目统一入口。
+/// 收藏夹：单词、好词好句、文章、练习统一入口。
 class FavoritesPage extends StatefulWidget {
   const FavoritesPage({super.key, required this.controller});
 
@@ -23,7 +23,7 @@ enum _FavoriteFilter {
   word('单词'),
   sentence('句子'),
   article('文章'),
-  question('题目');
+  question('练习');
 
   const _FavoriteFilter(this.label);
 
@@ -50,6 +50,7 @@ class _FavoritesPageState extends State<FavoritesPage> {
   _FavoriteFilter _filter = _FavoriteFilter.all;
   final _pageController = PageController();
   var _selecting = false;
+  var _addingReview = false;
   final Set<String> _selected = <String>{};
 
   @override
@@ -78,6 +79,55 @@ class _FavoritesPageState extends State<FavoritesPage> {
       _selecting = false;
       _selected.clear();
     });
+  }
+
+  Future<void> _addSelectedToReview() async {
+    if (_selected.isEmpty || _addingReview) return;
+    final items = widget.controller.favorites
+        .where((item) => _selected.contains(item.id))
+        .toList();
+    setState(() => _addingReview = true);
+    try {
+      final result = await widget.controller.addFavoriteWordsToReview(items);
+      if (!mounted) return;
+      _exitSelection();
+      final parts = <String>[];
+      if (result.added > 0) parts.add('已加入 ${result.added} 个单词');
+      if (result.already > 0) parts.add('${result.already} 个已在复习队列');
+      if (result.added == 0 && result.already == 0) {
+        parts.add('选中的内容里没有收藏的单词');
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(parts.join('，'))),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('没能加入复习队列：$error')));
+    } finally {
+      if (mounted) setState(() => _addingReview = false);
+    }
+  }
+
+  Future<void> _addWordToReview(FavoriteItem item) async {
+    try {
+      final result = await widget.controller.addFavoriteWordsToReview([item]);
+      if (!mounted) return;
+      final message = result.added > 0
+          ? '已加入复习队列：${item.title}'
+          : result.already > 0
+          ? '${item.title} 已经在复习队列里了'
+          : '这个单词没能加入复习队列';
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(message)));
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('没能加入复习队列：$error')));
+    }
   }
 
   Future<void> _deleteSelected() async {
@@ -160,6 +210,19 @@ class _FavoritesPageState extends State<FavoritesPage> {
                                   );
                               }),
                               child: const Text('全选'),
+                            ),
+                            TextButton.icon(
+                              onPressed: _selected.isEmpty || _addingReview
+                                  ? null
+                                  : _addSelectedToReview,
+                              style: TextButton.styleFrom(
+                                visualDensity: VisualDensity.compact,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                ),
+                              ),
+                              icon: const Icon(Icons.school_outlined, size: 18),
+                              label: const Text('加入复习'),
                             ),
                             FilledButton.icon(
                               onPressed: _selected.isEmpty
@@ -249,6 +312,7 @@ class _FavoritesPageState extends State<FavoritesPage> {
                           onLongPress: () => _beginSelection(items[itemIndex]),
                           onOpen: () => _showDetail(items[itemIndex]),
                           onNote: () => _editNote(items[itemIndex]),
+                          onAddReview: () => _addWordToReview(items[itemIndex]),
                           onDelete: () => _delete(items[itemIndex]),
                         ),
                       );
@@ -264,24 +328,33 @@ class _FavoritesPageState extends State<FavoritesPage> {
   }
 
   Future<void> _showDetail(FavoriteItem item) async {
+    await widget.controller.ensureExternalFavoriteTranslation(item);
+    if (!mounted) return;
+    var current = item;
+    for (final favorite in widget.controller.favorites) {
+      if (favorite.id == item.id) {
+        current = favorite;
+        break;
+      }
+    }
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => _FavoriteDetailDialog(
-        item: item,
+        item: current,
         onOpenFull: () {
           Navigator.of(dialogContext).push(
             MaterialPageRoute<void>(
               builder: (_) => FavoriteReaderPage(
                 controller: widget.controller,
-                item: item,
-                onEditNote: () => _editNote(item),
+                item: current,
+                onEditNote: () => _editNote(current),
               ),
             ),
           );
         },
         onEditNote: () {
           Navigator.of(dialogContext).pop();
-          _editNote(item);
+          _editNote(current);
         },
       ),
     );
@@ -378,6 +451,7 @@ class _FavoriteTile extends StatelessWidget {
     required this.controller,
     required this.onOpen,
     required this.onNote,
+    required this.onAddReview,
     required this.onDelete,
     this.selecting = false,
     this.selected = false,
@@ -389,6 +463,7 @@ class _FavoriteTile extends StatelessWidget {
   final AppController controller;
   final VoidCallback onOpen;
   final VoidCallback onNote;
+  final VoidCallback onAddReview;
   final VoidCallback onDelete;
   final bool selecting;
   final bool selected;
@@ -490,12 +565,18 @@ class _FavoriteTile extends StatelessWidget {
                 PopupMenuButton<String>(
                   tooltip: '更多',
                   onSelected: (value) {
+                    if (value == 'review') onAddReview();
                     if (value == 'note') onNote();
                     if (value == 'delete') onDelete();
                   },
-                  itemBuilder: (context) => const [
-                    PopupMenuItem(value: 'note', child: Text('写笔记')),
-                    PopupMenuItem(value: 'delete', child: Text('移出收藏')),
+                  itemBuilder: (context) => [
+                    if (item.kind == FavoriteKind.word)
+                      const PopupMenuItem(
+                        value: 'review',
+                        child: Text('加入复习队列'),
+                      ),
+                    const PopupMenuItem(value: 'note', child: Text('写笔记')),
+                    const PopupMenuItem(value: 'delete', child: Text('移出收藏')),
                   ],
                 ),
                 if (item.kind == FavoriteKind.word)

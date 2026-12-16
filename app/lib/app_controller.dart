@@ -22,6 +22,7 @@ import 'data/reading_repository.dart';
 import 'data/study_models.dart';
 import 'data/study_repository.dart';
 import 'data/writing_repository.dart';
+import 'core/word_text.dart';
 import 'services/ai_config.dart';
 import 'services/app_config.dart';
 import 'services/article_translator.dart';
@@ -29,6 +30,7 @@ import 'services/cloud_config.dart';
 import 'services/daily_post_generator.dart';
 import 'services/display_preferences.dart';
 import 'services/exam_level.dart';
+import 'services/favorite_word_preferences.dart';
 import 'services/feedback_models.dart';
 import 'services/forum_models.dart';
 import 'services/free_credits.dart';
@@ -268,6 +270,12 @@ class AppController extends ChangeNotifier {
       notifyListeners();
       return _forumNickname!;
     } catch (error) {
+      if (error.toString().contains('nickname_taken')) {
+        throw GenerationException('这个昵称已经被使用了，换一个吧。');
+      }
+      if (error.toString().contains('invalid_nickname')) {
+        throw GenerationException('昵称长度要在 2–16 个字之间。');
+      }
       throw GenerationException('昵称没保存成功：$error');
     }
   }
@@ -354,26 +362,96 @@ class AppController extends ChangeNotifier {
         .select()
         .single();
     final post = ForumPost.fromMap(Map<String, dynamic>.from(row as Map));
-    // 自己的帖子自动进入收藏的文章快照，不随论坛月度清零消失。
-    await _favoritesRepo.add(
-      FavoriteDraft(
-        kind: FavoriteKind.article,
-        refId: 'forum:${post.id}',
-        title: post.title,
-        subtitle: '回声 · ${post.nickname}',
-        content: post.body,
-        extra: {
-          'source': 'forum',
-          'postId': post.id,
-          'month': month,
-          'nickname': post.nickname,
-        },
-      ),
-    );
+    // 自己的帖子自动进入收藏的完整快照，不随论坛月度清零消失。
+    await _favoritesRepo.add(forumFavoriteDraft(post));
     await _refreshFavorites();
     await refreshFreeCredits();
     notifyListeners();
     return post;
+  }
+
+  /// 把帖子正文、译文、作者专属写作建议和评论一起存进收藏快照。
+  FavoriteDraft forumFavoriteDraft(
+    ForumPost post, {
+    String feedback = '',
+    List<ForumComment> comments = const [],
+  }) {
+    final trimmedFeedback = feedback.trim();
+    return FavoriteDraft(
+      kind: FavoriteKind.article,
+      refId: 'forum:${post.id}',
+      title: post.title,
+      subtitle: '回声 · ${post.nickname}',
+      content: post.body,
+      extra: {
+        'source': 'forum',
+        'postId': post.id,
+        'month': post.month,
+        'nickname': post.nickname,
+        'postCreatedAt': post.createdAt.toUtc().toIso8601String(),
+        'postTranslation': post.translation.trim(),
+        if (trimmedFeedback.isNotEmpty) 'feedback': trimmedFeedback,
+        'comments': [
+          for (final comment in comments)
+            {
+              'nickname': comment.nickname,
+              'createdAt': comment.createdAt.toUtc().toIso8601String(),
+              'body': comment.body,
+              'translation': comment.translation.trim(),
+              'likeCount': comment.likeCount,
+            },
+        ],
+        'snapshotAt': DateTime.now().toUtc().toIso8601String(),
+      },
+    );
+  }
+
+  Future<void> saveForumFavoriteSnapshot({
+    required ForumPost post,
+    String feedback = '',
+    List<ForumComment> comments = const [],
+    bool onlyIfFavorited = true,
+  }) async {
+    if (onlyIfFavorited &&
+        !isFavorite(FavoriteKind.article, 'forum:${post.id}')) {
+      return;
+    }
+    await _favoritesRepo.add(
+      forumFavoriteDraft(post, feedback: feedback, comments: comments),
+    );
+    await _refreshFavorites();
+    notifyListeners();
+  }
+
+  Future<FavoriteItem> refreshForumFavoriteSnapshot(FavoriteItem item) async {
+    final postId =
+        (item.extra['postId'] ?? item.refId.replaceFirst('forum:', '')).toString();
+    if (postId.isEmpty) throw GenerationException('这条收藏缺少帖子编号。');
+    await CloudConfig.initializeClient();
+    final row = await CloudConfig.client
+        .from('forum_posts')
+        .select()
+        .eq('id', postId)
+        .maybeSingle();
+    if (row == null) {
+      throw GenerationException('原帖已被删除或清理，已保留当前收藏快照。');
+    }
+    final post = ForumPost.fromMap(Map<String, dynamic>.from(row));
+    final comments = await loadForumComments(postId);
+    var feedback = '';
+    if (signedIn && post.userId == accountUserId) {
+      feedback = await loadMyForumFeedback(postId) ?? '';
+    }
+    await saveForumFavoriteSnapshot(
+      post: post,
+      feedback: feedback,
+      comments: comments,
+      onlyIfFavorited: false,
+    );
+    for (final favorite in _favorites) {
+      if (favorite.id == item.id) return favorite;
+    }
+    throw GenerationException('刷新后没有找到这条收藏。');
   }
 
   Future<ForumPost> updateForumPost({
@@ -406,25 +484,7 @@ class AppController extends ChangeNotifier {
       translation: '',
       updatedAt: updatedAt,
     );
-    // 作者自己的收藏快照跟着更新；旧译文和旧写作建议已失效。
-    if (isFavorite(FavoriteKind.article, 'forum:${post.id}')) {
-      await _favoritesRepo.add(
-        FavoriteDraft(
-          kind: FavoriteKind.article,
-          refId: 'forum:${post.id}',
-          title: updated.title,
-          subtitle: '回声 · ${updated.nickname}',
-          content: updated.body,
-          extra: {
-            'source': 'forum',
-            'postId': updated.id,
-            'month': updated.month,
-            'nickname': updated.nickname,
-          },
-        ),
-      );
-      await _refreshFavorites();
-    }
+    // 收藏快照由详情页拿到当前评论后一起更新，避免丢失评论快照。
     notifyListeners();
     return updated;
   }
@@ -634,12 +694,6 @@ class AppController extends ChangeNotifier {
 
   static const forumFeedbackHeader = '— AI 写作建议（仅自己可见） —';
 
-  String forumFavoriteContent(ForumPost post, {String feedback = ''}) {
-    final trimmed = feedback.trim();
-    if (trimmed.isEmpty) return post.body;
-    return '${post.body}\n\n$forumFeedbackHeader\n$trimmed';
-  }
-
   Future<String?> loadMyForumFeedback(String postId) async {
     if (!signedIn) return null;
     try {
@@ -684,34 +738,16 @@ class AppController extends ChangeNotifier {
       if (feedback is String && feedback.trim().isNotEmpty) {
         final result = feedback.trim();
         await refreshFreeCredits();
-        if (isFavorite(FavoriteKind.article, 'forum:${post.id}')) {
-          await _favoritesRepo.add(
-            FavoriteDraft(
-              kind: FavoriteKind.article,
-              refId: 'forum:${post.id}',
-              title: post.title,
-              subtitle: '回声 · ${post.nickname}',
-              content: forumFavoriteContent(post, feedback: result),
-              extra: {
-                'source': 'forum',
-                'postId': post.id,
-                'month': post.month,
-                'nickname': post.nickname,
-                'hasFeedback': true,
-              },
-            ),
-          );
-          await _refreshFavorites();
-          notifyListeners();
-        }
         return result;
       }
     }
     throw GenerationException('AI 写作建议没生成出来，稍后再试？');
   }
 
-  /// 单词发音服务，页面可直接调用。
-  final PronunciationService pronunciation = PronunciationService();
+  /// 单词发音服务，页面可直接调用；没有用到发音时不创建音频播放器。
+  PronunciationService? _pronunciation;
+  PronunciationService get pronunciation =>
+      _pronunciation ??= PronunciationService();
 
   bool _initializing = true;
   bool _busy = false;
@@ -721,6 +757,7 @@ class AppController extends ChangeNotifier {
   int _aiWritingUsageToday = 0;
   String _themeId = 'wengu';
   bool _autoSpeak = false;
+  bool _autoAddFavoriteWordToReview = false;
   List<NavSection> _navOrder = NavSection.defaultOrder;
   double _textScale = 1.0;
   ReviewKeys _reviewKeys = ReviewKeys.defaults;
@@ -780,6 +817,9 @@ class AppController extends ChangeNotifier {
 
   /// 进入新单词时是否自动发音（仅本机）。
   bool get autoSpeak => _autoSpeak;
+
+  /// 收藏单词时是否自动加入复习队列（默认关闭，仅本机）。
+  bool get autoAddFavoriteWordToReview => _autoAddFavoriteWordToReview;
 
   List<NavSection> get navOrder => List.unmodifiable(_navOrder);
 
@@ -999,6 +1039,13 @@ class AppController extends ChangeNotifier {
     await ReviewPreferences.saveAutoSpeak(value);
   }
 
+  Future<void> setAutoAddFavoriteWordToReview(bool value) async {
+    if (_autoAddFavoriteWordToReview == value) return;
+    _autoAddFavoriteWordToReview = value;
+    notifyListeners();
+    await FavoriteWordPreferences.saveAutoReview(value);
+  }
+
   /// 切换主题：温故（浅）或 WooGood（深），立即生效并记住选择。
   /// 注意：主题不再影响桌面图标。
   Future<void> setTheme(String id) async {
@@ -1030,6 +1077,35 @@ class AppController extends ChangeNotifier {
   List<FavoriteItem> get favorites => _favorites;
   bool isFavorite(FavoriteKind kind, String refId) =>
       _favoriteKeys.contains('${kind.id}:$refId');
+
+  FavoriteItem? _favoriteWordByTitle(String title) {
+    final normalized = normalizeWord(title);
+    if (normalized.isEmpty) return null;
+    for (final item in _favorites) {
+      if (item.kind == FavoriteKind.word &&
+          normalizeWord(item.title) == normalized) {
+        return item;
+      }
+    }
+    return null;
+  }
+
+  /// 单词收藏按单词文本统一判断，来源不同（词典/词库）也算同一个词。
+  bool isFavoriteDraft(FavoriteDraft draft) {
+    if (draft.kind == FavoriteKind.word) {
+      return _favoriteWordByTitle(draft.title) != null ||
+          isFavorite(draft.kind, draft.refId);
+    }
+    return isFavorite(draft.kind, draft.refId);
+  }
+
+  /// 查词页：这个词是否已经在收藏夹里。
+  bool isWordFavorited(String word) => _favoriteWordByTitle(word) != null;
+
+  /// 查词页：这个词是否已经加入本地词库/复习队列。
+  Future<bool> isWordInLibrary(String word) async {
+    return await _repository.findWordByText(word) != null;
+  }
   String? get errorMessage => _errorMessage;
   String? get syncMessage => _syncMessage;
   DateTime? get lastSyncAt => _lastSyncAt;
@@ -1047,6 +1123,8 @@ class AppController extends ChangeNotifier {
     try {
       _themeId = await ThemeStore.load();
       _autoSpeak = await ReviewPreferences.loadAutoSpeak();
+      _autoAddFavoriteWordToReview =
+          await FavoriteWordPreferences.loadAutoReview();
       _navOrder = await NavPreferences.load();
       _textScale = await DisplayPreferences.loadTextScale();
       _reviewKeys = await ReviewKeyPreferences.load();
@@ -1091,6 +1169,17 @@ class AppController extends ChangeNotifier {
 
   /// 切换收藏状态，返回 true 表示现在已收藏。
   Future<bool> toggleFavorite(FavoriteDraft draft) async {
+    if (draft.kind == FavoriteKind.word) {
+      final existing = _favoriteWordByTitle(draft.title);
+      if (existing != null &&
+          !(_favoriteKeys.contains('${draft.kind.id}:${draft.refId}') &&
+              existing.refId == draft.refId)) {
+        await _favoritesRepo.remove(existing.id);
+        await _refreshFavorites();
+        notifyListeners();
+        return false;
+      }
+    }
     final added = await _favoritesRepo.toggle(draft);
     await _refreshFavorites();
     notifyListeners();
@@ -1215,32 +1304,46 @@ class AppController extends ChangeNotifier {
     return _annotations.removeOverlapping(refType, refId, start, end);
   }
 
-  /// 把选中的单词/短语加入复习队列，同时收录到收藏夹。
+  /// 阅读/外刊/范文里收藏单词：统一进单词收藏夹；
+  /// 如果设置里开了「自动加入复习队列」才同时建卡片进入复习。
   Future<Word?> collectWord(
     String text, {
     String meaning = '',
     String sourceTitle = '',
   }) async {
     return _runBusy(() async {
-      final word = await _repository.addCollectedWord(
-        text,
-        meaning: meaning,
-        note: '来自阅读/范文',
-      );
-      if (word != null) {
-        final config = _aiConfig ?? await AiConfig.load();
-        if (config.isEnrichUsable &&
-            (word.phonetic.isEmpty || word.translation.isEmpty)) {
-          final enriched = await WordEnricher(config: config).enrich(word.word);
-          if (enriched != null) {
-            await _repository.updateWordDetails(
-              word.id,
-              phonetic: word.phonetic.isEmpty ? enriched.phonetic : '',
-              translation: word.translation.isEmpty ? enriched.meaning : '',
-            );
+      final display = text.trim();
+      if (display.isEmpty) return null;
+      final normalized = normalizeWord(display);
+      if (normalized.isEmpty) return null;
+      Word? word;
+      if (_autoAddFavoriteWordToReview) {
+        word = await _repository.addCollectedWord(
+          display,
+          meaning: meaning,
+          note: '来自阅读/范文',
+        );
+        if (word != null) {
+          final config = _aiConfig ?? await AiConfig.load();
+          if (config.isEnrichUsable &&
+              (word.phonetic.isEmpty || word.translation.isEmpty)) {
+            final enriched = await WordEnricher(
+              config: config,
+            ).enrich(word.word);
+            if (enriched != null) {
+              await _repository.updateWordDetails(
+                word.id,
+                phonetic: word.phonetic.isEmpty ? enriched.phonetic : '',
+                translation: word.translation.isEmpty ? enriched.meaning : '',
+              );
+              word = await _repository.findWordByText(display) ?? word;
+            }
           }
         }
+      } else {
+        word = await _repository.findWordByText(display);
       }
+
       if (word != null) {
         await _favoritesRepo.add(
           FavoriteDraft(
@@ -1256,10 +1359,131 @@ class AppController extends ChangeNotifier {
             extra: {'source': 'collected'},
           ),
         );
+      } else {
+        final entry = await lookupOffline(display);
+        await _favoritesRepo.add(
+          FavoriteDraft(
+            kind: FavoriteKind.word,
+            refId: 'dict:$normalized',
+            title: entry?.word ?? display,
+            subtitle: entry?.phonetic ?? '',
+            content: meaning.trim().isNotEmpty
+                ? meaning.trim()
+                : (entry?.translation ?? ''),
+            extra: {
+              'source': 'collected',
+              if (entry != null) 'word': entry.word,
+              if (entry != null && entry.definition.isNotEmpty)
+                'definition': entry.definition,
+              if (entry != null && entry.tags.isNotEmpty) 'tags': entry.tags,
+              if (entry != null && entry.exchange.isNotEmpty)
+                'exchange': entry.exchange,
+            },
+          ),
+        );
       }
       await refresh();
       return word;
     });
+  }
+
+  /// 查词页：按单词文本切换收藏（只进收藏夹，不进复习队列）。
+  Future<bool> toggleDictionaryWordFavorite(DictionaryEntry entry) async {
+    final existing = _favoriteWordByTitle(entry.word);
+    if (existing != null) {
+      await removeFavorite(existing.id);
+      return false;
+    }
+    final local = await _repository.findWordByText(entry.word);
+    final normalized = normalizeWord(entry.word);
+    return toggleFavorite(
+      FavoriteDraft(
+        kind: FavoriteKind.word,
+        refId: local?.id ?? 'dict:$normalized',
+        title: local?.word ?? entry.word,
+        subtitle: local != null &&
+                (local.phoneticUk.isNotEmpty || local.phonetic.isNotEmpty)
+            ? (local.phoneticUk.isNotEmpty
+                  ? local.phoneticUk
+                  : local.phonetic)
+            : entry.phonetic,
+        content: entry.translation.trim().isNotEmpty
+            ? entry.translation.trim()
+            : (local?.translation ?? entry.definition),
+        extra: {
+          'source': 'dictionary',
+          'word': entry.word,
+          if (entry.definition.isNotEmpty) 'definition': entry.definition,
+          if (entry.tags.isNotEmpty) 'tags': entry.tags,
+          if (entry.exchange.isNotEmpty) 'exchange': entry.exchange,
+        },
+      ),
+    );
+  }
+
+  /// 查词页：把词典里的词加入词库/复习队列。
+  Future<Word?> addDictionaryWordToReview(DictionaryEntry entry) async {
+    return addWord(entry.word);
+  }
+
+  /// 收藏页：把一个或一批收藏的单词手动加入复习队列。
+  Future<({int added, int already, int skipped})>
+  addFavoriteWordsToReview(Iterable<FavoriteItem> items) async {
+    return _runBusy(() async {
+      var added = 0;
+      var already = 0;
+      var skipped = 0;
+      for (final item in items) {
+        if (item.kind != FavoriteKind.word) continue;
+        final existing = await _repository.findWordByText(item.title);
+        if (existing != null) {
+          already++;
+          continue;
+        }
+        final note = (item.extra['note'] ?? '').toString();
+        final created = await _repository.addManualWord(
+          item.title,
+          note: note,
+        );
+        if (created == null) {
+          skipped++;
+        } else {
+          added++;
+        }
+      }
+      await refresh();
+      return (added: added, already: already, skipped: skipped);
+    });
+  }
+
+  /// 旧外刊收藏没有保存翻译时，如果本机还缓存着这篇外刊就自动补全快照。
+  Future<void> ensureExternalFavoriteTranslation(FavoriteItem item) async {
+    if ((item.extra['source'] ?? '').toString() != 'external') return;
+    final existingTranslations = item.extra['translations'];
+    if (existingTranslations is List && existingTranslations.isNotEmpty) {
+      return;
+    }
+    final post = await _dailyPosts.byId(item.refId);
+    if (post == null) return;
+    final extras = parseArticleBody(post.body);
+    if (extras.translations.isEmpty) return;
+    await _favoritesRepo.add(
+      FavoriteDraft(
+        kind: item.kind,
+        refId: item.refId,
+        title: item.title,
+        subtitle: item.subtitle,
+        content: extras.body,
+        extra: {
+          ...item.extra,
+          'source': 'external',
+          'day': post.day,
+          'translations': List<String>.from(extras.translations),
+        },
+      ),
+    );
+    await _refreshFavorites();
+    notifyListeners();
   }
 
   /// 收藏一整句话，永久保存快照。
@@ -2203,6 +2427,20 @@ class AppController extends ChangeNotifier {
     final dictionary = _dictionary;
     if (dictionary == null) return null;
     return dictionary.lookup(word);
+  }
+
+  /// 离线查词：先精确匹配，再按前缀列出相关词。
+  Future<List<DictionaryEntry>> searchDictionary(
+    String query, {
+    int limit = 30,
+  }) async {
+    final dictionary = _dictionary;
+    if (dictionary == null) return const [];
+    if (dictionary is DictionarySearch) {
+      return (dictionary as DictionarySearch).search(query, limit: limit);
+    }
+    final entry = await dictionary.lookup(query);
+    return entry == null ? const [] : [entry];
   }
 
   /// 渐进发布外刊：每完成一篇（改写 + 事实自查通过）立刻上传并回调 [onPost]。

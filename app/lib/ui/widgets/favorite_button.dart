@@ -36,7 +36,7 @@ class FavoriteButton extends StatelessWidget {
     return ListenableBuilder(
       listenable: controller,
       builder: (context, _) {
-        final active = controller.isFavorite(draft.kind, draft.refId);
+        final active = controller.isFavoriteDraft(draft);
         final icon = Icon(
           active ? Icons.bookmark : Icons.bookmark_border,
           size: size,
