@@ -165,7 +165,7 @@ class _DictionaryLookupPageState extends State<DictionaryLookupPage> {
                 onChanged: _onChanged,
                 onSubmitted: _search,
                 decoration: InputDecoration(
-                  hintText: '查词：输入英文单词或前缀（离线词典）',
+                  hintText: '查词：输入英文单词、前缀或中文意思',
                   isDense: true,
                   prefixIcon: const Icon(Icons.search, size: 20),
                   suffixIcon: _query.text.isEmpty
@@ -193,7 +193,7 @@ class _DictionaryLookupPageState extends State<DictionaryLookupPage> {
                       icon: Icons.menu_book_outlined,
                       title: '离线查词',
                       body:
-                          '输入英文单词或前缀，查音标、中文释义和考试标签。\n'
+                          '输入英文单词/前缀，或输入中文意思（如「放弃」）查英文单词。\n'
                           '「收藏」只进单词收藏夹；「加入复习」才会进入复习队列。',
                     );
                   }
@@ -208,7 +208,7 @@ class _DictionaryLookupPageState extends State<DictionaryLookupPage> {
                     return const _LookupHint(
                       icon: Icons.search_off,
                       title: '没有找到这个词',
-                      body: '检查一下拼写，或者试试单词原形。',
+                      body: '检查一下拼写或中文意思，或者试试更短的关键词。',
                     );
                   }
                   return ListView.separated(

@@ -18,7 +18,9 @@ class UsageTableCard extends StatelessWidget {
     final totalWords = entries.fold(0, (sum, e) => sum + e.wordsMinutes);
     final totalPractice = entries.fold(0, (sum, e) => sum + e.practiceMinutes);
     final totalExternal = entries.fold(0, (sum, e) => sum + e.externalMinutes);
-    final totalAll = totalWords + totalPractice + totalExternal;
+    final totalForum = entries.fold(0, (sum, e) => sum + e.forumMinutes);
+    final totalAll =
+        totalWords + totalPractice + totalExternal + totalForum;
 
     return Card(
       child: Padding(
@@ -35,11 +37,12 @@ class UsageTableCard extends StatelessWidget {
             const SizedBox(height: 10),
             Table(
               columnWidths: const {
-                0: FlexColumnWidth(1.5),
+                0: FlexColumnWidth(1.3),
                 1: FlexColumnWidth(1),
                 2: FlexColumnWidth(1),
                 3: FlexColumnWidth(1),
                 4: FlexColumnWidth(1),
+                5: FlexColumnWidth(1),
               },
               children: [
                 TableRow(
@@ -48,6 +51,7 @@ class UsageTableCard extends StatelessWidget {
                     _cell('单词', muted, bold: true, alignRight: true),
                     _cell('练习', muted, bold: true, alignRight: true),
                     _cell('外刊', muted, bold: true, alignRight: true),
+                    _cell('回声', muted, bold: true, alignRight: true),
                     _cell('合计', muted, bold: true, alignRight: true),
                   ],
                 ),
@@ -78,6 +82,11 @@ class UsageTableCard extends StatelessWidget {
                         alignRight: true,
                       ),
                       _cell(
+                        _minutes(entries[i].forumMinutes),
+                        null,
+                        alignRight: true,
+                      ),
+                      _cell(
                         _minutes(entries[i].totalMinutes),
                         null,
                         alignRight: true,
@@ -101,6 +110,12 @@ class UsageTableCard extends StatelessWidget {
                     ),
                     _cell(
                       '$totalExternal',
+                      scheme.primary,
+                      bold: true,
+                      alignRight: true,
+                    ),
+                    _cell(
+                      '$totalForum',
                       scheme.primary,
                       bold: true,
                       alignRight: true,

@@ -89,6 +89,8 @@ class AppController extends ChangeNotifier {
     _sync = sync;
     unawaited(refreshFreeCredits());
     unawaited(loadAppConfig());
+    unawaited(loadForumNickname());
+    unawaited(loadForumDailyTopic());
     notifyListeners();
   }
 
@@ -224,6 +226,86 @@ class AppController extends ChangeNotifier {
   String? _forumNickname;
   String? get forumNickname => _forumNickname;
   static const forumName = '回声 · Echo';
+  String _forumTopic = '';
+  String _forumTopicDay = '';
+
+  static String _chinaDayKey([DateTime? now]) {
+    final value = (now ?? DateTime.now()).toUtc().add(
+      const Duration(hours: 8),
+    );
+    String two(int v) => v.toString().padLeft(2, '0');
+    return '${value.year}-${two(value.month)}-${two(value.day)}';
+  }
+
+  /// 今日话题：只显示当天缓存，过期不展示旧话题。
+  String get forumTopicForToday =>
+      _forumTopicDay == _chinaDayKey() ? _forumTopic : '';
+
+  Future<void> _loadForumTopicPrefs() async {
+    final prefs = await SharedPreferences.getInstance();
+    final day = prefs.getString('forum_topic_day') ?? '';
+    if (day == _chinaDayKey()) {
+      _forumTopicDay = day;
+      _forumTopic = prefs.getString('forum_topic') ?? '';
+    }
+  }
+
+  Future<void> _saveForumTopicPrefs() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('forum_topic_day', _forumTopicDay);
+    await prefs.setString('forum_topic', _forumTopic);
+  }
+
+  /// 获取今日论坛话题：登录用户请求服务端按发布者 AI 额度生成/读取缓存；
+  /// 游客或生成失败时读取 app_config 里的公共缓存（不调用 AI）。
+  Future<void> loadForumDailyTopic({bool force = false}) async {
+    if (!CloudConfig.isConfigured) return;
+    final today = _chinaDayKey();
+    if (!force && _forumTopicDay == today && _forumTopic.isNotEmpty) return;
+    try {
+      if (signedIn) {
+        await CloudConfig.initializeClient();
+        try {
+          final response = await CloudConfig.client.functions.invoke(
+            'free-generate',
+            body: {'action': 'forum_daily_topic'},
+          );
+          final data = response.data;
+          if (data is Map) {
+            final topic = (data['topic'] ?? '').toString().trim();
+            final day = (data['day'] ?? today).toString();
+            if (topic.isNotEmpty) {
+              _forumTopic = topic;
+              _forumTopicDay = day;
+              await _saveForumTopicPrefs();
+              notifyListeners();
+              return;
+            }
+            final error = data['error'];
+            if (error != null) debugPrint('今日话题：$error');
+          }
+        } catch (error) {
+          debugPrint('生成今日话题失败：$error');
+        }
+      }
+      await CloudConfig.initializeClient();
+      final row = await CloudConfig.client
+          .from('app_config')
+          .select('forum_topic, forum_topic_day')
+          .eq('id', 'main')
+          .maybeSingle();
+      final topic = (row?['forum_topic'] ?? '').toString().trim();
+      final day = (row?['forum_topic_day'] ?? '').toString();
+      if (topic.isNotEmpty && day.isNotEmpty) {
+        _forumTopic = topic;
+        _forumTopicDay = day;
+        await _saveForumTopicPrefs();
+        notifyListeners();
+      }
+    } catch (error) {
+      debugPrint('读取今日话题失败：$error');
+    }
+  }
 
   static String _forumMonth([DateTime? now]) {
     final value = now ?? DateTime.now();
@@ -1125,6 +1207,7 @@ class AppController extends ChangeNotifier {
       _autoSpeak = await ReviewPreferences.loadAutoSpeak();
       _autoAddFavoriteWordToReview =
           await FavoriteWordPreferences.loadAutoReview();
+      await _loadForumTopicPrefs();
       _navOrder = await NavPreferences.load();
       _textScale = await DisplayPreferences.loadTextScale();
       _reviewKeys = await ReviewKeyPreferences.load();
@@ -1682,7 +1765,7 @@ class AppController extends ChangeNotifier {
     final today = _dateKey(now);
     _usageTick++;
 
-    // 各栏目的使用时长：只记单词 / 练习 / 外刊。
+    // 各栏目的使用时长：只记单词 / 练习 / 外刊 / 回声。
     if (_usageSection.isNotEmpty) {
       try {
         await _repository.addUsage(
@@ -1781,6 +1864,7 @@ class AppController extends ChangeNotifier {
       NavSection.words => 'words',
       NavSection.practice => 'practice',
       NavSection.external => 'external',
+      NavSection.forum => 'forum',
       _ => '',
     };
   }

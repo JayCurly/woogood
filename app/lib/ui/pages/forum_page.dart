@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../app_controller.dart';
@@ -47,6 +49,7 @@ class _ForumPageState extends State<ForumPage> {
     if (widget.controller.signedIn) {
       await widget.controller.loadForumNickname();
     }
+    unawaited(widget.controller.loadForumDailyTopic());
     await _load();
   }
 
@@ -102,67 +105,6 @@ class _ForumPageState extends State<ForumPage> {
     }
   }
 
-  Future<void> _editNickname() async {
-    final controller = widget.controller;
-    if (!controller.signedIn) {
-      _loginHint(context, '设置昵称');
-      return;
-    }
-    final current =
-        controller.forumNickname ?? await controller.loadForumNickname() ?? '';
-    if (!mounted) return;
-    final input = TextEditingController(text: current);
-    String? error;
-    final saved = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (dialogContext, setDialogState) => AlertDialog(
-          title: const Text('论坛昵称'),
-          content: TextField(
-            controller: input,
-            maxLength: 16,
-            decoration: InputDecoration(
-              labelText: '昵称',
-              hintText: '英文或中文，2–16 个字',
-              border: const OutlineInputBorder(),
-              errorText: error,
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: const Text('取消'),
-            ),
-            FilledButton(
-              onPressed: () async {
-                final name = input.text.trim();
-                if (name.length < 2 || name.length > 16) {
-                  setDialogState(() => error = '昵称长度要在 2–16 个字之间');
-                  return;
-                }
-                try {
-                  await controller.setForumNickname(name);
-                  if (dialogContext.mounted) {
-                    Navigator.of(dialogContext).pop(true);
-                  }
-                } catch (e) {
-                  setDialogState(() => error = '$e');
-                }
-              },
-              child: const Text('保存'),
-            ),
-          ],
-        ),
-      ),
-    );
-    input.dispose();
-    if (saved == true && mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('昵称已保存')));
-    }
-  }
-
   Future<void> _compose() async {
     final controller = widget.controller;
     if (!controller.signedIn) {
@@ -210,7 +152,6 @@ class _ForumPageState extends State<ForumPage> {
       listenable: widget.controller,
       builder: (context, _) {
         final controller = widget.controller;
-        final nickname = controller.forumNickname;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -232,13 +173,7 @@ class _ForumPageState extends State<ForumPage> {
                           style: theme.textTheme.titleLarge,
                         ),
                       ),
-                      if (controller.signedIn)
-                        TextButton.icon(
-                          onPressed: _editNickname,
-                          icon: const Icon(Icons.person_outline, size: 16),
-                          label: Text(nickname ?? '设置昵称'),
-                        )
-                      else
+                      if (!controller.signedIn)
                         TextButton(
                           onPressed: () => _loginHint(context, '参与讨论'),
                           child: const Text('登录后参与'),
@@ -267,6 +202,49 @@ class _ForumPageState extends State<ForumPage> {
                       ),
                     ),
                   ],
+                  const SizedBox(height: 8),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.primary.withValues(alpha: 0.07),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(
+                          Icons.lightbulb_outline,
+                          size: 18,
+                          color: theme.colorScheme.primary,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '今日话题 · Today\'s topic',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: theme.colorScheme.primary,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              SelectableText(
+                                controller.forumTopicForToday.isEmpty
+                                    ? '今日话题生成中…'
+                                    : controller.forumTopicForToday,
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  height: 1.4,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                   const SizedBox(height: 8),
                   Row(
                     children: [
@@ -1136,10 +1114,16 @@ class _ForumPostDetailPageState extends State<ForumPostDetailPage> {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    '${_post.nickname} · ${_formatTime(_post.createdAt)}'
-                    '${_post.edited ? ' · 已编辑' : ''}',
+                    '${_post.nickname} · 发布于 ${_formatTime(_post.createdAt)}',
                     style: theme.textTheme.bodySmall,
                   ),
+                  if (_post.edited && _post.updatedAt != null) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      '最后编辑于 ${_formatTime(_post.updatedAt!)}',
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ],
                   const SizedBox(height: 16),
                   SelectableText(
                     _post.body,

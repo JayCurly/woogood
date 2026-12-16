@@ -38,7 +38,7 @@ class SettingsPage extends StatelessWidget {
             _CategoryTile(
               icon: Icons.schedule_outlined,
               title: '学习',
-              subtitle: '每天复习多少、发音与记忆保持率',
+              subtitle: '复习计划、发音、收藏单词入队设置',
               onTap: () => _open(
                 context,
                 '学习',
@@ -121,6 +121,8 @@ class SettingsPage extends StatelessWidget {
                   children: [
                     CloudSyncCard(controller: controller),
                     const SizedBox(height: AppSpacing.section),
+                    ForumNicknameCard(controller: controller),
+                    const SizedBox(height: AppSpacing.section),
                     ShanbayCard(controller: controller),
                     const SizedBox(height: AppSpacing.section),
                     const _LocalDataCard(),
@@ -131,7 +133,7 @@ class SettingsPage extends StatelessWidget {
             _CategoryTile(
               icon: Icons.info_outline,
               title: '数据与关于',
-              subtitle: '软件更新、回收站、新手引导、词库与版本',
+              subtitle: '软件更新、回收站、新手引导、查词词库与版本',
               onTap: () => _open(
                 context,
                 '数据与关于',
@@ -178,7 +180,7 @@ class SettingsPage extends StatelessWidget {
                       child: ListTile(
                         leading: const Icon(Icons.waving_hand_outlined),
                         title: const Text('重新查看新手引导'),
-                        subtitle: const Text('五个栏目、扇贝搭配、免费积分'),
+                        subtitle: const Text('栏目、查词与收藏、回声、扇贝、积分'),
                         trailing: const Icon(Icons.chevron_right),
                         onTap: () => Navigator.of(context).push(
                           MaterialPageRoute<void>(
@@ -195,7 +197,7 @@ class SettingsPage extends StatelessWidget {
                       child: ListTile(
                         leading: const Icon(Icons.menu_book_outlined),
                         title: const Text('使用说明与词库'),
-                        subtitle: const Text('账号、积分、两个 Key、词库来源'),
+                        subtitle: const Text('账号、查词、收藏、积分规则与两个 Key'),
                         trailing: const Icon(Icons.chevron_right),
                         onTap: () => _open(
                           context,
@@ -348,14 +350,21 @@ class _UsageHelpCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 10),
-            line('游客', '数据只在本机，不上传云端。'),
-            line('登录', '跨设备同步；每个账号在本机有独立数据。'),
+            line('游客', '数据只在本机。'),
+            line('登录', '跨设备同步；每个账号有独立本机数据。'),
+            line(
+              '查词与收藏',
+              '单词页「查词」支持英文/中文查词；收藏单词默认只进收藏夹，可在「学习」设为自动入复习，或在收藏页批量加入。',
+            ),
             line(
               '免费积分',
               config.maxCredits <= 0
-                  ? '免费积分暂时暂停发放；可在「练习与 AI」填写自己的 AI Key。'
-                  : '电池最多 ${config.batteryCap} 分：每天基础 ${config.dailyBase} 分，用满 15 分钟再 +${config.activeBonus}；'
-                        '发帖、收到互动和反馈可继续充电。阅读/写作 5 分，补词 1 分/词。',
+                  ? '免费积分暂停发放；可在「练习与 AI」填写自己的 AI Key。'
+                  : '电池容量 ${config.batteryCap} 分；详细规则点「练习与 AI → 免费积分」旁问号。',
+            ),
+            line(
+              '回声',
+              '纯文字论坛，游客可读；昵称唯一，注销后释放；收藏帖子可刷新同步译文和评论。',
             ),
             line('两个 Key', 'AI Key 和扇贝 Key 都只保存在本机。'),
             line('推荐搭配', '扇贝按词书背单词，温故只复习错词。'),

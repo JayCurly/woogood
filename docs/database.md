@@ -113,7 +113,8 @@
 - `forum_reward_events`：论坛积分奖励记录（迁移 17），只允许安全定义函数与 service_role 访问；唯一键防重复，触发器负责首次发帖和收到的互动奖励，遵守每日次数上限与电池容量。
 - 迁移 17 还提供 `forum_update_post()`：只有帖子作者可以修改标题/正文，保存时清空旧译文和旧写作建议，并写入 `updated_at`。
 - 迁移 18（`supabase-migration-18-nickname-unique.sql`）：`forum_profiles` 昵称不区分大小写唯一（已有重名自动加数字后缀），`forum_ensure_profile()` 撞名自动顺延，`forum_set_nickname()` 重名返回 `nickname_taken`；注销账号时由 `auth.users` 触发器清理该用户的论坛数据与昵称，释放昵称。
-- 云迁移 9–18：`supabase-migration-9-daily-content.sql`、`-10-credits.sql`、`-11-soft-delete.sql`、`-12-article-level.sql`、`-13-admin-config.sql`、`-14-feedback.sql`、`-15-vocab.sql`、`-16-forum.sql`、`-17-forum-v2.sql`、`-18-nickname-unique.sql`。
+- 迁移 19（`supabase-migration-19-forum-topic.sql`）：`app_config` 增加 `forum_topic` / `forum_topic_day`，保存发布者 AI 额度按北京时间每天生成并缓存的回声英文话题；`free-generate` 新增 `forum_daily_topic` 动作（登录用户可触发生成，游客只读公共缓存）。
+- 云迁移 9–19：`supabase-migration-9-daily-content.sql`、`-10-credits.sql`、`-11-soft-delete.sql`、`-12-article-level.sql`、`-13-admin-config.sql`、`-14-feedback.sql`、`-15-vocab.sql`、`-16-forum.sql`、`-17-forum-v2.sql`、`-18-nickname-unique.sql`、`-19-forum-topic.sql`。
 - `app_config` 在迁移 14 增加 `feedback_bonus`（默认 5，0 表示关闭反馈奖励）。
 
 ## 同步规则

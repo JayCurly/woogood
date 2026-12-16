@@ -126,9 +126,40 @@ class AssetDictionaryRepository implements DictionaryLookup, DictionarySearch {
     if (database == null) {
       throw StateError('词库尚未初始化');
     }
-    final normalized = normalizeWord(query);
-    if (normalized.isEmpty) return const [];
+    final trimmed = query.trim();
+    if (trimmed.isEmpty) return const [];
+    final safeLimit = limit.clamp(1, 100);
+    final hasChinese = RegExp(r'[\u4e00-\u9fff]').hasMatch(trimmed);
+    if (hasChinese) {
+      final tokens = trimmed
+          .split(RegExp(r'\s+'))
+          .map((part) => part.trim())
+          .where((part) => part.isNotEmpty)
+          .toList();
+      if (tokens.isEmpty) return const [];
+      final where = List.filled(tokens.length, 'translation LIKE ?').join(' AND ');
+      final rows = database.select(
+        '''
+        SELECT word, phonetic, translation, definition, tags,
+               collins, oxford, bnc, frq, exchange
+        FROM dictionary_entries
+        WHERE $where
+        ORDER BY (collins * 10 + oxford * 10) DESC,
+                 CASE WHEN bnc > 0 THEN bnc ELSE 999999 END ASC,
+                 CASE WHEN frq > 0 THEN frq ELSE 999999 END ASC,
+                 length(word), word
+        LIMIT ?
+        ''',
+        [
+          for (final token in tokens) '%$token%',
+          safeLimit,
+        ],
+      );
+      return [for (final row in rows) _entryFromRow(row)];
+    }
 
+    final normalized = normalizeWord(trimmed);
+    if (normalized.isEmpty) return const [];
     final rows = database.select(
       '''
       SELECT word, phonetic, translation, definition, tags,
@@ -139,7 +170,7 @@ class AssetDictionaryRepository implements DictionaryLookup, DictionarySearch {
                length(word), collins DESC, oxford DESC, bnc ASC, frq ASC
       LIMIT ?
       ''',
-      [normalized, '$normalized%', normalized, limit.clamp(1, 100)],
+      [normalized, '$normalized%', normalized, safeLimit],
     );
     return [for (final row in rows) _entryFromRow(row)];
   }

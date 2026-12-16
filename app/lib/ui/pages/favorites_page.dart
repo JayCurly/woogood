@@ -289,32 +289,59 @@ class _FavoritesPageState extends State<FavoritesPage> {
                     itemBuilder: (context, index) {
                       final filter = values[index];
                       final items = all.where(filter.matches).toList();
+                      final Widget body;
                       if (items.isEmpty) {
-                        return _EmptyFavorites(
+                        body = _EmptyFavorites(
                           filtered: filter != _FavoriteFilter.all,
                         );
+                      } else {
+                        body = ListView.separated(
+                          padding: const EdgeInsets.fromLTRB(
+                            AppSpacing.page,
+                            0,
+                            AppSpacing.page,
+                            AppSpacing.cardLarge,
+                          ),
+                          itemCount: items.length,
+                          separatorBuilder: (_, _) =>
+                              const SizedBox(height: 10),
+                          itemBuilder: (context, itemIndex) => _FavoriteTile(
+                            item: items[itemIndex],
+                            controller: widget.controller,
+                            selecting: _selecting,
+                            selected: _selected.contains(items[itemIndex].id),
+                            onToggle: () => _toggleSelected(items[itemIndex].id),
+                            onLongPress: () => _beginSelection(items[itemIndex]),
+                            onOpen: () => _showDetail(items[itemIndex]),
+                            onNote: () => _editNote(items[itemIndex]),
+                            onAddReview: () =>
+                                _addWordToReview(items[itemIndex]),
+                            onDelete: () => _delete(items[itemIndex]),
+                          ),
+                        );
                       }
-                      return ListView.separated(
-                        padding: const EdgeInsets.fromLTRB(
-                          AppSpacing.page,
-                          0,
-                          AppSpacing.page,
-                          AppSpacing.cardLarge,
-                        ),
-                        itemCount: items.length,
-                        separatorBuilder: (_, _) => const SizedBox(height: 10),
-                        itemBuilder: (context, itemIndex) => _FavoriteTile(
-                          item: items[itemIndex],
-                          controller: widget.controller,
-                          selecting: _selecting,
-                          selected: _selected.contains(items[itemIndex].id),
-                          onToggle: () => _toggleSelected(items[itemIndex].id),
-                          onLongPress: () => _beginSelection(items[itemIndex]),
-                          onOpen: () => _showDetail(items[itemIndex]),
-                          onNote: () => _editNote(items[itemIndex]),
-                          onAddReview: () => _addWordToReview(items[itemIndex]),
-                          onDelete: () => _delete(items[itemIndex]),
-                        ),
+                      if (filter != _FavoriteFilter.word) return body;
+                      final auto =
+                          widget.controller.autoAddFavoriteWordToReview;
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(
+                              AppSpacing.page,
+                              0,
+                              AppSpacing.page,
+                              6,
+                            ),
+                            child: Text(
+                              auto
+                                  ? '当前设置：收藏单词会自动加入复习队列'
+                                  : '当前设置：收藏单词只进收藏夹，不自动加入复习队列',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          ),
+                          Expanded(child: body),
+                        ],
                       );
                     },
                   ),

@@ -411,3 +411,134 @@ class _CloudSyncCardState extends State<CloudSyncCard> {
     return '${local.month}月${local.day}日 ${two(local.hour)}:${two(local.minute)}';
   }
 }
+
+/// 设置 → 同步与账号：论坛昵称查看与修改。
+class ForumNicknameCard extends StatefulWidget {
+  const ForumNicknameCard({super.key, required this.controller});
+
+  final AppController controller;
+
+  @override
+  State<ForumNicknameCard> createState() => _ForumNicknameCardState();
+}
+
+class _ForumNicknameCardState extends State<ForumNicknameCard> {
+  var _loading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    if (!widget.controller.signedIn) return;
+    if (mounted) setState(() => _loading = true);
+    await widget.controller.loadForumNickname();
+    if (mounted) setState(() => _loading = false);
+  }
+
+  Future<void> _edit() async {
+    final controller = widget.controller;
+    if (!controller.signedIn) return;
+    final current =
+        controller.forumNickname ?? await controller.loadForumNickname() ?? '';
+    if (!mounted) return;
+    final input = TextEditingController(text: current);
+    String? error;
+    var saving = false;
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          title: const Text('论坛昵称'),
+          content: TextField(
+            controller: input,
+            maxLength: 16,
+            decoration: InputDecoration(
+              labelText: '昵称',
+              hintText: '英文或中文，2–16 个字，不能重名',
+              border: const OutlineInputBorder(),
+              errorText: error,
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: saving ? null : () => Navigator.of(dialogContext).pop(),
+              child: const Text('取消'),
+            ),
+            FilledButton(
+              onPressed: saving
+                  ? null
+                  : () async {
+                      final name = input.text.trim();
+                      if (name.length < 2 || name.length > 16) {
+                        setDialogState(() => error = '昵称长度要在 2–16 个字之间');
+                        return;
+                      }
+                      setDialogState(() {
+                        saving = true;
+                        error = null;
+                      });
+                      try {
+                        await controller.setForumNickname(name);
+                        if (dialogContext.mounted) {
+                          Navigator.of(dialogContext).pop(true);
+                        }
+                      } catch (e) {
+                        if (dialogContext.mounted) {
+                          setDialogState(() {
+                            saving = false;
+                            error = '$e';
+                          });
+                        }
+                      }
+                    },
+              child: Text(saving ? '保存中…' : '保存'),
+            ),
+          ],
+        ),
+      ),
+    );
+    input.dispose();
+    if (saved == true && mounted) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('昵称已保存')));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: widget.controller,
+      builder: (context, _) {
+        final controller = widget.controller;
+        final signedIn = controller.signedIn;
+        final nickname = controller.forumNickname;
+        return Card(
+          child: ListTile(
+            leading: const Icon(Icons.badge_outlined),
+            title: const Text('论坛昵称'),
+            subtitle: Text(
+              !signedIn
+                  ? '登录后可查看和修改回声论坛昵称'
+                  : _loading && nickname == null
+                  ? '正在读取…'
+                  : nickname == null
+                  ? '还没有昵称，点击设置'
+                  : '回声和主页显示为：$nickname\n2–16 个字，不能与别人重名',
+            ),
+            isThreeLine: signedIn && nickname != null,
+            trailing: signedIn
+                ? TextButton(
+                    onPressed: _edit,
+                    child: Text(nickname == null ? '设置' : '修改'),
+                  )
+                : null,
+          ),
+        );
+      },
+    );
+  }
+}

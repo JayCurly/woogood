@@ -300,8 +300,8 @@ class _NavSlide extends StatelessWidget {
         : '';
     return _SlideScaffold(
       icon: Icons.apps_outlined,
-      title: '五个栏目，各管一件事',
-      subtitle: '五个栏目，导航顺序可以在「设置 → 外观与交互」里调整。',
+      title: '底栏五个栏目 + 右上角',
+      subtitle: '底栏可长按拖拽排序；收藏和统计在手机右上角，电脑在侧边栏。',
       child: Column(
         children: [
           const _MiniRow(
@@ -312,27 +312,27 @@ class _NavSlide extends StatelessWidget {
           const _MiniRow(
             icon: Icons.school_outlined,
             title: '单词',
-            detail: '错词复习，三档自评；点「中文释义」可切成英文',
+            detail: '复习、错词库和查词（英文 / 中文意思查词）',
           ),
           const _MiniRow(
             icon: Icons.edit_note_outlined,
             title: '练习',
-            detail: '阅读、完形、七选五和写作素材，按目标出题',
+            detail: '阅读、写作整套题，一次收藏到「练习」',
           ),
           _MiniRow(
             icon: Icons.newspaper_outlined,
             title: '外刊',
-            detail: '每天 ${config.newsCount} 篇新闻$featureText，可离线查词、看译文',
+            detail: '每天 ${config.newsCount} 篇新闻$featureText，可看译文、划词收藏',
           ),
           const _MiniRow(
             icon: Icons.forum_outlined,
             title: '回声',
-            detail: '纯文字英语论坛，可发帖、评论、AI 翻译和写作建议',
+            detail: '纯文字英语论坛，可发帖、评论和 AI 翻译',
           ),
           const _MiniRow(
             icon: Icons.bookmark_border,
-            title: '收藏',
-            detail: '在手机右上角的书签进入：单词、句子、文章、整套题目都在这里',
+            title: '收藏 / 统计',
+            detail: '手机右上角书签和统计图标；收藏可手动加入复习',
           ),
         ],
       ),
@@ -364,7 +364,7 @@ class _LoopSlide extends StatelessWidget {
           _MiniRow(
             icon: Icons.menu_book_outlined,
             title: '有余力再做练习和外刊',
-            detail: '每天一篇阅读或一段外刊，培养手感',
+            detail: '每天一篇阅读或一段外刊，划词收藏单词',
           ),
         ],
       ),
@@ -391,7 +391,7 @@ class _ShanbaySlide extends StatelessWidget {
           _MiniRow(
             icon: Icons.settings_outlined,
             title: '填到温故里',
-            detail: '设置 → 数据与关于 → 扇贝同步',
+            detail: '设置 → 同步与账号 → 扇贝同步',
           ),
           _MiniRow(
             icon: Icons.autorenew,
@@ -459,10 +459,9 @@ class _AiSlide extends StatelessWidget {
             icon: Icons.toll_outlined,
             title: '免费积分',
             detail: config.maxCredits <= 0
-                ? '免费积分暂时暂停发放，可以在设置里填写自己的 AI Key'
-                : '电池最多 ${config.batteryCap} 分：每天基础 ${config.dailyBase} 分，'
-                      '用满 15 分钟再 +${config.activeBonus}；发帖和收到互动可继续充电；'
-                      '阅读/写作 5 分，补词 1 分/词',
+                ? '免费积分暂停发放，可在设置里填写自己的 AI Key'
+                : '电池容量 ${config.batteryCap} 分；每天基础 ${config.dailyBase}，'
+                      '满 15 分钟 +${config.activeBonus}；规则点积分卡旁问号',
           ),
           const _MiniRow(
             icon: Icons.devices_other_outlined,

@@ -42,6 +42,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     if (Platform.environment['FLUTTER_TEST'] == 'true') return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       widget.controller.checkDailyPush();
+      unawaited(widget.controller.loadForumDailyTopic());
       if (!OnboardingStore.done && mounted) {
         Navigator.of(context).push(
           MaterialPageRoute<void>(
@@ -299,6 +300,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
             _select(NavSection.practice);
           },
           onOpenExternal: () => _select(NavSection.external),
+          onOpenForum: () => _select(NavSection.forum),
           onOpenStats: () =>
               wide ? _select(NavSection.stats) : _openStats(context),
         );

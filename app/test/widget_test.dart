@@ -36,7 +36,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('今日学习'), findsOneWidget);
-    expect(find.text('错词总数'), findsOneWidget);
+    expect(find.textContaining('错词 0'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('学习数据'),
       240,

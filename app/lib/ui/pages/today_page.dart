@@ -17,6 +17,7 @@ class TodayPage extends StatelessWidget {
     required this.onOpenReading,
     required this.onOpenWriting,
     required this.onOpenExternal,
+    required this.onOpenForum,
     required this.onOpenStats,
   });
 
@@ -25,6 +26,7 @@ class TodayPage extends StatelessWidget {
   final VoidCallback onOpenReading;
   final VoidCallback onOpenWriting;
   final VoidCallback onOpenExternal;
+  final VoidCallback onOpenForum;
   final VoidCallback onOpenStats;
 
   @override
@@ -43,10 +45,16 @@ class TodayPage extends StatelessWidget {
             child: ListView(
               padding: const EdgeInsets.all(AppSpacing.page),
               children: [
-                _OnboardingChecklist(controller: controller),
-                _PlanCard(summary: summary, onStartReview: onStartReview),
+                _GreetingCard(controller: controller),
                 const SizedBox(height: AppSpacing.section),
-                _MetricsGrid(summary: summary),
+                _OnboardingChecklist(controller: controller),
+                _WordCard(summary: summary, onStartReview: onStartReview),
+                const SizedBox(height: AppSpacing.section),
+                _EchoCard(
+                  signedIn: controller.signedIn,
+                  topic: controller.forumTopicForToday,
+                  onOpen: onOpenForum,
+                ),
                 const SizedBox(height: AppSpacing.section),
                 _ExternalCard(
                   posts: controller.externalPosts,
@@ -73,6 +81,76 @@ class TodayPage extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+class _GreetingCard extends StatelessWidget {
+  const _GreetingCard({required this.controller});
+
+  final AppController controller;
+
+  String _greeting(int hour) {
+    if (hour >= 5 && hour < 12) return '早上好';
+    if (hour >= 12 && hour < 18) return '下午好';
+    return '晚上好';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final now = DateTime.now();
+    final greeting = _greeting(now.hour);
+    final nickname = controller.forumNickname?.trim() ?? '';
+    final text = controller.signedIn && nickname.isNotEmpty
+        ? '$greeting，$nickname'
+        : greeting;
+    final scheme = Theme.of(context).colorScheme;
+    final isDay = now.hour >= 5 && now.hour < 18;
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: Container(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              scheme.primary.withValues(alpha: 0.13),
+              scheme.primary.withValues(alpha: 0.04),
+            ],
+          ),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+          child: Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: scheme.primary.withValues(alpha: 0.14),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  isDay ? Icons.wb_sunny_outlined : Icons.nightlight_outlined,
+                  size: 19,
+                  color: scheme.primary,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  text,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -260,60 +338,88 @@ class _ExternalCard extends StatelessWidget {
   }
 }
 
-class _MetricsGrid extends StatelessWidget {
-  const _MetricsGrid({required this.summary});
+class _EchoCard extends StatelessWidget {
+  const _EchoCard({
+    required this.signedIn,
+    required this.topic,
+    required this.onOpen,
+  });
 
-  final TodaySummary summary;
+  final bool signedIn;
+  final String topic;
+  final VoidCallback onOpen;
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final columns = constraints.maxWidth >= 780 ? 4 : 2;
-        final width = (constraints.maxWidth - 12 * (columns - 1)) / columns;
-        return Wrap(
-          spacing: 12,
-          runSpacing: 12,
-          children: [
-            SizedBox(
-              width: width,
-              child: _MetricCard(
-                title: '错词总数',
-                value: '${summary.totalWords}',
-                icon: Icons.menu_book,
-                color: Theme.of(context).colorScheme.primary,
+    final scheme = Theme.of(context).colorScheme;
+    return Card(
+      child: InkWell(
+        onTap: onOpen,
+        borderRadius: BorderRadius.circular(AppSpacing.radius),
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.card),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: scheme.primary.withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(Icons.forum_outlined, color: scheme.primary),
               ),
-            ),
-            SizedBox(
-              width: width,
-              child: _MetricCard(
-                title: '今日已复习',
-                value: '${summary.reviewedToday}',
-                icon: Icons.check_circle_outline,
-                color: context.appColors.success,
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Text(
+                          '回声 · Echo',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          signedIn ? '可发帖参与' : '游客可读',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '今日话题',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: scheme.primary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      topic.isEmpty ? '今日话题更新中…' : topic,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        height: 1.4,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-            SizedBox(
-              width: width,
-              child: _MetricCard(
-                title: '待复习',
-                value: '${summary.dueWords}',
-                icon: Icons.schedule,
-                color: context.appColors.warning,
+              const SizedBox(width: 6),
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Icon(
+                  Icons.chevron_right,
+                  color: scheme.onSurfaceVariant,
+                ),
               ),
-            ),
-            SizedBox(
-              width: width,
-              child: _MetricCard(
-                title: '尚未开始',
-                value: '${summary.newWords}',
-                icon: Icons.fiber_new,
-                color: context.appColors.accent,
-              ),
-            ),
-          ],
-        );
-      },
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -608,8 +714,8 @@ class _WritingCard extends StatelessWidget {
   }
 }
 
-class _PlanCard extends StatelessWidget {
-  const _PlanCard({required this.summary, required this.onStartReview});
+class _WordCard extends StatelessWidget {
+  const _WordCard({required this.summary, required this.onStartReview});
 
   final TodaySummary summary;
   final VoidCallback onStartReview;
@@ -619,84 +725,55 @@ class _PlanCard extends StatelessWidget {
     final finished = summary.isWordPlanFinished;
     final now = DateTime.now();
     const weekdays = ['一', '二', '三', '四', '五', '六', '日'];
+    final title = finished
+        ? '今天的单词计划已完成'
+        : summary.reviewedToday > 0
+        ? '今天还剩 ${summary.plannedWords} 个词'
+        : '今天计划复习 ${summary.plannedWords} 个词';
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.cardLarge),
+        padding: const EdgeInsets.all(AppSpacing.card),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${now.month}月${now.day}日 · 周${weekdays[now.weekday - 1]}',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        title,
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 10),
+                FilledButton.icon(
+                  onPressed: finished ? null : onStartReview,
+                  style: FilledButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  icon: const Icon(Icons.play_arrow, size: 18),
+                  label: Text(finished ? '已完成' : '开始复习'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
             Text(
-              '${now.month}月${now.day}日 · 周${weekdays[now.weekday - 1]}',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-            const SizedBox(height: 6),
-            Text(
-              finished
-                  ? '今天的单词计划已完成'
-                  : summary.reviewedToday > 0
-                  ? '今天还剩 ${summary.plannedWords} 个词'
-                  : '今天计划复习 ${summary.plannedWords} 个词',
-              style: Theme.of(context).textTheme.headlineSmall,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              finished
-                  ? '没有到期或可新增的单词，可以休息，也可以继续阅读。'
-                  : '今天已复习 ${summary.reviewedToday} 个 · 预计约 ${summary.estimatedMinutes} 分钟',
-            ),
-            const SizedBox(height: 20),
-            FilledButton.icon(
-              onPressed: finished ? null : onStartReview,
-              icon: const Icon(Icons.play_arrow),
-              label: Text(finished ? '今日已完成' : '开始复习'),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _MetricCard extends StatelessWidget {
-  const _MetricCard({
-    required this.title,
-    required this.value,
-    required this.icon,
-    required this.color,
-  });
-
-  final String title;
-  final String value;
-  final IconData icon;
-
-  /// 语义色：总览 = 主色，已完成 = 成功，待办 = 警告，新内容 = 强调。
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.appColors;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Row(
-          children: [
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: colors.soft(color),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Icon(icon, size: 19, color: color),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(value, style: Theme.of(context).textTheme.headlineSmall),
-                  Text(title, style: Theme.of(context).textTheme.bodySmall),
-                ],
+              '错词 ${summary.totalWords} · 已复习 ${summary.reviewedToday} · '
+              '待复习 ${summary.dueWords} · 尚未开始 ${summary.newWords}',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                height: 1.5,
               ),
             ),
           ],

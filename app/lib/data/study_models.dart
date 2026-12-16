@@ -226,17 +226,21 @@ class DailyUsageEntry {
     this.wordsSeconds = 0,
     this.practiceSeconds = 0,
     this.externalSeconds = 0,
+    this.forumSeconds = 0,
   });
 
   final DateTime day;
   final int wordsSeconds;
   final int practiceSeconds;
   final int externalSeconds;
+  final int forumSeconds;
 
-  int get totalSeconds => wordsSeconds + practiceSeconds + externalSeconds;
+  int get totalSeconds =>
+      wordsSeconds + practiceSeconds + externalSeconds + forumSeconds;
 
   int get wordsMinutes => (wordsSeconds / 60).round();
   int get practiceMinutes => (practiceSeconds / 60).round();
   int get externalMinutes => (externalSeconds / 60).round();
+  int get forumMinutes => (forumSeconds / 60).round();
   int get totalMinutes => (totalSeconds / 60).round();
 }

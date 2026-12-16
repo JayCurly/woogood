@@ -745,6 +745,7 @@ class StudyRepository {
             wordsSeconds: values['words'] ?? 0,
             practiceSeconds: values['practice'] ?? 0,
             externalSeconds: values['external'] ?? 0,
+            forumSeconds: values['forum'] ?? 0,
           );
         }(),
     ];
