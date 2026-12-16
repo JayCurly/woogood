@@ -26,7 +26,10 @@ class NavOrderCard extends StatelessWidget {
 
   Widget _mobile(BuildContext context) {
     final order = controller.navOrder
-        .where((section) => section != NavSection.stats)
+        .where(
+          (section) =>
+              section != NavSection.stats && section != NavSection.favorites,
+        )
         .toList();
     return Card(
       child: Padding(
@@ -37,7 +40,7 @@ class NavOrderCard extends StatelessWidget {
             _header(context),
             const SizedBox(height: 6),
             Text(
-              '长按图标拖动换位。统计固定在右上角，不参与排序；此设置只影响本机。',
+              '长按图标拖动换位。收藏和学习统计固定在右上角，不参与排序；此设置只影响本机。',
               style: Theme.of(context).textTheme.bodySmall,
             ),
             const SizedBox(height: 10),
@@ -156,12 +159,19 @@ class NavOrderCard extends StatelessWidget {
 
   Future<void> _reorderMobile(int oldIndex, int newIndex) async {
     final order = controller.navOrder
-        .where((section) => section != NavSection.stats)
+        .where(
+          (section) =>
+              section != NavSection.stats && section != NavSection.favorites,
+        )
         .toList();
     if (newIndex == oldIndex) return;
     final item = order.removeAt(oldIndex);
     order.insert(newIndex, item);
-    await controller.setNavOrder([...order, NavSection.stats]);
+    await controller.setNavOrder([
+      ...order,
+      NavSection.favorites,
+      NavSection.stats,
+    ]);
   }
 
   Future<void> _move(int from, int to) async {

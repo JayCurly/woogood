@@ -37,6 +37,13 @@ enum NavSection {
     icon: Icons.newspaper_outlined,
     selectedIcon: Icons.newspaper,
   ),
+  forum(
+    id: 'forum',
+    label: '回声',
+    title: '回声 · Echo',
+    icon: Icons.forum_outlined,
+    selectedIcon: Icons.forum,
+  ),
   stats(
     id: 'stats',
     label: '统计',
@@ -65,7 +72,17 @@ enum NavSection {
     NavSection.favorites,
     NavSection.practice,
     NavSection.external,
+    NavSection.forum,
     NavSection.stats,
+  ];
+
+  /// 手机底部导航固定显示的 5 个栏目（收藏移到右上角，统计也在右上角）。
+  static const mobileBottomOrder = [
+    NavSection.today,
+    NavSection.words,
+    NavSection.practice,
+    NavSection.external,
+    NavSection.forum,
   ];
 
   static NavSection? byId(String id) {

@@ -300,6 +300,312 @@ Deno.serve(async (req) => {
     return reply({ ok: true, rewarded, alreadyRewardedToday });
   }
 
+  if (action === "forum_translate") {
+    const targetType = String(body.targetType ?? "");
+    const id = String(body.id ?? "").trim();
+    if ((targetType !== "post" && targetType !== "comment") || !id) {
+      return reply({ error: "参数不正确。", code: "bad_request" }, 400);
+    }
+    const table = targetType === "post" ? "forum_posts" : "forum_comments";
+    const { data: row, error: rowError } = await admin
+      .from(table)
+      .select("id, body, translation")
+      .eq("id", id)
+      .maybeSingle();
+    if (rowError || !row) return reply({ error: "这条内容不存在了。" }, 404);
+    const existing = String(row.translation ?? "").trim();
+    if (existing) return reply({ translation: existing, cached: true });
+
+    const translateCost = COST.translate ?? 2;
+    let charged = 0;
+    if (!isPublisher) {
+      const dayRow = await ensureDay();
+      if (!dayRow) {
+        return reply({ error: "积分记录初始化失败，稍后重试？", code: "internal" }, 500);
+      }
+      const { data: balance, error: consumeError } = await admin.rpc(
+        "free_credits_consume",
+        {
+          p_user: user.id,
+          p_day: day,
+          p_cost: translateCost,
+          p_cap: creditConfig.globalCap,
+        },
+      );
+      if (consumeError) {
+        return reply({ error: consumeError.message, code: "internal" }, 500);
+      }
+      const value = Number(balance);
+      if (value === -1) {
+        return reply({
+          error: "今天的免费积分已经被大家用完了，明天再来，或在设置里填自己的 AI Key。",
+          code: "daily_cap",
+        });
+      }
+      if (value === -2) {
+        return reply({
+          error:
+            maxCredits <= 0
+              ? "免费积分暂时暂停发放，可以在设置里填写自己的 AI Key。"
+              : "今天的免费积分用完了（翻译每次 2 分，每天 0 点恢复）。",
+          code: "credits_exhausted",
+        });
+      }
+      charged = translateCost;
+    }
+
+    const { data: secret, error: secretError } = await admin
+      .from("app_secrets")
+      .select("base_url, api_key, model")
+      .eq("id", "ai")
+      .maybeSingle();
+    if (secretError || !secret?.api_key || !secret?.base_url || !secret?.model) {
+      if (charged > 0) {
+        await admin.rpc("free_credits_refund", {
+          p_user: user.id,
+          p_day: day,
+          p_cost: charged,
+        });
+      }
+      return reply({ error: "翻译服务还没有配置好，请稍后再试。", code: "not_configured" }, 503);
+    }
+    const target = String(body.target ?? "zh") === "en" ? "en" : "zh";
+    const targetName = target === "en" ? "英文" : "中文";
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 60_000);
+    try {
+      const response = await fetch(chatUrl(secret.base_url), {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${secret.api_key}`,
+          "Content-Type": "application/json",
+          "x-opencode-session": crypto.randomUUID(),
+          "User-Agent": "Wengu/1.0",
+        },
+        body: JSON.stringify({
+          model: secret.model,
+          messages: [
+            {
+              role: "system",
+              content: `你是翻译助手。把用户发来的内容翻译成自然流畅的${targetName}，只输出译文，不要解释，保留原意和语气。`,
+            },
+            { role: "user", content: String(row.body ?? "") },
+          ],
+          temperature: 0.2,
+          max_tokens: 1500,
+        }),
+        signal: controller.signal,
+      });
+      const text = await response.text();
+      if (!response.ok) {
+        if (charged > 0) {
+          await admin.rpc("free_credits_refund", {
+            p_user: user.id,
+            p_day: day,
+            p_cost: charged,
+          });
+        }
+        console.error(`论坛翻译上游返回 ${response.status}: ${text.slice(0, 500)}`);
+        return reply({
+          error: `翻译服务暂时不可用（${response.status}），稍后再试？`,
+          code: "upstream",
+        });
+      }
+      let content = "";
+      try {
+        const parsed = JSON.parse(text);
+        content = parsed?.choices?.[0]?.message?.content?.toString()?.trim() ?? "";
+      } catch (_) {
+        content = "";
+      }
+      if (!content) {
+        if (charged > 0) {
+          await admin.rpc("free_credits_refund", {
+            p_user: user.id,
+            p_day: day,
+            p_cost: charged,
+          });
+        }
+        return reply({ error: "这次没翻译出来，再试一次？", code: "empty" });
+      }
+      await admin.from(table).update({ translation: content }).eq("id", id);
+      return reply({ translation: content, cached: false });
+    } catch (_) {
+      if (charged > 0) {
+        await admin.rpc("free_credits_refund", {
+          p_user: user.id,
+          p_day: day,
+          p_cost: charged,
+        });
+      }
+      return reply({ error: "翻译超时或网络断了一下，再试一次？", code: "timeout" });
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  if (action === "forum_review") {
+    const postId = String(body.postId ?? "").trim();
+    if (!postId) {
+      return reply({ error: "参数不正确。", code: "bad_request" }, 400);
+    }
+    const { data: postRow, error: postError } = await admin
+      .from("forum_posts")
+      .select("id, user_id, title, body")
+      .eq("id", postId)
+      .maybeSingle();
+    if (postError || !postRow) return reply({ error: "帖子不存在了。" }, 404);
+    if (String(postRow.user_id) !== user.id) {
+      return reply({ error: "只能查看自己帖子的写作建议。" }, 403);
+    }
+    const { data: cachedRow } = await admin
+      .from("forum_feedback")
+      .select("feedback")
+      .eq("post_id", postId)
+      .maybeSingle();
+    const cached = String(cachedRow?.feedback ?? "").trim();
+    if (cached) return reply({ feedback: cached, cached: true });
+
+    let charged = 0;
+    if (!isPublisher) {
+      const dayRow = await ensureDay();
+      if (!dayRow) {
+        return reply({ error: "积分记录初始化失败，稍后重试？", code: "internal" }, 500);
+      }
+      const { data: balance, error: consumeError } = await admin.rpc(
+        "free_credits_consume",
+        {
+          p_user: user.id,
+          p_day: day,
+          p_cost: 2,
+          p_cap: creditConfig.globalCap,
+        },
+      );
+      if (consumeError) {
+        return reply({ error: consumeError.message, code: "internal" }, 500);
+      }
+      const value = Number(balance);
+      if (value === -1) {
+        return reply({
+          error: "今天的免费积分已经被大家用完了，明天再来，或在设置里填自己的 AI Key。",
+          code: "daily_cap",
+        });
+      }
+      if (value === -2) {
+        return reply({
+          error:
+            maxCredits <= 0
+              ? "免费积分暂时暂停发放，可以在设置里填写自己的 AI Key。"
+              : "今天的免费积分用完了（AI 修改建议每次 2 分，每天 0 点恢复）。",
+          code: "credits_exhausted",
+        });
+      }
+      charged = 2;
+    }
+
+    const { data: secret, error: secretError } = await admin
+      .from("app_secrets")
+      .select("base_url, api_key, model")
+      .eq("id", "ai")
+      .maybeSingle();
+    if (secretError || !secret?.api_key || !secret?.base_url || !secret?.model) {
+      if (charged > 0) {
+        await admin.rpc("free_credits_refund", {
+          p_user: user.id,
+          p_day: day,
+          p_cost: charged,
+        });
+      }
+      return reply({ error: "AI 写作建议还没有配置好，请稍后再试。", code: "not_configured" }, 503);
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 90_000);
+    try {
+      const response = await fetch(chatUrl(secret.base_url), {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${secret.api_key}`,
+          "Content-Type": "application/json",
+          "x-opencode-session": crypto.randomUUID(),
+          "User-Agent": "Wengu/1.0",
+        },
+        body: JSON.stringify({
+          model: secret.model,
+          messages: [
+            {
+              role: "system",
+              content:
+                "你是英语写作老师。请检查这篇论坛帖子（通常是英文）的语法、拼写、标点、用词和表达是否自然，用中文给出简短、具体的改进建议。\n" +
+                "按以下四部分输出纯文本，不要 markdown 代码块：\n" +
+                "1. 语法/拼写错误：逐条写「原句 → 修改」，没有就写「没有明显错误」；\n" +
+                "2. 用词与表达：指出不自然或可以更地道的词句；\n" +
+                "3. 更好的写法：给出 1–2 个自然、地道的改写版本或关键句优化；\n" +
+                "4. 总评：一句话鼓励。\n" +
+                "如果原帖是中文，就建议如何用自然英文表达。不要翻译全文，不要寒暄。",
+            },
+            {
+              role: "user",
+              content: `标题：${String(postRow.title ?? "")}\n\n正文：\n${String(postRow.body ?? "")}`,
+            },
+          ],
+          temperature: 0.3,
+          max_tokens: 1800,
+        }),
+        signal: controller.signal,
+      });
+      const text = await response.text();
+      if (!response.ok) {
+        if (charged > 0) {
+          await admin.rpc("free_credits_refund", {
+            p_user: user.id,
+            p_day: day,
+            p_cost: charged,
+          });
+        }
+        console.error(`论坛写作建议上游返回 ${response.status}: ${text.slice(0, 500)}`);
+        return reply({
+          error: `AI 写作建议暂时不可用（${response.status}），稍后再试？`,
+          code: "upstream",
+        });
+      }
+      let content = "";
+      try {
+        const parsed = JSON.parse(text);
+        content = parsed?.choices?.[0]?.message?.content?.toString()?.trim() ?? "";
+      } catch (_) {
+        content = "";
+      }
+      if (!content) {
+        if (charged > 0) {
+          await admin.rpc("free_credits_refund", {
+            p_user: user.id,
+            p_day: day,
+            p_cost: charged,
+          });
+        }
+        return reply({ error: "这次没生成出建议，再试一次？", code: "empty" });
+      }
+      await admin.from("forum_feedback").upsert({
+        post_id: postId,
+        user_id: user.id,
+        feedback: content,
+        created_at: new Date().toISOString(),
+      });
+      return reply({ feedback: content, cached: false });
+    } catch (_) {
+      if (charged > 0) {
+        await admin.rpc("free_credits_refund", {
+          p_user: user.id,
+          p_day: day,
+          p_cost: charged,
+        });
+      }
+      return reply({ error: "AI 写作建议超时或网络断了一下，再试一次？", code: "timeout" });
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   // 以下是生成。先确认余额，生成成功才真正扣分，失败退回。
   const kind = String(body.kind ?? "");
   const units = Math.max(1, Math.min(Number(body.units ?? 1) || 1, 20));

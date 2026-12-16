@@ -8,6 +8,7 @@ import '../services/onboarding.dart';
 import 'navigation/nav_section.dart';
 import 'onboarding_page.dart';
 import 'pages/external_posts_page.dart';
+import 'pages/forum_page.dart';
 import 'pages/favorites_page.dart';
 import 'pages/practice_hub_page.dart';
 import 'pages/settings_page.dart';
@@ -231,12 +232,25 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
             }
 
             final mobileOrder = order
-                .where((section) => section != NavSection.stats)
+                .where(
+                  (section) =>
+                      section != NavSection.stats &&
+                      section != NavSection.favorites,
+                )
                 .toList();
             return Scaffold(
               appBar: AppBar(
                 title: Text(title),
                 actions: [
+                  IconButton(
+                    tooltip: '收藏',
+                    onPressed: () => _select(NavSection.favorites),
+                    icon: Icon(
+                      _selected == NavSection.favorites && !_showSettings
+                          ? Icons.bookmark
+                          : Icons.bookmark_border,
+                    ),
+                  ),
                   IconButton(
                     tooltip: '刷新',
                     onPressed: controller.refresh,
@@ -264,8 +278,11 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                 sections: mobileOrder,
                 selected: _selected,
                 onSelect: _select,
-                onReorder: (order) =>
-                    controller.setNavOrder([...order, NavSection.stats]),
+                onReorder: (order) => controller.setNavOrder([
+                  ...order,
+                  NavSection.favorites,
+                  NavSection.stats,
+                ]),
               ),
             );
           },
@@ -312,6 +329,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
           key: const ValueKey('external'),
           controller: controller,
         );
+      case NavSection.forum:
+        return ForumPage(key: const ValueKey('forum'), controller: controller);
       case NavSection.stats:
         return StatsPage(key: const ValueKey('stats'), controller: controller);
     }

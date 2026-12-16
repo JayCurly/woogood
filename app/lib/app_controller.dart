@@ -30,6 +30,7 @@ import 'services/daily_post_generator.dart';
 import 'services/display_preferences.dart';
 import 'services/exam_level.dart';
 import 'services/feedback_models.dart';
+import 'services/forum_models.dart';
 import 'services/free_credits.dart';
 import 'services/nav_preferences.dart';
 import 'services/news_source.dart';
@@ -212,6 +213,389 @@ class AppController extends ChangeNotifier {
       _feedbackLoading = false;
       notifyListeners();
     }
+  }
+
+  // ---------------------------------------------------------------------------
+  // 回声 · Echo 纯文字论坛
+  // ---------------------------------------------------------------------------
+
+  String? _forumNickname;
+  String? get forumNickname => _forumNickname;
+  static const forumName = '回声 · Echo';
+
+  static String _forumMonth([DateTime? now]) {
+    final value = now ?? DateTime.now();
+    return '${value.year}-${value.month.toString().padLeft(2, '0')}';
+  }
+
+  String get forumCurrentMonth => _forumMonth();
+
+  Future<String?> loadForumNickname({bool force = false}) async {
+    if (!signedIn) {
+      _forumNickname = null;
+      return null;
+    }
+    if (!force && _forumNickname != null) return _forumNickname;
+    try {
+      await CloudConfig.initializeClient();
+      final result = await CloudConfig.client.rpc('forum_ensure_profile');
+      final name = (result ?? '').toString().trim();
+      if (name.isNotEmpty) {
+        _forumNickname = name;
+        notifyListeners();
+        return name;
+      }
+    } catch (error) {
+      debugPrint('读取论坛昵称失败：$error');
+    }
+    return _forumNickname;
+  }
+
+  Future<String> setForumNickname(String nickname) async {
+    if (!signedIn) throw GenerationException('登录后才能设置昵称。');
+    final name = nickname.trim();
+    if (name.length < 2 || name.length > 16) {
+      throw GenerationException('昵称长度要在 2–16 个字之间。');
+    }
+    await CloudConfig.initializeClient();
+    try {
+      final result = await CloudConfig.client.rpc(
+        'forum_set_nickname',
+        params: {'p_nickname': name},
+      );
+      final saved = (result ?? name).toString().trim();
+      _forumNickname = saved.isEmpty ? name : saved;
+      notifyListeners();
+      return _forumNickname!;
+    } catch (error) {
+      throw GenerationException('昵称没保存成功：$error');
+    }
+  }
+
+  Future<List<ForumPost>> loadForumPosts({bool featuredOnly = false}) async {
+    await CloudConfig.initializeClient();
+    try {
+      await CloudConfig.client.rpc('forum_cleanup');
+    } catch (_) {}
+    final month = _forumMonth();
+    final response = await CloudConfig.client
+        .from('forum_posts')
+        .select()
+        .order('created_at', ascending: false)
+        .limit(200);
+    final rows = (response as List).cast<Map<String, dynamic>>();
+    final selected = rows.where((row) {
+      final featured = row['featured'] == true;
+      if (featuredOnly) return featured;
+      return (row['month'] ?? '').toString() == month;
+    }).toList();
+    final ids = {for (final row in selected) (row['id'] ?? '').toString()};
+    final likeCounts = <String, int>{};
+    final likedByMe = <String>{};
+    final commentCounts = <String, int>{};
+    final uid = accountUserId;
+    if (ids.isNotEmpty) {
+      final likesRes = await CloudConfig.client
+          .from('forum_likes')
+          .select('post_id, user_id');
+      for (final like in (likesRes as List).cast<Map<String, dynamic>>()) {
+        final pid = (like['post_id'] ?? '').toString();
+        if (!ids.contains(pid)) continue;
+        likeCounts[pid] = (likeCounts[pid] ?? 0) + 1;
+        if (uid != null && like['user_id'] == uid) likedByMe.add(pid);
+      }
+      final commentsRes = await CloudConfig.client
+          .from('forum_comments')
+          .select('post_id');
+      for (final comment in (commentsRes as List).cast<Map<String, dynamic>>()) {
+        final pid = (comment['post_id'] ?? '').toString();
+        if (!ids.contains(pid)) continue;
+        commentCounts[pid] = (commentCounts[pid] ?? 0) + 1;
+      }
+    }
+    return [
+      for (final row in selected)
+        ForumPost.fromMap(row).copyWith(
+          likeCount: likeCounts[row['id']] ?? 0,
+          commentCount: commentCounts[row['id']] ?? 0,
+          likedByMe: likedByMe.contains(row['id']),
+        ),
+    ];
+  }
+
+  Future<ForumPost> createForumPost({
+    required String title,
+    required String body,
+  }) async {
+    if (!signedIn) throw GenerationException('登录后才能发帖。');
+    final t = title.trim();
+    final b = body.trim();
+    if (t.isEmpty) throw GenerationException('标题不能为空。');
+    if (t.length > 60) throw GenerationException('标题控制在 60 字以内。');
+    if (b.isEmpty) throw GenerationException('正文不能为空。');
+    if (b.length > 1000) throw GenerationException('正文控制在 1000 字以内。');
+    final uid = accountUserId;
+    if (uid == null) throw GenerationException('登录状态失效，请重新登录。');
+    final nickname = await loadForumNickname();
+    if (nickname == null || nickname.isEmpty) {
+      throw GenerationException('先设置一个昵称再发帖。');
+    }
+    await CloudConfig.initializeClient();
+    final month = _forumMonth();
+    final row = await CloudConfig.client
+        .from('forum_posts')
+        .insert({
+          'user_id': uid,
+          'nickname': nickname,
+          'title': t,
+          'body': b,
+          'month': month,
+        })
+        .select()
+        .single();
+    final post = ForumPost.fromMap(Map<String, dynamic>.from(row as Map));
+    // 自己的帖子自动进入收藏的文章快照，不随论坛月度清零消失。
+    await _favoritesRepo.add(
+      FavoriteDraft(
+        kind: FavoriteKind.article,
+        refId: 'forum:${post.id}',
+        title: post.title,
+        subtitle: '回声 · ${post.nickname}',
+        content: post.body,
+        extra: {
+          'source': 'forum',
+          'postId': post.id,
+          'month': month,
+          'nickname': post.nickname,
+        },
+      ),
+    );
+    await _refreshFavorites();
+    notifyListeners();
+    return post;
+  }
+
+  Future<void> deleteForumPost(String id) async {
+    await CloudConfig.initializeClient();
+    await CloudConfig.client.from('forum_posts').delete().eq('id', id);
+  }
+
+  Future<List<ForumComment>> loadForumComments(String postId) async {
+    await CloudConfig.initializeClient();
+    final response = await CloudConfig.client
+        .from('forum_comments')
+        .select()
+        .eq('post_id', postId)
+        .order('created_at', ascending: true);
+    return [
+      for (final row in (response as List).cast<Map<String, dynamic>>())
+        ForumComment.fromMap(row),
+    ];
+  }
+
+  Future<ForumComment> addForumComment({
+    required String postId,
+    required String body,
+  }) async {
+    if (!signedIn) throw GenerationException('登录后才能评论。');
+    final text = body.trim();
+    if (text.isEmpty) throw GenerationException('评论不能为空。');
+    if (text.length > 500) throw GenerationException('评论控制在 500 字以内。');
+    final uid = accountUserId;
+    if (uid == null) throw GenerationException('登录状态失效，请重新登录。');
+    final nickname = await loadForumNickname();
+    if (nickname == null || nickname.isEmpty) {
+      throw GenerationException('先设置一个昵称再评论。');
+    }
+    await CloudConfig.initializeClient();
+    final row = await CloudConfig.client
+        .from('forum_comments')
+        .insert({
+          'post_id': postId,
+          'user_id': uid,
+          'nickname': nickname,
+          'body': text,
+          'month': _forumMonth(),
+        })
+        .select()
+        .single();
+    return ForumComment.fromMap(Map<String, dynamic>.from(row as Map));
+  }
+
+  Future<void> deleteForumComment(String id) async {
+    await CloudConfig.initializeClient();
+    await CloudConfig.client.from('forum_comments').delete().eq('id', id);
+  }
+
+  Future<({int count, bool liked})> toggleForumLike(String postId) async {
+    if (!signedIn) throw GenerationException('登录后才能点赞。');
+    final uid = accountUserId;
+    if (uid == null) throw GenerationException('登录状态失效，请重新登录。');
+    await CloudConfig.initializeClient();
+    final existing = await CloudConfig.client
+        .from('forum_likes')
+        .select('post_id')
+        .eq('post_id', postId)
+        .eq('user_id', uid)
+        .maybeSingle();
+    if (existing == null) {
+      await CloudConfig.client.from('forum_likes').insert({
+        'post_id': postId,
+        'user_id': uid,
+      });
+    } else {
+      await CloudConfig.client
+          .from('forum_likes')
+          .delete()
+          .eq('post_id', postId)
+          .eq('user_id', uid);
+    }
+    final rows = await CloudConfig.client
+        .from('forum_likes')
+        .select('post_id, user_id')
+        .eq('post_id', postId);
+    final list = (rows as List).cast<Map<String, dynamic>>();
+    return (
+      count: list.length,
+      liked: list.any((row) => row['user_id'] == uid),
+    );
+  }
+
+  Future<void> setForumPostFeatured(ForumPost post, bool featured) async {
+    if (accountEmail != ownerEmail) {
+      throw GenerationException('只有发布者可以设置精华。');
+    }
+    await CloudConfig.initializeClient();
+    await CloudConfig.client
+        .from('forum_posts')
+        .update({
+          'featured': featured,
+          'featured_at': featured
+              ? DateTime.now().toUtc().toIso8601String()
+              : null,
+        })
+        .eq('id', post.id);
+  }
+
+  Future<String> translateForumContent({
+    required bool isPost,
+    required String id,
+    required String content,
+  }) async {
+    if (!signedIn) throw GenerationException('登录后才能使用 AI 翻译。');
+    final cjk = RegExp(r'[\u4e00-\u9fff]').allMatches(content).length;
+    final target = cjk > 0 && cjk * 4 >= content.length ? 'en' : 'zh';
+    await CloudConfig.initializeClient();
+    late final FunctionResponse response;
+    try {
+      response = await CloudConfig.client.functions.invoke(
+        'free-generate',
+        body: {
+          'action': 'forum_translate',
+          'targetType': isPost ? 'post' : 'comment',
+          'id': id,
+          'target': target,
+        },
+      );
+    } on FunctionException catch (error) {
+      final details = error.details;
+      if (details is Map && details['error'] != null) {
+        throw GenerationException(details['error'].toString());
+      }
+      if (error.status == 0) {
+        throw GenerationException('网络好像断了一下，再试一次？');
+      }
+      throw GenerationException('翻译没成功（${error.status}），稍后再试？');
+    }
+    final data = response.data;
+    if (data is Map) {
+      final error = data['error'];
+      if (error != null) throw GenerationException(error.toString());
+      final translation = data['translation'];
+      if (translation is String && translation.trim().isNotEmpty) {
+        await refreshFreeCredits();
+        return translation.trim();
+      }
+    }
+    throw GenerationException('翻译没成功，稍后再试？');
+  }
+
+  static const forumFeedbackHeader = '— AI 写作建议（仅自己可见） —';
+
+  String forumFavoriteContent(ForumPost post, {String feedback = ''}) {
+    final trimmed = feedback.trim();
+    if (trimmed.isEmpty) return post.body;
+    return '${post.body}\n\n$forumFeedbackHeader\n$trimmed';
+  }
+
+  Future<String?> loadMyForumFeedback(String postId) async {
+    if (!signedIn) return null;
+    try {
+      await CloudConfig.initializeClient();
+      final row = await CloudConfig.client
+          .from('forum_feedback')
+          .select('feedback')
+          .eq('post_id', postId)
+          .maybeSingle();
+      final text = (row?['feedback'] ?? '').toString().trim();
+      return text.isEmpty ? null : text;
+    } catch (error) {
+      debugPrint('读取论坛写作建议失败：$error');
+      return null;
+    }
+  }
+
+  Future<String> requestForumFeedback(ForumPost post) async {
+    if (!signedIn) throw GenerationException('登录后才能使用 AI 写作建议。');
+    await CloudConfig.initializeClient();
+    late final FunctionResponse response;
+    try {
+      response = await CloudConfig.client.functions.invoke(
+        'free-generate',
+        body: {'action': 'forum_review', 'postId': post.id},
+      );
+    } on FunctionException catch (error) {
+      final details = error.details;
+      if (details is Map && details['error'] != null) {
+        throw GenerationException(details['error'].toString());
+      }
+      if (error.status == 0) {
+        throw GenerationException('网络好像断了一下，再试一次？');
+      }
+      throw GenerationException('AI 写作建议没成功（${error.status}），稍后再试？');
+    }
+    final data = response.data;
+    if (data is Map) {
+      final error = data['error'];
+      if (error != null) throw GenerationException(error.toString());
+      final feedback = data['feedback'];
+      if (feedback is String && feedback.trim().isNotEmpty) {
+        final result = feedback.trim();
+        await refreshFreeCredits();
+        if (isFavorite(FavoriteKind.article, 'forum:${post.id}')) {
+          await _favoritesRepo.add(
+            FavoriteDraft(
+              kind: FavoriteKind.article,
+              refId: 'forum:${post.id}',
+              title: post.title,
+              subtitle: '回声 · ${post.nickname}',
+              content: forumFavoriteContent(post, feedback: result),
+              extra: {
+                'source': 'forum',
+                'postId': post.id,
+                'month': post.month,
+                'nickname': post.nickname,
+                'hasFeedback': true,
+              },
+            ),
+          );
+          await _refreshFavorites();
+          notifyListeners();
+        }
+        return result;
+      }
+    }
+    throw GenerationException('AI 写作建议没生成出来，稍后再试？');
   }
 
   /// 单词发音服务，页面可直接调用。
@@ -1511,6 +1895,7 @@ class AppController extends ChangeNotifier {
     _currentCard = null;
     _aiConfig = null;
     _freeCredits = null;
+    _forumNickname = null;
 
     // 有外层会话时由它切回游客库并重建界面，否则就地重新初始化。
     final hook = onAuthChanged;
@@ -2248,6 +2633,7 @@ class AppController extends ChangeNotifier {
     if (service == null) return;
     await _runBusy(service.signOut);
     _freeCredits = null;
+    _forumNickname = null;
     final hook = onAuthChanged;
     if (hook != null) {
       await hook(false, null);
