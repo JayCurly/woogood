@@ -115,6 +115,7 @@
 - 迁移 18（`supabase-migration-18-nickname-unique.sql`）：`forum_profiles` 昵称不区分大小写唯一（已有重名自动加数字后缀），`forum_ensure_profile()` 撞名自动顺延，`forum_set_nickname()` 重名返回 `nickname_taken`；注销账号时由 `auth.users` 触发器清理该用户的论坛数据与昵称，释放昵称。
 - 迁移 19（`supabase-migration-19-forum-topic.sql`）：`app_config` 增加 `forum_topic` / `forum_topic_day`，保存发布者 AI 额度按北京时间每天生成并缓存的回声英文话题；`free-generate` 新增 `forum_daily_topic` 动作（登录用户可触发生成，游客只读公共缓存）。
 - 迁移 20（`supabase-migration-20-forum-topics-rewards.sql`）：新增 `forum_daily_topics`（按 date 保存每天话题，公开读、发布者可写）；迁移旧话题；`forum_posts` 增加 `topic_day` / `topic_text` 保存发帖时的话题快照；`app_config` 增加 `forum_topic_auto`；`pg_cron` + `pg_net` 每天 UTC 16:05（北京时间 00:05）调用 `forum-topic-auto` Edge Function 自动生成发布当天话题；更新触发器：给别人帖子点赞/评论时对方和自己各得一次互动奖励。
+- `news-feed` v7：Wikipedia 栏目素材改为抓取完整条目摘要（提升事实核查通过率），增加 Wikimedia 请求重试和 REST 备用地址；补充 Smithsonian / Atlas Obscura / NASA / Live Science 备用栏目源；客户端栏目生成重试次数提升并可在发布者管理单独补栏目。
 - 云迁移 9–20：`supabase-migration-9-daily-content.sql`、`-10-credits.sql`、`-11-soft-delete.sql`、`-12-article-level.sql`、`-13-admin-config.sql`、`-14-feedback.sql`、`-15-vocab.sql`、`-16-forum.sql`、`-17-forum-v2.sql`、`-18-nickname-unique.sql`、`-19-forum-topic.sql`、`-20-forum-topics-rewards.sql`。
 - `app_config` 在迁移 14 增加 `feedback_bonus`（默认 5，0 表示关闭反馈奖励）。
 

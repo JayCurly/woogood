@@ -5,14 +5,14 @@
 
 ## 当前版本
 
-- 源码版本：`1.5.1-beta.11+42`（测试版：词典标签导入、每日话题管理/自动发布、帖子话题、互动双向奖励、外刊栏目修复）
+- 源码版本：`1.5.1-beta.12+43`（测试版：写作建议读取话题标签、话题提示词轻松化、栏目备用源、精读生词限制）
 - 当前最新（Latest）：<https://github.com/JayCurly/woogood/releases/tag/v1.5.0>
   （正式版，arm64 25.08 MB / armeabi-v7a 23.15 MB，versionCode 2031 / 1031）
-- 当前测试版：<https://github.com/JayCurly/woogood/releases/tag/v1.5.1-beta.11>
-  （Pre-release，arm64 25.64 MB / armeabi-v7a 23.71 MB，versionCode 2042 / 1042）
-- 上一测试版：`1.5.1-beta.10+41`
-- Windows：已构建 `app/build/windows/x64/runner/Release/Wengu.exe`（1.5.1-beta.11）
-- Edge Function：`free-generate` v17、`news-feed` v6、`forum-topic-auto` v1
+- 当前测试版：<https://github.com/JayCurly/woogood/releases/tag/v1.5.1-beta.12>
+  （Pre-release，APK 大小与 versionCode 待构建后确认）
+- 上一测试版：`1.5.1-beta.11+42`
+- Windows：待构建 `app/build/windows/x64/runner/Release/Wengu.exe`（1.5.1-beta.12）
+- Edge Function：`free-generate` v17、`news-feed` v6、`forum-topic-auto` v1（待升级 v18/v7/v2）
 - 云端迁移：13 `admin-config`、14 `feedback`、15 `vocab`、16 `forum`、17 `forum-v2`、18 `nickname-unique`、19 `forum-topic`、20 `forum-topics-rewards` 已执行；本地 schemaVersion 18
 - 签名：发布密钥 `CN=Wengu, OU=Personal, O=Wengu, L=Beijing, ST=Beijing, C=CN`
 - GitHub 仓库：<https://github.com/JayCurly/woogood>（已推送，`main` 跟踪 `origin/main`）
@@ -74,6 +74,16 @@
 - **多设备同步冲突（暂缓）**：同步是「先推后拉、后写覆盖」，且只在启动/切回前台/每 10 分钟同步；多设备交叉复习同一批词可能互相覆盖进度，手机 61 / 电脑 52 的情况已复现，用户决定先不管；以后改为拉取优先、按 `updated_at` 合并并进入练习页同步。
 
 ## 最近会话记录
+
+### 2026-12-16（1.5.1-beta.12：写作建议读话题、话题提示词轻松化、外刊备用源、精读生词限制）
+
+- AI 写作建议：`forum_review` 查询 `topic_text`，在用户内容前带上「今日话题」；系统提示要求先判断是否扣题并在建议中提醒如何更贴合话题。
+- 每日话题提示词：从「积极、容易展开讨论」的正式风格改为轻松朋友聊天风格，避开学习/考试/自律/时间管理等老套主题，随机从日常、脑洞、美食旅行、影视音乐、科技娱乐、文化差异、人际关系、童年回忆、轻松吐槽中选题，8–18 个英文单词；同步更新 `free-generate` 与 `forum-topic-auto`。
+- 外刊栏目可靠性：
+  - 诊断：news-feed 当前可返回 3 个 Wikipedia 候选，但原 `pageSummary`/tfa 只使用短摘要，事实核查容易失败；Wikimedia API 偶尔超时/重置时旧逻辑静默跳过。
+  - `news-feed` 改进：Wikipedia 栏目用 MediaWiki extracts 抓完整条目（截取 2600 字符）提高事实核查通过率；Wikimedia 请求重试 + REST 备用地址；新增 Smithsonian / Atlas Obscura / NASA / Live Science 备用栏目源（和 Wikipedia 一起返回，附 1 条备用素材）；客户端栏目生成重试次数提高到 3 次（feature），候选队列从 count+2 扩到 count+4；`DailyPostGenerator` 栏目提示词改为通用「百科/人文/科学故事」。
+- 精读生词限制：外部生词（错词库匹配）之前无限制；现每段最多高亮/列出 4 个生词，超过时文末显示「等 N 个」；重点词每段显示上限 5 个（导语生成端原本每段≤5、全篇≤16）。
+- 测试与部署记录待补。**
 
 ### 2026-12-16（1.5.1-beta.11：词典标签导入、话题管理、帖子话题、互动双向奖励、外刊栏目修复）
 

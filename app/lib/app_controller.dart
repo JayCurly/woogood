@@ -3135,7 +3135,7 @@ class AppController extends ChangeNotifier {
         final right = yesterdayTags.contains(b.tag) ? 1 : 0;
         return left.compareTo(right);
       });
-    final limit = count + 2;
+    final limit = count + 4;
     for (final c in sorted) {
       if (result.length >= limit) break;
       if (_isSimilar(c.title, c.content, recent)) continue;

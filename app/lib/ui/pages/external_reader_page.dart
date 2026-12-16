@@ -108,6 +108,8 @@ class _ExternalReaderPageState extends State<ExternalReaderPage> {
     }
   }
 
+  static const _maxPersonalPerParagraph = 4;
+
   List<({String word, String meaning, int start, int end})> _matchPersonal(
     String text,
     Map<String, String> personal,
@@ -153,7 +155,10 @@ class _ExternalReaderPageState extends State<ExternalReaderPage> {
   ) {
     if (!_intensive) return const [];
     final result = <TextHighlight>[];
-    final personalItems = _matchPersonal(span.text, personal);
+    final personalItems = _matchPersonal(
+      span.text,
+      personal,
+    ).take(_maxPersonalPerParagraph).toList();
     for (final item in personalItems) {
       result.add(
         TextHighlight(
@@ -193,16 +198,20 @@ class _ExternalReaderPageState extends State<ExternalReaderPage> {
     Map<String, String> personal,
   ) {
     if (!_intensive) return const SizedBox.shrink();
-    final personalItems = _matchPersonal(span.text, personal);
+    final allPersonal = _matchPersonal(span.text, personal);
+    final personalItems = allPersonal.take(_maxPersonalPerParagraph).toList();
     final keyItems = _keyWords
         .where((item) => item.paragraph == index)
+        .take(5)
         .toList();
     if (personalItems.isEmpty && keyItems.isEmpty) {
       return const SizedBox.shrink();
     }
+    final extraPersonal = allPersonal.length - personalItems.length;
     final lines = <String>[
       if (personalItems.isNotEmpty)
-        '生词：${personalItems.map((item) => '${item.word} ${_shortMeaning(item.meaning)}').join(' · ')}',
+        '生词：${personalItems.map((item) => '${item.word} ${_shortMeaning(item.meaning)}').join(' · ')}'
+            '${extraPersonal > 0 ? ' 等 ${allPersonal.length} 个' : ''}',
       if (keyItems.isNotEmpty)
         '重点词：${keyItems.map((item) => '${item.word} ${_shortMeaning(item.meaning)}').join(' · ')}',
     ];

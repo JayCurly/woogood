@@ -114,15 +114,17 @@ async function generateForumTopic(
           {
             role: "system",
             content:
-              "你是大学英语论坛的话题编辑。请生成一个适合大学生用英语讨论的今日话题：" +
-              "1 个自然、具体的英文问句，12–22 个英文单词，积极、容易展开讨论；" +
-              "不要编号、引号、中文或解释，只输出英文问句。",
+              "你是大学英语论坛的轻松话题编辑。请想一个适合大学生用英语随手聊的今日话题：\n" +
+              "- 语气像朋友之间找话题聊天，不要像考试题、作文题、面试题或励志标语；\n" +
+              "- 不要总围绕学习、考试、自律、时间管理；从日常生活、脑洞假设、美食旅行、影视音乐、科技娱乐、文化差异、人际关系、童年回忆、轻松吐槽里随机选一个方向；\n" +
+              "- 1 个具体、有画面感、容易回答的英文问句，8–18 个英文单词；回答可以只是一两句；\n" +
+              "- 不要编号、引号、中文、解释或 emoji，只输出英文问句。",
           },
           {
             role: "user",
             content: previousTopic.trim()
-              ? `请换一个新话题，不要和上一个重复：${previousTopic.trim()}`
-              : `请生成 ${day} 的英文讨论话题。`,
+              ? `请为 ${day} 换一个新话题，轻松一点，不要和上一个重复：${previousTopic.trim()}`
+              : `请为 ${day} 想一个轻松、有趣、不学生气的英文话题。`,
           },
         ],
         temperature: 0.9,
@@ -652,7 +654,7 @@ Deno.serve(async (req) => {
     }
     const { data: postRow, error: postError } = await admin
       .from("forum_posts")
-      .select("id, user_id, title, body")
+      .select("id, user_id, title, body, topic_text")
       .eq("id", postId)
       .maybeSingle();
     if (postError || !postRow) return reply({ error: "帖子不存在了。" }, 404);
@@ -742,11 +744,16 @@ Deno.serve(async (req) => {
                 "2. 用词与表达：指出不自然或可以更地道的词句；\n" +
                 "3. 更好的写法：给出 1–2 个自然、地道的改写版本或关键句优化；\n" +
                 "4. 总评：一句话鼓励。\n" +
+                "如果帖子带有「今日话题」标签，请先判断内容是否扣题，并在建议中提醒如何更贴合该话题，不要忽略话题标签。\n" +
                 "如果原帖是中文，就建议如何用自然英文表达。不要翻译全文，不要寒暄。",
             },
             {
               role: "user",
-              content: `标题：${String(postRow.title ?? "")}\n\n正文：\n${String(postRow.body ?? "")}`,
+              content:
+                (String(postRow.topic_text ?? "").trim()
+                  ? `今日话题：${String(postRow.topic_text).trim()}\n\n`
+                  : "") +
+                `标题：${String(postRow.title ?? "")}\n\n正文：\n${String(postRow.body ?? "")}`,
             },
           ],
           temperature: 0.3,

@@ -139,7 +139,8 @@ class DailyPostGenerator {
     var draft = await _rewriteOnce(news, id: id, day: day, index: index);
     var issues = _mergeIssues(await _factCheck(news, draft), draft.body);
     var attempts = 0;
-    while (issues.isNotEmpty && attempts < 2) {
+    final maxAttempts = news.isFeature ? 3 : 2;
+    while (issues.isNotEmpty && attempts < maxAttempts) {
       attempts++;
       draft = await _rewriteOnce(
         news,
@@ -178,7 +179,7 @@ class DailyPostGenerator {
         : '\n上一次自查发现这些问题，请修正：${issues.join('；')}。';
     final prompt = news.isFeature
         ? '''
-你是外刊编辑。请根据下面的 Wikipedia 素材，写一篇介绍性的英文短文（栏目：${news.tag}）。
+你是外刊编辑。请根据下面的栏目素材（百科 / 人文 / 科学故事），写一篇介绍性的英文短文（栏目：${news.tag}）。
 
 要求：
 1. 180–280 词，3–4 段；标题 + 导语 + 细节 + 结尾。

@@ -167,6 +167,26 @@ async function fetchFeed(feed: FeedSpec) {
   }
 }
 
+async function wikiFullExtract(title: string): Promise<string> {
+  try {
+    const api =
+      "https://en.wikipedia.org/w/api.php?action=query&prop=extracts&explaintext=1&redirects=1&format=json&titles=" +
+      encodeURIComponent(title.replace(/\s+/g, "_"));
+    const response = await fetch(api, {
+      headers: { "User-Agent": "Wengu/1.0 (personal reading app)" },
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!response.ok) return "";
+    const data = await response.json();
+    const pages = data?.query?.pages;
+    if (!pages) return "";
+    const page = Object.values(pages)[0] as Record<string, unknown> | undefined;
+    return clean(String(page?.extract ?? "")).slice(0, 2600);
+  } catch (_) {
+    return "";
+  }
+}
+
 async function pageSummary(title: string): Promise<Record<string, unknown> | null> {
   try {
     const response = await fetch(
@@ -178,14 +198,38 @@ async function pageSummary(title: string): Promise<Record<string, unknown> | nul
     );
     if (!response.ok) return null;
     const data = await response.json();
+    const canonical = String(data.title ?? title).replace(/_/g, " ");
+    const shortExtract = String(data.extract ?? "");
+    const fullExtract = await wikiFullExtract(canonical);
     return {
-      title: String(data.title ?? title).replace(/_/g, " "),
-      extract: String(data.extract ?? ""),
+      title: canonical,
+      extract: fullExtract.length > shortExtract.length ? fullExtract : shortExtract,
       url: String(data.content_urls?.desktop?.page ?? `https://en.wikipedia.org/wiki/${encodeURIComponent(title)}`),
     };
   } catch (_) {
     return null;
   }
+}
+
+async function fetchFeaturedFeed(y: string, m: string, d: string): Promise<Record<string, unknown> | null> {
+  const urls = [
+    `https://api.wikimedia.org/feed/v1/wikipedia/en/featured/${y}/${m}/${d}`,
+    `https://api.wikimedia.org/feed/v1/wikipedia/en/featured/${y}/${m}/${d}`,
+    `https://en.wikipedia.org/api/rest_v1/feed/featured/${y}/${m}/${d}`,
+  ];
+  for (const url of urls) {
+    try {
+      const response = await fetch(url, {
+        headers: { "User-Agent": "Wengu/1.0 (personal reading app)" },
+        signal: AbortSignal.timeout(15000),
+      });
+      if (!response.ok) continue;
+      return await response.json();
+    } catch (_) {
+      // try next endpoint
+    }
+  }
+  return null;
 }
 
 async function fetchWikipediaFeatures(): Promise<Array<Record<string, unknown>>> {
@@ -194,15 +238,8 @@ async function fetchWikipediaFeatures(): Promise<Array<Record<string, unknown>>>
     const y = now.getUTCFullYear();
     const m = String(now.getUTCMonth() + 1).padStart(2, "0");
     const d = String(now.getUTCDate()).padStart(2, "0");
-    const response = await fetch(
-      `https://api.wikimedia.org/feed/v1/wikipedia/en/featured/${y}/${m}/${d}`,
-      {
-        headers: { "User-Agent": "Wengu/1.0 (personal reading app)" },
-        signal: AbortSignal.timeout(15000),
-      },
-    );
-    if (!response.ok) return [];
-    const data = await response.json();
+    const data = await fetchFeaturedFeed(y, m, d);
+    if (!data) return [];
     const publishedAt = new Date().toISOString();
     const features: Array<Record<string, unknown>> = [];
     const rotate = (length: number) =>
@@ -210,15 +247,20 @@ async function fetchWikipediaFeatures(): Promise<Array<Record<string, unknown>>>
 
     const tfa = data?.tfa;
     if (tfa?.title && tfa?.extract) {
+      const title = String(tfa.title).replace(/_/g, " ");
+      const fullExtract = await wikiFullExtract(title);
+      const text = fullExtract.length > String(tfa.extract).length
+        ? fullExtract
+        : String(tfa.extract);
       features.push({
         slot: "feature",
         topic: "栏目",
         sourceName: "Wikipedia",
         tag: "FEATURE",
-        title: String(tfa.title).replace(/_/g, " "),
+        title,
         url: String(tfa.content_urls?.desktop?.page ?? `https://en.wikipedia.org/wiki/${encodeURIComponent(String(tfa.title))}`),
         publishedAt,
-        content: String(tfa.extract).slice(0, 2400),
+        content: text.slice(0, 2400),
       });
     }
 
@@ -255,7 +297,9 @@ async function fetchWikipediaFeatures(): Promise<Array<Record<string, unknown>>>
       const page = (item.pages as Array<Record<string, unknown>>).find((p) => String(p?.extract ?? "").length > 80) ??
         (item.pages as Array<Record<string, unknown>>)[0];
       const pageTitle = String(page?.title ?? "").replace(/_/g, " ");
-      const content = `${year}${text}\n\n${clean(String(page?.extract ?? ""))}`;
+      const otdFull = pageTitle ? await wikiFullExtract(pageTitle) : "";
+      const pageText = clean(String(page?.extract ?? ""));
+      const content = `${year}${text}\n\n${otdFull.length > pageText.length ? otdFull : pageText}`;
       if (content.trim().length > 60) {
         features.push({
           slot: "feature",
@@ -273,6 +317,53 @@ async function fetchWikipediaFeatures(): Promise<Array<Record<string, unknown>>>
   } catch (_) {
     return [];
   }
+}
+
+const FEATURE_FALLBACKS = [
+  { name: "Smithsonian Magazine", topic: "人文", url: "https://www.smithsonianmag.com/rss/latest_articles/" },
+  { name: "Atlas Obscura", topic: "人文", url: "https://www.atlasobscura.com/feeds/latest" },
+  { name: "NASA", topic: "科学", url: "https://www.nasa.gov/feed/" },
+  { name: "Live Science", topic: "科学", url: "https://www.livescience.com/feeds/all" },
+];
+
+async function fetchFallbackFeatures(limit = 1): Promise<Array<Record<string, unknown>>> {
+  const features: Array<Record<string, unknown>> = [];
+  for (const feed of FEATURE_FALLBACKS) {
+    if (features.length >= limit) break;
+    try {
+      const response = await fetch(feed.url, {
+        headers: { "User-Agent": "Mozilla/5.0 (compatible; Wengu/1.0)" },
+        signal: AbortSignal.timeout(12000),
+      });
+      if (!response.ok) continue;
+      const xml = await response.text();
+      for (const match of xml.matchAll(/<item[\s>]([\s\S]*?)<\/item>/g)) {
+        const block = match[1] ?? "";
+        const title = clean(tag(block, "title"));
+        const link = tag(block, "link").replace(/&amp;/g, "&");
+        const description = clean(tag(block, "description") || tag(block, "content:encoded"));
+        if (!title || !link) continue;
+        const item: Record<string, unknown> = {
+          slot: "feature",
+          topic: feed.topic,
+          sourceName: feed.name,
+          tag: "FEATURE",
+          title,
+          url: link,
+          publishedAt: isoDate(tag(block, "pubDate")) ?? new Date().toISOString(),
+          content: description.slice(0, 2400),
+        };
+        await enrichArticle(item);
+        if (String(item.content ?? "").length >= 400) {
+          features.push(item);
+          break;
+        }
+      }
+    } catch (_) {
+      // try next fallback source
+    }
+  }
+  return features;
 }
 
 Deno.serve(async (req) => {
@@ -301,7 +392,11 @@ Deno.serve(async (req) => {
   const headline = bySlot("headline").find(substantial) ?? null;
   const domestic = bySlot("domestic").filter(substantial).slice(0, 3);
   const news = bySlot("news").filter(substantial);
-  const features = await fetchWikipediaFeatures();
+  const [wikiFeatures, fallbackFeatures] = await Promise.all([
+    fetchWikipediaFeatures(),
+    fetchFallbackFeatures(1),
+  ]);
+  const features = [...wikiFeatures, ...fallbackFeatures];
 
   console.log(
     `news-feed: headline=${headline ? 1 : 0} domestic=${domestic.length} news=${news.length} features=${features.length} ` +
