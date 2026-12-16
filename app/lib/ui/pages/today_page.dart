@@ -53,6 +53,7 @@ class TodayPage extends StatelessWidget {
                 _EchoCard(
                   signedIn: controller.signedIn,
                   topic: controller.forumTopicForToday,
+                  topicZh: controller.forumTopicZhForToday,
                   onOpen: onOpenForum,
                 ),
                 const SizedBox(height: AppSpacing.section),
@@ -348,11 +349,13 @@ class _EchoCard extends StatelessWidget {
   const _EchoCard({
     required this.signedIn,
     required this.topic,
+    required this.topicZh,
     required this.onOpen,
   });
 
   final bool signedIn;
   final String topic;
+  final String topicZh;
   final VoidCallback onOpen;
 
   @override
@@ -411,6 +414,18 @@ class _EchoCard extends StatelessWidget {
                         height: 1.4,
                       ),
                     ),
+                    if (topic.isNotEmpty && topicZh.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        topicZh,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                          height: 1.35,
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),

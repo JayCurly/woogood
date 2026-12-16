@@ -90,6 +90,7 @@ class _ForumPostEditorPageState extends State<ForumPostEditorPage> {
           title: title,
           body: body,
           topic: _includeTopic ? widget.controller.forumTopicForToday : '',
+          topicZh: _includeTopic ? widget.controller.forumTopicZhForToday : '',
         );
       }
       if (!mounted) return;
@@ -110,7 +111,9 @@ class _ForumPostEditorPageState extends State<ForumPostEditorPage> {
     final nickname = widget.controller.forumNickname ?? '你的昵称';
     final feedback = widget.initialFeedback?.trim() ?? '';
     final todayTopic = widget.controller.forumTopicForToday;
+    final todayTopicZh = widget.controller.forumTopicZhForToday;
     final editingTopic = widget.post?.topic.trim() ?? '';
+    final editingTopicZh = widget.post?.topicTranslation.trim() ?? '';
     return Scaffold(
       appBar: AppBar(
         title: Text(_editing ? '编辑帖子' : '发新帖'),
@@ -183,8 +186,10 @@ class _ForumPostEditorPageState extends State<ForumPostEditorPage> {
                           ),
                     title: const Text('带上今日话题标签'),
                     subtitle: Text(
-                      todayTopic,
-                      maxLines: 2,
+                      todayTopicZh.trim().isEmpty
+                          ? todayTopic
+                          : '$todayTopic\n$todayTopicZh',
+                      maxLines: 4,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodySmall,
                     ),
@@ -194,8 +199,9 @@ class _ForumPostEditorPageState extends State<ForumPostEditorPage> {
               if (_editing && editingTopic.isNotEmpty) ...[
                 const SizedBox(height: 10),
                 Text(
-                  '今日话题标签会保留：$editingTopic',
-                  maxLines: 2,
+                  '今日话题标签会保留：$editingTopic'
+                  '${editingTopicZh.isNotEmpty ? '\n$editingTopicZh' : ''}',
+                  maxLines: 4,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: scheme.primary,

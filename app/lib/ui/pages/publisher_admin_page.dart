@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' show max;
 
 import 'package:material_ui/material_ui.dart';
 
@@ -171,23 +172,39 @@ class _PublisherAdminPageState extends State<PublisherAdminPage> {
     }
   }
 
-  Future<void> _fillFeature(String day) async {
+  Future<void> _fillMissing(String day) async {
     try {
-      final count = await widget.controller.publishExternalFeaturesForDay(day);
+      final count = await widget.controller.publishMissingExternalPosts(day);
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('已补充 $count 篇维基百科栏目')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(count > 0 ? '已补全 $count 篇缺少的篇目' : '这一天已经齐了'),
+        ),
+      );
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('补充栏目失败：$error')));
+      ).showSnackBar(SnackBar(content: Text('补全失败：$error')));
     }
   }
 
-  Future<void> _editTopic(String day, String? current) async {
+  String _missingLabel(int news, int features) {
+    final parts = <String>[
+      if (news > 0) '新闻 $news 篇',
+      if (features > 0) '栏目 $features 篇',
+    ];
+    if (parts.isEmpty) return '补全缺少篇目';
+    return '补全缺少篇目（${parts.join('、')}）';
+  }
+
+  Future<void> _editTopic(
+    String day,
+    String? current,
+    String currentZh,
+  ) async {
     final input = TextEditingController(text: current ?? '');
+    final inputZh = TextEditingController(text: currentZh.trim());
     String? error;
     var saving = false;
     final saved = await showDialog<bool>(
@@ -197,17 +214,36 @@ class _PublisherAdminPageState extends State<PublisherAdminPage> {
           title: const Text('编辑每日话题'),
           content: SizedBox(
             width: 460,
-            child: TextField(
-              controller: input,
-              maxLength: 240,
-              minLines: 2,
-              maxLines: 4,
-              decoration: InputDecoration(
-                labelText: '英文话题',
-                hintText:
-                    '例如：What is one habit that has made your life better?',
-                border: const OutlineInputBorder(),
-                errorText: error,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: input,
+                    maxLength: 240,
+                    minLines: 2,
+                    maxLines: 4,
+                    decoration: const InputDecoration(
+                      labelText: '英文话题',
+                      hintText:
+                          '例如：What is one habit that has made your life better?',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: inputZh,
+                    maxLength: 240,
+                    minLines: 2,
+                    maxLines: 4,
+                    decoration: InputDecoration(
+                      labelText: '中文翻译',
+                      hintText: '例如：哪一个习惯让你的生活变得更好？',
+                      border: const OutlineInputBorder(),
+                      errorText: error,
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -221,8 +257,13 @@ class _PublisherAdminPageState extends State<PublisherAdminPage> {
                   ? null
                   : () async {
                       final text = input.text.trim();
+                      final textZh = inputZh.text.trim();
                       if (text.isEmpty) {
                         setDialogState(() => error = '话题不能为空');
+                        return;
+                      }
+                      if (textZh.isEmpty) {
+                        setDialogState(() => error = '中文翻译不能为空');
                         return;
                       }
                       setDialogState(() {
@@ -230,7 +271,11 @@ class _PublisherAdminPageState extends State<PublisherAdminPage> {
                         error = null;
                       });
                       try {
-                        await widget.controller.saveForumTopic(day, text);
+                        await widget.controller.saveForumTopic(
+                          day,
+                          text,
+                          topicZh: textZh,
+                        );
                         if (dialogContext.mounted) {
                           Navigator.of(dialogContext).pop(true);
                         }
@@ -250,6 +295,7 @@ class _PublisherAdminPageState extends State<PublisherAdminPage> {
       ),
     );
     input.dispose();
+    inputZh.dispose();
     if (saved == true && mounted) {
       ScaffoldMessenger.of(
         context,
@@ -338,11 +384,22 @@ class _PublisherAdminPageState extends State<PublisherAdminPage> {
                   .toList()
                 ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
               final generating = widget.controller.externalGenerating;
+              final newsCount = widget.controller.appConfig.newsCount;
               final featureCount = widget.controller.appConfig.featureCount;
+              final todayNews = todayPosts.where((post) => post.isNews).length;
               final todayFeatures =
                   todayPosts.where((post) => !post.isNews).length;
+              final tomorrowNews =
+                  tomorrowPosts.where((post) => post.isNews).length;
               final tomorrowFeatures =
                   tomorrowPosts.where((post) => !post.isNews).length;
+              final missingTodayNews = max(0, newsCount - todayNews);
+              final missingTodayFeatures = max(0, featureCount - todayFeatures);
+              final missingTomorrowNews = max(0, newsCount - tomorrowNews);
+              final missingTomorrowFeatures = max(
+                0,
+                featureCount - tomorrowFeatures,
+              );
               return ListView(
                 padding: const EdgeInsets.all(AppSpacing.page),
                 children: [
@@ -411,7 +468,7 @@ class _PublisherAdminPageState extends State<PublisherAdminPage> {
                           Text('外刊每日数量', style: theme.textTheme.titleLarge),
                           const SizedBox(height: 4),
                           Text(
-                            '下一次发布开始生效。新闻默认 1 篇 BBC Home 头条 + 1 篇国内 + 其余其他题材；栏目来自 Wikipedia。',
+                            '下一次发布开始生效。头条来自多家国际媒体的共同世界头条（回退 BBC World）；新闻按来源分散，同一天每个来源最多 1 篇；栏目来自 Wikipedia 等。',
                             style: theme.textTheme.bodySmall,
                           ),
                           const SizedBox(height: 12),
@@ -438,7 +495,7 @@ class _PublisherAdminPageState extends State<PublisherAdminPage> {
                           Text('今日 / 明日篇目', style: theme.textTheme.titleLarge),
                           const SizedBox(height: 4),
                           Text(
-                            '长按外刊页的文章也能删除或重新生成；重新生成会换一条不同题材的素材，顶替原位置。',
+                            '长按外刊页的文章也能删除或重新生成；重新生成会换一条不同来源、不重复的素材，顶替原位置。',
                             style: theme.textTheme.bodySmall,
                           ),
                           const SizedBox(height: 12),
@@ -450,19 +507,23 @@ class _PublisherAdminPageState extends State<PublisherAdminPage> {
                             onDelete: _deletePost,
                             onRegenerate: _regeneratePost,
                           ),
-                          if (featureCount > 0 &&
-                              todayFeatures < featureCount)
+                          if (missingTodayNews > 0 || missingTodayFeatures > 0)
                             Padding(
                               padding: const EdgeInsets.only(top: 6),
                               child: OutlinedButton.icon(
                                 onPressed: generating
                                     ? null
-                                    : () => _fillFeature(today),
+                                    : () => _fillMissing(today),
                                 icon: const Icon(
                                   Icons.auto_awesome,
                                   size: 17,
                                 ),
-                                label: const Text('补充维基百科栏目'),
+                                label: Text(
+                                  _missingLabel(
+                                    missingTodayNews,
+                                    missingTodayFeatures,
+                                  ),
+                                ),
                               ),
                             ),
                           const SizedBox(height: 12),
@@ -474,19 +535,24 @@ class _PublisherAdminPageState extends State<PublisherAdminPage> {
                             onDelete: _deletePost,
                             onRegenerate: _regeneratePost,
                           ),
-                          if (featureCount > 0 &&
-                              tomorrowFeatures < featureCount)
+                          if (missingTomorrowNews > 0 ||
+                              missingTomorrowFeatures > 0)
                             Padding(
                               padding: const EdgeInsets.only(top: 6),
                               child: OutlinedButton.icon(
                                 onPressed: generating
                                     ? null
-                                    : () => _fillFeature(tomorrow),
+                                    : () => _fillMissing(tomorrow),
                                 icon: const Icon(
                                   Icons.auto_awesome,
                                   size: 17,
                                 ),
-                                label: const Text('补充维基百科栏目'),
+                                label: Text(
+                                  _missingLabel(
+                                    missingTomorrowNews,
+                                    missingTomorrowFeatures,
+                                  ),
+                                ),
                               ),
                             ),
                         ],
@@ -519,10 +585,12 @@ class _PublisherAdminPageState extends State<PublisherAdminPage> {
                             label: '今天',
                             day: today,
                             topic: widget.controller.forumTopicByDay(today),
+                            topicZh: widget.controller.forumTopicZhByDay(today),
                             busy: _topicBusy.contains(today),
                             onEdit: () => _editTopic(
                               today,
                               widget.controller.forumTopicByDay(today),
+                              widget.controller.forumTopicZhByDay(today),
                             ),
                             onGenerate: () => _generateTopic(today),
                             onDelete: () => _deleteTopic(today),
@@ -532,10 +600,14 @@ class _PublisherAdminPageState extends State<PublisherAdminPage> {
                             label: '明天',
                             day: tomorrow,
                             topic: widget.controller.forumTopicByDay(tomorrow),
+                            topicZh: widget.controller.forumTopicZhByDay(
+                              tomorrow,
+                            ),
                             busy: _topicBusy.contains(tomorrow),
                             onEdit: () => _editTopic(
                               tomorrow,
                               widget.controller.forumTopicByDay(tomorrow),
+                              widget.controller.forumTopicZhByDay(tomorrow),
                             ),
                             onGenerate: () => _generateTopic(tomorrow),
                             onDelete: () => _deleteTopic(tomorrow),
@@ -637,6 +709,7 @@ class _TopicGroup extends StatelessWidget {
     required this.label,
     required this.day,
     required this.topic,
+    required this.topicZh,
     required this.busy,
     required this.onEdit,
     required this.onGenerate,
@@ -646,6 +719,7 @@ class _TopicGroup extends StatelessWidget {
   final String label;
   final String day;
   final String? topic;
+  final String topicZh;
   final bool busy;
   final VoidCallback onEdit;
   final VoidCallback onGenerate;
@@ -667,12 +741,29 @@ class _TopicGroup extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(
-              child: Text(
-                hasTopic ? topic! : '还没有话题',
-                style: hasTopic
-                    ? theme.textTheme.bodyMedium?.copyWith(height: 1.45)
-                    : theme.textTheme.bodySmall,
-              ),
+              child: hasTopic
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          topic!,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            height: 1.45,
+                          ),
+                        ),
+                        if (topicZh.trim().isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            topicZh.trim(),
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                              height: 1.4,
+                            ),
+                          ),
+                        ],
+                      ],
+                    )
+                  : Text('还没有话题', style: theme.textTheme.bodySmall),
             ),
             IconButton(
               tooltip: hasTopic ? '编辑话题' : '手动写话题',

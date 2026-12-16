@@ -459,6 +459,16 @@ class _ForumFavoriteView extends StatelessWidget {
             data.topic,
             style: theme.textTheme.bodyMedium?.copyWith(height: 1.5),
           ),
+          if (data.topicTranslation.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            SelectableText(
+              data.topicTranslation,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+                height: 1.5,
+              ),
+            ),
+          ],
         ],
       ],
     );
@@ -488,6 +498,7 @@ class _ForumSnapshotData {
     required this.feedback,
     required this.comments,
     this.topic = '',
+    this.topicTranslation = '',
   });
 
   final String body;
@@ -495,6 +506,7 @@ class _ForumSnapshotData {
   final String feedback;
   final List<_ForumSnapshotComment> comments;
   final String topic;
+  final String topicTranslation;
 
   factory _ForumSnapshotData.fromItem(FavoriteItem item) {
     final extra = item.extra;
@@ -538,6 +550,7 @@ class _ForumSnapshotData {
       feedback: (extra['feedback'] ?? '').toString().trim(),
       comments: comments,
       topic: (extra['topic'] ?? '').toString().trim(),
+      topicTranslation: (extra['topicTranslation'] ?? '').toString().trim(),
     );
   }
 }
@@ -630,6 +643,9 @@ String _forumPlainText(FavoriteItem item) {
   }
   if (data.topic.isNotEmpty) {
     buffer.write('\n\n今日话题：${data.topic}');
+    if (data.topicTranslation.isNotEmpty) {
+      buffer.write('\n中文翻译：${data.topicTranslation}');
+    }
   }
   return buffer.toString();
 }

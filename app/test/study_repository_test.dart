@@ -106,6 +106,9 @@ void main() {
         'words.csv',
       ),
     );
+    await repository.saveSettings(
+      const StudySettingsCompanion(wordPlanMode: Value('fsrs')),
+    );
     final card = await repository.getNextReviewCard();
 
     final result = await repository.submitReview(

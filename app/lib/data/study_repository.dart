@@ -43,6 +43,19 @@ class StudyRepository {
 
   DateTime get _nowUtc => _clock().toUtc();
 
+  Future<Set<String>> _reviewedTodayWordIds() async {
+    final localNow = _clock();
+    final startUtc = DateTime(
+      localNow.year,
+      localNow.month,
+      localNow.day,
+    ).toUtc();
+    final events = await (_database.select(
+      _database.reviewEvents,
+    )..where((table) => table.reviewedAt.isBiggerOrEqualValue(startUtc))).get();
+    return events.map((event) => event.wordId).toSet();
+  }
+
   Future<StudySetting> getSettings() async {
     await _database
         .into(_database.studySettings)
@@ -562,7 +575,7 @@ class StudyRepository {
 
     final reviewedToday = await _reviewedTodayCount();
     final queue = settings.reviewEnabled
-        ? await _buildReviewQueue(settings, now)
+        ? await _reviewQueueFor(settings, now)
         : const <ReviewCardData>[];
     final plannedNewWords = queue.where((card) => card.isNew).length;
     final reviewedNewToday = await _reviewedNewTodayCount();
@@ -793,7 +806,7 @@ class StudyRepository {
   }) async {
     final settings = await getSettings();
     if (!settings.reviewEnabled) return null;
-    final queue = await _buildReviewQueue(
+    final queue = await _reviewQueueFor(
       settings,
       _nowUtc,
       ignoreDailyLimit: ignoreDailyLimit,
@@ -835,6 +848,20 @@ class StudyRepository {
       durationMs: durationMs,
     );
     final nextCard = result.card;
+    if (settings.wordPlanMode == 'fixed') {
+      // 固定每日计划：当天短期学习步到期也顺延到次日，避免背完后过一会儿又出现。
+      final localNow = _clock();
+      final dueLocal = nextCard.due.toLocal();
+      if (dueLocal.year == localNow.year &&
+          dueLocal.month == localNow.month &&
+          dueLocal.day == localNow.day) {
+        nextCard.due = DateTime(
+          localNow.year,
+          localNow.month,
+          localNow.day + 1,
+        ).toUtc();
+      }
+    }
     final isWrong = rating == fsrs.Rating.again;
     final isLapse =
         state.state == fsrs.State.review.value && rating == fsrs.Rating.again;
@@ -1012,6 +1039,102 @@ class StudyRepository {
       if (existing == null) return candidate;
       candidate++;
     }
+  }
+
+  Future<List<ReviewCardData>> _reviewQueueFor(
+    StudySetting settings,
+    DateTime nowUtc, {
+    bool ignoreDailyLimit = false,
+  }) async {
+    if (settings.wordPlanMode == 'fixed' && !ignoreDailyLimit) {
+      return _fixedPlanQueue(settings, nowUtc);
+    }
+    return _buildReviewQueue(
+      settings,
+      nowUtc,
+      ignoreDailyLimit: ignoreDailyLimit,
+    );
+  }
+
+  /// 固定每日计划：每天第一次计算时排好并保存当天名单，之后只背这份名单；
+  /// 全部完成后当天锁定，不再自动追加短期到期词（手动「再背一组」才继续）。
+  Future<List<ReviewCardData>> _fixedPlanQueue(
+    StudySetting settings,
+    DateTime nowUtc,
+  ) async {
+    final day = _formatDate(_clock());
+    final existingRows = await (_database.select(
+      _database.dailyWordPlans,
+    )..where((table) => table.day.equals(day))).get();
+    var planIds = <String>[];
+    if (existingRows.isEmpty) {
+      final reviewed = await _reviewedTodayWordIds();
+      final initial = await _buildReviewQueue(settings, nowUtc);
+      final fresh = initial
+          .where((card) => !reviewed.contains(card.word.id))
+          .toList();
+      if (fresh.isEmpty) return const [];
+      planIds = fresh.map((card) => card.word.id).toList();
+      await _database
+          .into(_database.dailyWordPlans)
+          .insert(
+            DailyWordPlansCompanion.insert(
+              day: day,
+              wordIds: jsonEncode(planIds),
+              createdAt: Value(_nowUtc),
+            ),
+            mode: InsertMode.insertOrReplace,
+          );
+    } else {
+      try {
+        final decoded = jsonDecode(existingRows.first.wordIds);
+        if (decoded is List) {
+          planIds = [
+            for (final item in decoded)
+              if (item != null && item.toString().isNotEmpty)
+                item.toString(),
+          ];
+        }
+      } catch (_) {
+        planIds = const [];
+      }
+    }
+    if (planIds.isEmpty) return const [];
+    final reviewed = await _reviewedTodayWordIds();
+    final remainingIds = planIds
+        .where((id) => !reviewed.contains(id))
+        .toList();
+    if (remainingIds.isEmpty) return const [];
+
+    final errorRates = await _recentErrorRates();
+    final senses = await _sensesByWord();
+    final words = await (_database.select(_database.words)
+          ..where(
+            (table) =>
+                table.id.isIn(remainingIds) & table.deletedAt.isNull(),
+          ))
+        .get();
+    final states = await (_database.select(_database.wordReviewStates)
+          ..where((table) => table.wordId.isIn(remainingIds)))
+        .get();
+    final wordById = {for (final word in words) word.id: word};
+    final stateByWord = {for (final state in states) state.wordId: state};
+    final result = <ReviewCardData>[];
+    for (final id in remainingIds) {
+      final word = wordById[id];
+      final state = stateByWord[id];
+      if (word == null || state == null) continue;
+      result.add(
+        ReviewCardData(
+          word: word,
+          state: state,
+          recentErrorRate: errorRates[word.id] ?? 0,
+          isNew: state.reviewCount == 0,
+          senses: senses[word.id] ?? const [],
+        ),
+      );
+    }
+    return result;
   }
 
   Future<List<ReviewCardData>> _buildReviewQueue(

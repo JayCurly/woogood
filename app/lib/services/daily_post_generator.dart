@@ -10,6 +10,7 @@ import '../data/reading_repository.dart'
     show splitParagraphs, translationMarker;
 import 'ai_config.dart';
 import 'news_source.dart';
+import 'news_dedupe.dart';
 import 'reading_generator.dart' show GenerationException;
 import 'reading_vocab.dart';
 
@@ -28,6 +29,9 @@ class DailyPostDraft {
     this.warnings = const [],
     this.tag = 'NEWS',
     this.vocab = '',
+    this.sourceUrl = '',
+    this.sourceTitle = '',
+    this.sourceFingerprint = '',
   });
 
   final String id;
@@ -46,6 +50,11 @@ class DailyPostDraft {
   /// 每段重点词/短语的 JSON 数组。
   final String vocab;
 
+  /// 原始素材信息：源链接（规范化）、原标题和关键词指纹。
+  final String sourceUrl;
+  final String sourceTitle;
+  final String sourceFingerprint;
+
   /// 事实自查留下的提醒；为空表示没发现问题。
   final List<String> warnings;
 
@@ -61,6 +70,9 @@ class DailyPostDraft {
     'sort_order': sortOrder,
     'tag': tag,
     'vocab': vocab,
+    'source_url': sourceUrl,
+    'source_title': sourceTitle,
+    'source_fingerprint': sourceFingerprint,
   };
 }
 
@@ -164,6 +176,9 @@ class DailyPostGenerator {
       warnings: issues,
       tag: draft.tag,
       vocab: draft.vocab,
+      sourceUrl: draft.sourceUrl,
+      sourceTitle: draft.sourceTitle,
+      sourceFingerprint: draft.sourceFingerprint,
     );
   }
 
@@ -259,6 +274,9 @@ $_commonRules''';
       sortOrder: index,
       tag: news.tag,
       vocab: vocab,
+      sourceUrl: canonicalNewsUrl(news.url),
+      sourceTitle: news.title.trim(),
+      sourceFingerprint: newsFingerprint(news.title, news.content),
     );
   }
 

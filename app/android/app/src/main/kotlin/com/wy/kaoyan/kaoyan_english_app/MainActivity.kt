@@ -19,6 +19,7 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
 import java.util.Calendar
+import org.json.JSONObject
 
 class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -41,7 +42,8 @@ class MainActivity : FlutterActivity() {
                     "schedule" -> {
                         val id = call.argument<Int>("id") ?: 0
                         val minutes = call.argument<Int>("minutes") ?: 0
-                        Notifier.schedule(this, id, title, body, minutes)
+                        val skipToday = call.argument<Boolean>("skipToday") ?: false
+                        Notifier.schedule(this, id, title, body, minutes, skipToday)
                         result.success(true)
                     }
                     "cancel" -> {
@@ -132,6 +134,49 @@ class MainActivity : FlutterActivity() {
 
 object Notifier {
     private const val CHANNEL_ID = "wengu_daily"
+    private const val ALARM_PREFS = "wengu_alarms"
+
+    private fun alarmPrefs(context: Context) =
+        context.getSharedPreferences(ALARM_PREFS, Context.MODE_PRIVATE)
+
+    private fun saveAlarm(
+        context: Context,
+        id: Int,
+        title: String,
+        body: String,
+        minutes: Int
+    ) {
+        try {
+            val data = JSONObject()
+                .put("title", title)
+                .put("body", body)
+                .put("minutes", minutes)
+            alarmPrefs(context).edit().putString("alarm_$id", data.toString()).apply()
+        } catch (_: Exception) {}
+    }
+
+    private fun removeAlarm(context: Context, id: Int) {
+        alarmPrefs(context).edit().remove("alarm_$id").apply()
+    }
+
+    fun restoreAll(context: Context) {
+        val all = alarmPrefs(context).all
+        for ((key, value) in all) {
+            if (!key.startsWith("alarm_")) continue
+            val id = key.removePrefix("alarm_").toIntOrNull() ?: continue
+            try {
+                val data = JSONObject(value.toString())
+                schedule(
+                    context,
+                    id,
+                    data.optString("title", "温故"),
+                    data.optString("body", ""),
+                    data.optInt("minutes", 0),
+                    false
+                )
+            } catch (_: Exception) {}
+        }
+    }
 
     private fun ensureChannel(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -171,11 +216,21 @@ object Notifier {
         manager.notify(System.currentTimeMillis().toInt(), builder.build())
     }
 
-    fun schedule(context: Context, id: Int, title: String, body: String, minutes: Int) {
+    /// 每天只安排下一次提醒；[skipToday] 为 true 时直接排到明天同一时间。
+    fun schedule(
+        context: Context,
+        id: Int,
+        title: String,
+        body: String,
+        minutes: Int,
+        skipToday: Boolean = false
+    ) {
         val alarm = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val intent = Intent(context, AlarmReceiver::class.java).apply {
+            putExtra("id", id)
             putExtra("title", title)
             putExtra("body", body)
+            putExtra("minutes", minutes)
         }
         val pending = PendingIntent.getBroadcast(
             context,
@@ -187,16 +242,17 @@ object Notifier {
             set(Calendar.HOUR_OF_DAY, minutes / 60)
             set(Calendar.MINUTE, minutes % 60)
             set(Calendar.SECOND, 0)
-            if (timeInMillis <= System.currentTimeMillis()) {
+            set(Calendar.MILLISECOND, 0)
+            if (skipToday || timeInMillis <= System.currentTimeMillis()) {
                 add(Calendar.DAY_OF_YEAR, 1)
             }
         }
-        alarm.setInexactRepeating(
-            AlarmManager.RTC_WAKEUP,
-            calendar.timeInMillis,
-            AlarmManager.INTERVAL_DAY,
-            pending
-        )
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, calendar.timeInMillis, pending)
+        } else {
+            alarm.set(AlarmManager.RTC_WAKEUP, calendar.timeInMillis, pending)
+        }
+        saveAlarm(context, id, title, body, minutes)
     }
 
     fun cancel(context: Context, id: Int) {
@@ -209,15 +265,26 @@ object Notifier {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         alarm.cancel(pending)
+        removeAlarm(context, id)
     }
 }
 
 class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        Notifier.show(
-            context,
-            intent.getStringExtra("title") ?: "温故",
-            intent.getStringExtra("body") ?: ""
-        )
+        val title = intent.getStringExtra("title") ?: "温故"
+        val body = intent.getStringExtra("body") ?: ""
+        val id = intent.getIntExtra("id", 0)
+        val minutes = intent.getIntExtra("minutes", 0)
+        Notifier.show(context, title, body)
+        // 响完后自动安排到明天；如果今天任务已完成，客户端会提前取消并改排明天。
+        Notifier.schedule(context, id, title, body, minutes, skipToday = true)
+    }
+}
+
+class BootReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action == Intent.ACTION_BOOT_COMPLETED) {
+            Notifier.restoreAll(context)
+        }
     }
 }

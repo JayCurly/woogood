@@ -17,12 +17,14 @@ class NotificationService {
   }
 
   /// Android 每天定时弹；Windows 不做系统通知。
+  /// [skipToday] 为 true 时今天不再提醒，直接排到明天的同一时间（当天任务已完成）。
   static Future<void> scheduleDaily(
     int id,
     String title,
     String body,
-    int minutes,
-  ) async {
+    int minutes, {
+    bool skipToday = false,
+  }) async {
     if (_disabled || Platform.isWindows) return;
     try {
       await _channel.invokeMethod('schedule', {
@@ -30,6 +32,7 @@ class NotificationService {
         'title': title,
         'body': body,
         'minutes': minutes,
+        'skipToday': skipToday,
       });
     } catch (_) {}
   }

@@ -172,6 +172,10 @@ class StudySettings extends Table {
   TextColumn get newWordOrder =>
       text().withDefault(const Constant('due_first'))();
 
+  /// 背词计划模式：fixed 每天一次排好并锁定（默认）；fsrs 保留当天短期复习动态取词。
+  TextColumn get wordPlanMode =>
+      text().withDefault(const Constant('fixed'))();
+
   DateTimeColumn get updatedAt =>
       dateTime().clientDefault(() => DateTime.now().toUtc())();
 
@@ -293,17 +297,36 @@ class DailyPosts extends Table {
   IntColumn get wordCount => integer().withDefault(const Constant(0))();
   TextColumn get source => text().withDefault(const Constant(''))();
   IntColumn get sortOrder => integer().withDefault(const Constant(0))();
-  /// 左上角小标签：NEWS / DID YOU KNOW / ON THIS DAY / FEATURE；旧数据为空。
+  /// 长按/话题标签：NEWS / DID YOU KNOW / ON THIS DAY / FEATURE；旧数据为空。
   TextColumn get tag => text().withDefault(const Constant(''))();
 
   /// 每段重点词/短语的 JSON 数组；旧文章为空。
   TextColumn get vocab => text().withDefault(const Constant(''))();
+
+  /// 原始素材信息：用于跨文章去重和重新生成时排除重复新闻。
+  TextColumn get sourceUrl => text().withDefault(const Constant(''))();
+  TextColumn get sourceTitle => text().withDefault(const Constant(''))();
+  TextColumn get sourceFingerprint => text().withDefault(const Constant(''))();
   DateTimeColumn get readAt => dateTime().nullable()();
   DateTimeColumn get createdAt =>
       dateTime().clientDefault(() => DateTime.now().toUtc())();
 
   @override
   Set<Column> get primaryKey => {id};
+}
+
+/// 固定每日计划模式：保存当天一次排好的单词名单，完成当天后不再自动追加。
+class DailyWordPlans extends Table {
+  /// 本地日期，格式 yyyy-MM-dd。
+  TextColumn get day => text()();
+
+  /// 当天计划里的单词 id 列表（JSON 数组，保持顺序）。
+  TextColumn get wordIds => text()();
+  DateTimeColumn get createdAt =>
+      dateTime().clientDefault(() => DateTime.now().toUtc())();
+
+  @override
+  Set<Column> get primaryKey => {day};
 }
 
 /// 收藏夹：单词、好词好句、文章、题目统一存储。
@@ -372,6 +395,7 @@ class DailyUsage extends Table {
     Favorites,
     Annotations,
     DailyPosts,
+    DailyWordPlans,
     SyncState,
     DailyUsage,
   ],
@@ -401,7 +425,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 18;
+  int get schemaVersion => 19;
 
   /// 注销账号时清空本机所有表（外键约束先关掉，避免删除顺序问题）。
   Future<void> wipeAll() async {
@@ -479,6 +503,13 @@ class AppDatabase extends _$AppDatabase {
       }
       if (from < 18) {
         await migrator.addColumn(dailyPosts, dailyPosts.vocab);
+      }
+      if (from < 19) {
+        await migrator.addColumn(dailyPosts, dailyPosts.sourceUrl);
+        await migrator.addColumn(dailyPosts, dailyPosts.sourceTitle);
+        await migrator.addColumn(dailyPosts, dailyPosts.sourceFingerprint);
+        await migrator.addColumn(studySettings, studySettings.wordPlanMode);
+        await migrator.createTable(dailyWordPlans);
       }
     },
   );

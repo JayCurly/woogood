@@ -234,7 +234,7 @@ class _ForumPageState extends State<ForumPage> {
                             ? '我的收藏'
                             : _filter == _ForumFilter.featured
                             ? '永久保留'
-                            : '本月 ${controller.forumCurrentMonth}',
+                            : controller.forumCurrentMonth,
                         style: theme.textTheme.bodySmall,
                       ),
                     ],
@@ -283,6 +283,7 @@ class _ForumPageState extends State<ForumPage> {
                           if (_filter == _ForumFilter.latest) ...[
                             _DailyTopicCard(
                               topic: controller.forumTopicForToday,
+                              topicZh: controller.forumTopicZhForToday,
                               onCompose: () => _compose(withTopic: true),
                             ),
                             const SizedBox(height: 10),
@@ -422,9 +423,14 @@ class _ForumPageState extends State<ForumPage> {
 }
 
 class _DailyTopicCard extends StatelessWidget {
-  const _DailyTopicCard({required this.topic, required this.onCompose});
+  const _DailyTopicCard({
+    required this.topic,
+    required this.topicZh,
+    required this.onCompose,
+  });
 
   final String topic;
+  final String topicZh;
   final VoidCallback onCompose;
 
   @override
@@ -459,6 +465,16 @@ class _DailyTopicCard extends StatelessWidget {
                   topic.isEmpty ? '今日话题生成中…' : topic,
                   style: theme.textTheme.bodyMedium?.copyWith(height: 1.45),
                 ),
+                if (topic.isNotEmpty && topicZh.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  SelectableText(
+                    topicZh,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                      height: 1.4,
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 4),
                 Align(
                   alignment: Alignment.centerRight,
@@ -558,6 +574,15 @@ class _ForumPostCard extends StatelessWidget {
                     color: scheme.primary,
                   ),
                 ),
+                if (post.topicTranslation.isNotEmpty)
+                  Text(
+                    post.topicTranslation,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
               ],
               const SizedBox(height: 8),
               Text(
@@ -1172,7 +1197,8 @@ class _ForumPostDetailPageState extends State<ForumPostDetailPage> {
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Text(
-                        '今日话题：${_post.topic}',
+                        '今日话题：${_post.topic}'
+                        '${_post.topicTranslation.trim().isNotEmpty ? '\n${_post.topicTranslation.trim()}' : ''}',
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: scheme.primary,
                           height: 1.4,

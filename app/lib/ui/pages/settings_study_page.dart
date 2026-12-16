@@ -26,6 +26,7 @@ class _StudyPlanSettingsState extends State<StudyPlanSettings> {
   var _desiredRetention = 0.9;
   var _reviewEnabled = true;
   var _audioAccent = 'uk';
+  var _wordPlanMode = 'fixed';
 
   int get _maxNewWords => (_maxReviews * _newRatio).round();
 
@@ -51,6 +52,7 @@ class _StudyPlanSettingsState extends State<StudyPlanSettings> {
       _desiredRetention = settings.desiredRetention;
       _reviewEnabled = settings.reviewEnabled;
       _audioAccent = settings.audioAccent;
+      _wordPlanMode = settings.wordPlanMode == 'fsrs' ? 'fsrs' : 'fixed';
     }
 
     final summary = widget.controller.summary;
@@ -74,7 +76,44 @@ class _StudyPlanSettingsState extends State<StudyPlanSettings> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('复习单词', style: Theme.of(context).textTheme.titleLarge),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        '复习单词',
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: '背词计划模式说明',
+                      visualDensity: VisualDensity.compact,
+                      onPressed: _showPlanModeHelp,
+                      icon: const Icon(Icons.help_outline, size: 19),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '背词计划模式',
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+                const SizedBox(height: 8),
+                SegmentedButton<String>(
+                  segments: const [
+                    ButtonSegment(value: 'fixed', label: Text('固定每日计划')),
+                    ButtonSegment(value: 'fsrs', label: Text('FSRS 动态复习')),
+                  ],
+                  selected: {_wordPlanMode},
+                  onSelectionChanged: (selection) {
+                    setState(() => _wordPlanMode = selection.first);
+                    _persist();
+                  },
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  _wordPlanModeHint(),
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
                 const SizedBox(height: 12),
                 _SliderSetting(
                   title: '每天最多复习',
@@ -231,12 +270,13 @@ class _StudyPlanSettingsState extends State<StudyPlanSettings> {
                 min: 0.75,
                 max: 0.97,
                 divisions: 22,
+                onHelp: _showRetentionHelp,
                 onChanged: (value) =>
                     setState(() => _desiredRetention = value),
                 onChangeEnd: (_) => _persist(),
               ),
               const Text(
-                '调高会复习得更频繁，调低更省时间。用默认值就行。',
+                '调高会复习得更频繁，调低更省时间。固定计划与 FSRS 动态复习都通用，用默认值就行。',
                 style: TextStyle(fontSize: 12),
               ),
             ],
@@ -288,10 +328,105 @@ class _StudyPlanSettingsState extends State<StudyPlanSettings> {
         '预计约 $minutes 分钟。';
   }
 
+  String _wordPlanModeHint() {
+    if (_wordPlanMode == 'fsrs') {
+      return 'FSRS 动态复习：保留当天 1 分钟 / 10 分钟短期复习；到期的词会再次进入当天队列，适合想当天多巩固几遍。点右上角问号看完整规则。';
+    }
+    return '固定每日计划：每天一次排好并记住当天名单，背完后锁定，不再自动出现；想继续背可手动点「再背一组」。点右上角问号看完整规则。';
+  }
+
+  Future<void> _showPlanModeHelp() async {
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('背词计划模式说明'),
+        content: SizedBox(
+          width: 420,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  '两种模式的长期间隔都由 FSRS 计算，「目标记忆保持率」对两种模式都生效。',
+                  style: TextStyle(fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  '固定每日计划（默认）',
+                  style: Theme.of(dialogContext).textTheme.titleSmall,
+                ),
+                const SizedBox(height: 4),
+                const Text(
+                  '• 每天首次计算时排好并保存当天名单：先取到期词（最多「每天最多复习」），剩余位置按「新词占比」补新词。\n'
+                  '• 当天只背这份名单，刷新、同步、重开 App 都不变。\n'
+                  '• 全部背完后锁定为今天已完成，不再自动追加；1/10 分钟的短期复习顺延到第二天。\n'
+                  '• 想继续背，可手动点完成页的「再背一组」。\n'
+                  '• 每日上限是上限，不是必须凑满；新词不会为了凑数超过新词额度。',
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'FSRS 动态复习',
+                  style: Theme.of(dialogContext).textTheme.titleSmall,
+                ),
+                const SizedBox(height: 4),
+                const Text(
+                  '• 保留 FSRS 默认的 1 分钟 / 10 分钟短期学习步。\n'
+                  '• 当天还在学习步或点了「忘记」的词，到期后会再次进入当天队列，所以一天内可能看到同一个词多次。\n'
+                  '• 仍然受「每天最多复习」和「新词占比」限制。\n'
+                  '• 适合希望当天多反复巩固的人。',
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  '目标记忆保持率',
+                  style: Theme.of(dialogContext).textTheme.titleSmall,
+                ),
+                const SizedBox(height: 4),
+                const Text(
+                  '它只影响长期的下次到期间隔：调高（如 95%）复习更频繁、间隔更短；调低（如 85%）间隔更长、更省时间。它不改变每天计划数量，也不决定当天是否重复出现——这两件事分别由上面的数量和背词计划模式控制。',
+                ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('知道了'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _showRetentionHelp() async {
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('目标记忆保持率'),
+        content: const SizedBox(
+          width: 380,
+          child: Text(
+            '这是 FSRS 排期的目标：希望学过的词在下次复习时还能记住的概率。\n\n'
+            '调高会缩短间隔、复习更频繁；调低会拉长间隔、更省时间。\n\n'
+            '固定每日计划和 FSRS 动态复习的长期排期都用 FSRS，所以这个设置两种模式通用；它不改变每天计划数量，也不决定当天是否重复出现。',
+          ),
+        ),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('知道了'),
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _persist() async {
     await widget.controller.saveSettings(
       StudySettingsCompanion(
         planMode: const drift.Value('quantity'),
+        wordPlanMode: drift.Value(_wordPlanMode),
         maxReviews: drift.Value(_maxReviews.round()),
         maxNewWords: drift.Value(_maxNewWords),
         newWordOrder: drift.Value(_order),
@@ -419,6 +554,7 @@ class _SliderSetting extends StatelessWidget {
     required this.divisions,
     required this.onChanged,
     this.onChangeEnd,
+    this.onHelp,
   });
 
   final String title;
@@ -429,6 +565,7 @@ class _SliderSetting extends StatelessWidget {
   final int divisions;
   final ValueChanged<double> onChanged;
   final ValueChanged<double>? onChangeEnd;
+  final VoidCallback? onHelp;
 
   @override
   Widget build(BuildContext context) {
@@ -438,8 +575,28 @@ class _SliderSetting extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [Text(title), Text(valueLabel)],
+            children: [
+              Expanded(
+                child: Row(
+                  children: [
+                    Flexible(child: Text(title)),
+                    if (onHelp != null)
+                      IconButton(
+                        tooltip: '说明',
+                        visualDensity: VisualDensity.compact,
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(
+                          minWidth: 30,
+                          minHeight: 30,
+                        ),
+                        onPressed: onHelp,
+                        icon: const Icon(Icons.help_outline, size: 17),
+                      ),
+                  ],
+                ),
+              ),
+              Text(valueLabel),
+            ],
           ),
           Slider(
             value: value.clamp(min, max),

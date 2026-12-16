@@ -1,6 +1,6 @@
 // 服务端抓取外刊素材：发布者账号专用。
-// 新闻：BBC Home 头条 + CGTN 国内 + BBC/Guardian/DW/NPR/ScienceDaily/CGTN 其他题材。
-// 另一个栏目：Wikipedia 的特色条目 / 你知道吗 / 历史上的今天。
+// 新闻：多家国际媒体共同报道的世界头条（回退 BBC World）+ 多来源分散的新闻。
+// 另一个栏目：Wikipedia 的特色条目 / 你知道吗 / 历史上的今天 + 备用源。
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
@@ -8,6 +8,9 @@ const OWNER_UID = "f20685c9-5155-4342-800f-627dee8ce1dc";
 
 /// 正文少于这个长度就丢弃，避免 AI 拿一句话反复扩写。
 const MIN_MATERIAL_CHARS = 1000;
+const MAX_FEED_ITEMS = 12;
+const HEADLINE_ITEMS_PER_FEED = 5;
+const NEWS_CANDIDATES_PER_SOURCE = 3;
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -16,32 +19,155 @@ const cors = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
+const HEADLINE_PRIORITY: Record<string, number> = {
+  "BBC": 0,
+  "France 24": 1,
+  "DW": 2,
+  "The Guardian": 3,
+  "Al Jazeera": 4,
+  "NPR": 5,
+};
+
 type FeedSpec = {
-  slot: "headline" | "domestic" | "news";
   topic: string;
   name: string;
   url: string;
+  headlineSource?: boolean;
+  domestic?: boolean;
+};
+
+type FeedItem = {
+  slot: "domestic" | "news";
+  topic: string;
+  sourceName: string;
+  title: string;
+  url: string;
+  publishedAt: string | null;
+  content: string;
+  tag: string;
+  headlineEligible: boolean;
+  itemIndex: number;
 };
 
 const NEWS_FEEDS: FeedSpec[] = [
-  { slot: "headline", topic: "国际", name: "BBC", url: "https://feeds.bbci.co.uk/news/rss.xml" },
-  { slot: "domestic", topic: "国内", name: "CGTN", url: "https://www.cgtn.com/subscribe/rss/section/china.xml" },
-  { slot: "news", topic: "国际", name: "BBC", url: "https://feeds.bbci.co.uk/news/world/rss.xml" },
-  { slot: "news", topic: "商业", name: "BBC", url: "https://feeds.bbci.co.uk/news/business/rss.xml" },
-  { slot: "news", topic: "科技", name: "BBC", url: "https://feeds.bbci.co.uk/news/technology/rss.xml" },
-  { slot: "news", topic: "科学", name: "BBC", url: "https://feeds.bbci.co.uk/news/science_and_environment/rss.xml" },
-  { slot: "news", topic: "国际", name: "The Guardian", url: "https://www.theguardian.com/world/rss" },
-  { slot: "news", topic: "环境", name: "The Guardian", url: "https://www.theguardian.com/environment/rss" },
-  { slot: "news", topic: "文化", name: "The Guardian", url: "https://www.theguardian.com/culture/rss" },
-  { slot: "news", topic: "体育", name: "The Guardian", url: "https://www.theguardian.com/sport/rss" },
-  { slot: "news", topic: "欧洲", name: "DW", url: "https://rss.dw.com/rdf/rss-en-all" },
-  { slot: "news", topic: "美国", name: "NPR", url: "https://feeds.npr.org/1001/rss.xml" },
-  { slot: "news", topic: "科学", name: "ScienceDaily", url: "https://www.sciencedaily.com/rss/top/science.xml" },
-  { slot: "news", topic: "商业", name: "CGTN", url: "https://www.cgtn.com/subscribe/rss/section/business.xml" },
-  { slot: "news", topic: "文化", name: "CGTN", url: "https://www.cgtn.com/subscribe/rss/section/culture.xml" },
-  { slot: "news", topic: "体育", name: "CGTN", url: "https://www.cgtn.com/subscribe/rss/section/sports.xml" },
-  { slot: "news", topic: "旅游", name: "CGTN", url: "https://www.cgtn.com/subscribe/rss/section/travel.xml" },
+  { topic: "国际", name: "BBC", url: "https://feeds.bbci.co.uk/news/world/rss.xml", headlineSource: true },
+  { topic: "国际", name: "The Guardian", url: "https://www.theguardian.com/world/rss", headlineSource: true },
+  { topic: "国际", name: "Al Jazeera", url: "https://www.aljazeera.com/xml/rss/all.xml", headlineSource: true },
+  { topic: "国际", name: "DW", url: "https://rss.dw.com/rdf/rss-en-all", headlineSource: true },
+  { topic: "国际", name: "France 24", url: "https://www.france24.com/en/rss", headlineSource: true },
+  { topic: "国际", name: "NPR", url: "https://feeds.npr.org/1004/rss.xml", headlineSource: true },
+  { topic: "商业", name: "BBC", url: "https://feeds.bbci.co.uk/news/business/rss.xml" },
+  { topic: "科技", name: "BBC", url: "https://feeds.bbci.co.uk/news/technology/rss.xml" },
+  { topic: "科学", name: "BBC", url: "https://feeds.bbci.co.uk/news/science_and_environment/rss.xml" },
+  { topic: "环境", name: "The Guardian", url: "https://www.theguardian.com/environment/rss" },
+  { topic: "文化", name: "The Guardian", url: "https://www.theguardian.com/culture/rss" },
+  { topic: "体育", name: "The Guardian", url: "https://www.theguardian.com/sport/rss" },
+  { topic: "综合", name: "NPR", url: "https://feeds.npr.org/1001/rss.xml" },
+  { topic: "科学", name: "ScienceDaily", url: "https://www.sciencedaily.com/rss/top/science.xml" },
+  { topic: "国内", name: "CGTN", url: "https://www.cgtn.com/subscribe/rss/section/china.xml", domestic: true },
+  { topic: "商业", name: "CGTN", url: "https://www.cgtn.com/subscribe/rss/section/business.xml" },
+  { topic: "文化", name: "CGTN", url: "https://www.cgtn.com/subscribe/rss/section/culture.xml" },
+  { topic: "体育", name: "CGTN", url: "https://www.cgtn.com/subscribe/rss/section/sports.xml" },
+  { topic: "旅游", name: "CGTN", url: "https://www.cgtn.com/subscribe/rss/section/travel.xml" },
 ];
+
+const STOP_WORDS = new Set([
+  "the", "and", "with", "from", "that", "this", "have", "has", "had",
+  "were", "was", "are", "for", "its", "their", "after", "over", "into",
+  "about", "more", "than", "will", "would", "could", "should", "been",
+  "being", "also", "but", "not", "you", "your", "they", "them", "his",
+  "her", "she", "him", "who", "what", "when", "where", "which", "while",
+  "one", "two", "three", "four", "five", "first", "last", "new", "year",
+  "years", "day", "days", "week", "weeks", "month", "months", "today",
+  "yesterday", "tomorrow", "said", "says", "say", "told", "according",
+  "report", "reports", "reported", "breaking", "latest", "live", "update",
+  "updates", "news", "video", "watch", "read", "million", "billion",
+  "thousand", "percent", "government", "country", "countries", "world",
+  "global", "amid", "ahead", "against", "between", "during", "under",
+  "before", "through", "across", "around", "without", "within", "since",
+  "until", "onto", "upon", "off", "out", "own", "same", "such", "both",
+  "each", "other", "others", "some", "many", "most", "much", "very",
+  "just", "like", "make", "made", "take", "takes", "taking", "took",
+  "comes", "come", "came", "goes", "going", "went", "gets", "getting",
+  "got", "set", "sets", "tells", "plan", "plans", "planned", "planning",
+  "may", "might", "must", "shall", "does", "did", "doing", "done", "near",
+  "here", "there", "then", "now", "still", "already", "however", "though",
+  "although", "because", "why", "how", "all", "any", "few", "several",
+  "less", "least", "big", "large", "small", "high", "low", "long", "short",
+  "good", "bad",
+]);
+
+function canonicalUrl(raw: string): string {
+  const value = raw.trim();
+  if (!value) return "";
+  try {
+    const url = new URL(value);
+    const host = url.hostname.toLowerCase();
+    if (!host) return value.toLowerCase();
+    const kept = new Map<string, string>();
+    for (const [key, val] of url.searchParams.entries()) {
+      const lower = key.toLowerCase();
+      if (
+        lower.startsWith("utm_") ||
+        lower.startsWith("at_") ||
+        lower.startsWith("mc_") ||
+        lower.startsWith("ns_") ||
+        lower.startsWith("ocid") ||
+        ["fbclid", "gclid", "ref", "cmp", "smid", "partner"].includes(lower)
+      ) {
+        continue;
+      }
+      kept.set(lower, val);
+    }
+    let path = url.pathname;
+    if (path.length > 1 && path.endsWith("/")) path = path.replace(/\/+$/, "");
+    const params = [...kept.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+    const query = params.length > 0
+      ? "?" + params.map(([key, val]) => `${encodeURIComponent(key)}=${encodeURIComponent(val)}`).join("&")
+      : "";
+    const port = url.port ? `:${url.port}` : "";
+    return `${url.protocol.toLowerCase()}//${host}${port}${path}${query}`;
+  } catch (_) {
+    return value.toLowerCase();
+  }
+}
+
+function titleTokens(text: string): string[] {
+  const tokens: string[] = [];
+  const seen = new Set<string>();
+  const add = (word: string) => {
+    if (tokens.length >= 32) return;
+    if (STOP_WORDS.has(word) || seen.has(word)) return;
+    seen.add(word);
+    tokens.push(word);
+  };
+  const lower = text.toLowerCase();
+  for (const match of lower.matchAll(/[a-z]{3,}/g)) add(match[0]);
+  for (const match of text.matchAll(/\b[A-Z]{2,6}\b/g)) add(match[0].toLowerCase());
+  return tokens;
+}
+
+function titleSetSimilar(left: Set<string>, right: Set<string>): boolean {
+  if (left.size === 0 || right.size === 0) return false;
+  let intersection = 0;
+  for (const item of left) if (right.has(item)) intersection++;
+  if (intersection === 0) return false;
+  const minLen = Math.min(left.size, right.size);
+  const union = left.size + right.size - intersection;
+  if (intersection >= 2 && (intersection / minLen >= 0.5 || intersection / union >= 0.32)) {
+    return true;
+  }
+  if (intersection >= 3 && intersection / minLen >= 0.4) return true;
+  return intersection / union >= 0.45;
+}
+
+function titleSimilar(left: string, right: string): boolean {
+  return titleSetSimilar(new Set(titleTokens(left)), new Set(titleTokens(right)));
+}
+
+function sourcePriority(name: string): number {
+  return HEADLINE_PRIORITY[name] ?? 99;
+}
 
 function reply(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), {
@@ -128,7 +254,7 @@ async function enrichArticle(article: Record<string, unknown>): Promise<void> {
   }
 }
 
-async function fetchFeed(feed: FeedSpec) {
+async function fetchFeed(feed: FeedSpec): Promise<FeedItem[]> {
   try {
     const response = await fetch(feed.url, {
       headers: { "User-Agent": "Wengu/1.0" },
@@ -136,7 +262,8 @@ async function fetchFeed(feed: FeedSpec) {
     });
     if (!response.ok) return [];
     const xml = await response.text();
-    const items: Array<Record<string, unknown>> = [];
+    const items: FeedItem[] = [];
+    let itemIndex = 0;
     for (const match of xml.matchAll(/<item[\s>]([\s\S]*?)<\/item>/g)) {
       const block = match[1] ?? "";
       const title = clean(tag(block, "title"));
@@ -145,26 +272,134 @@ async function fetchFeed(feed: FeedSpec) {
       const contentRaw = tag(block, "content:encoded");
       const content = clean(contentRaw || description);
       const rawDate = tag(block, "pubDate") || tag(block, "dc:date");
-      if (!title || !link) continue;
-      items.push({
-        slot: feed.slot,
-        topic: feed.topic,
-        sourceName: feed.name,
-        title,
-        url: link.replace(/&amp;/g, "&"),
-        publishedAt: isoDate(rawDate),
-        content: content.slice(0, 2400),
-        tag: "NEWS",
-      });
-      if (items.length >= 3) break;
+      if (title && link) {
+        items.push({
+          slot: feed.domestic ? "domestic" : "news",
+          topic: feed.topic,
+          sourceName: feed.name,
+          title,
+          url: link.replace(/&amp;/g, "&"),
+          publishedAt: isoDate(rawDate),
+          content: content.slice(0, 2400),
+          tag: "NEWS",
+          headlineEligible:
+            Boolean(feed.headlineSource) &&
+            itemIndex < HEADLINE_ITEMS_PER_FEED,
+          itemIndex,
+        });
+      }
+      itemIndex++;
+      if (items.length >= MAX_FEED_ITEMS) break;
     }
-    const enrichTargets =
-      feed.slot === "headline" ? items.slice(0, 3) : items.slice(0, 1);
-    await Promise.all(enrichTargets.map((item) => enrichArticle(item)));
     return items;
   } catch (_) {
     return [];
   }
+}
+
+function dedupeByTitle(items: FeedItem[]): FeedItem[] {
+  const kept: FeedItem[] = [];
+  const tokenSets: Array<Set<string>> = [];
+  for (const item of items) {
+    const tokens = new Set(titleTokens(item.title));
+    if (tokenSets.some((set) => titleSetSimilar(tokens, set))) continue;
+    kept.push(item);
+    tokenSets.push(tokens);
+  }
+  return kept;
+}
+
+async function enrichAndTake(
+  items: FeedItem[],
+  limit: number,
+): Promise<FeedItem[]> {
+  const copies = items.map((item) => ({ ...item }));
+  await Promise.all(
+    copies.map((item) =>
+      enrichArticle(item as unknown as Record<string, unknown>),
+    ),
+  );
+  return copies
+    .filter((item) => item.content.length >= MIN_MATERIAL_CHARS)
+    .slice(0, limit);
+}
+
+function toRemoteItem(item: FeedItem): Record<string, unknown> {
+  return {
+    slot: item.slot,
+    topic: item.topic,
+    sourceName: item.sourceName,
+    title: item.title,
+    url: item.url,
+    publishedAt: item.publishedAt,
+    content: item.content,
+    tag: item.tag,
+  };
+}
+
+/// 世界头条候选：先把各国际来源前 5 条标题聚类，优先取多家共同报道的那条；
+/// 没有共同报道时按 BBC World → France 24 → DW → Guardian → Al Jazeera → NPR 回退。
+function buildHeadlineCandidates(items: FeedItem[]): FeedItem[] {
+  const world = items.filter((item) => item.headlineEligible);
+  if (world.length === 0) return [];
+  type Cluster = {
+    items: FeedItem[];
+    sources: Set<string>;
+    tokens: Set<string>;
+  };
+  const clusters: Cluster[] = [];
+  for (const item of world) {
+    const tokens = new Set(titleTokens(item.title));
+    if (tokens.size === 0) continue;
+    let matched: Cluster | undefined;
+    for (const cluster of clusters) {
+      if (titleSetSimilar(tokens, cluster.tokens)) {
+        matched = cluster;
+        break;
+      }
+    }
+    if (matched) {
+      matched.items.push(item);
+      matched.sources.add(item.sourceName);
+      for (const token of tokens) matched.tokens.add(token);
+    } else {
+      clusters.push({
+        items: [item],
+        sources: new Set([item.sourceName]),
+        tokens,
+      });
+    }
+  }
+  const sortByPriority = (a: FeedItem, b: FeedItem) => {
+    const diff = sourcePriority(a.sourceName) - sourcePriority(b.sourceName);
+    return diff !== 0 ? diff : a.itemIndex - b.itemIndex;
+  };
+  const multi = clusters
+    .filter((cluster) => cluster.sources.size >= 2)
+    .sort((a, b) => {
+      const countDiff = b.sources.size - a.sources.size;
+      if (countDiff !== 0) return countDiff;
+      const aPriority = Math.min(
+        ...a.items.map((item) => sourcePriority(item.sourceName)),
+      );
+      const bPriority = Math.min(
+        ...b.items.map((item) => sourcePriority(item.sourceName)),
+      );
+      return aPriority - bPriority;
+    });
+  const candidates: FeedItem[] = [];
+  const seen = new Set<string>();
+  const add = (item: FeedItem) => {
+    const key = canonicalUrl(item.url);
+    if (!key || seen.has(key)) return;
+    seen.add(key);
+    candidates.push(item);
+  };
+  for (const cluster of multi) {
+    for (const item of [...cluster.items].sort(sortByPriority)) add(item);
+  }
+  for (const item of [...world].sort(sortByPriority)) add(item);
+  return candidates;
 }
 
 async function wikiFullExtract(title: string): Promise<string> {
@@ -381,32 +616,106 @@ Deno.serve(async (req) => {
     return reply({ error: "只有发布者可以抓取新闻。" }, 403);
   }
 
-  const results = await Promise.all(NEWS_FEEDS.map((feed) => fetchFeed(feed)));
-  const bySlot = (slot: string) =>
-    results
-      .map((items, index) => ({ feed: NEWS_FEEDS[index], items }))
-      .filter((entry) => entry.feed.slot === slot)
-      .flatMap((entry) => entry.items);
-  const substantial = (item: Record<string, unknown>) =>
-    String(item.content ?? "").length >= MIN_MATERIAL_CHARS;
-  const headline = bySlot("headline").find(substantial) ?? null;
-  const domestic = bySlot("domestic").filter(substantial).slice(0, 3);
-  const news = bySlot("news").filter(substantial);
-  const [wikiFeatures, fallbackFeatures] = await Promise.all([
+  const rawBody = await req.json().catch(() => ({}));
+  const body = (rawBody && typeof rawBody === "object")
+    ? rawBody as Record<string, unknown>
+    : {};
+  const excludeUrls = new Set<string>(
+    (Array.isArray(body.excludeUrls) ? body.excludeUrls : [])
+      .map((value: unknown) => canonicalUrl(String(value ?? "")))
+      .filter((value: string) => value.length > 0),
+  );
+  const excludeTitles = new Set<string>(
+    (Array.isArray(body.excludeTitles) ? body.excludeTitles : [])
+      .map((value: unknown) => String(value ?? "").trim().toLowerCase())
+      .filter((value: string) => value.length > 0),
+  );
+
+  const [feedResults, wikiFeatures, fallbackFeatures] = await Promise.all([
+    Promise.all(NEWS_FEEDS.map((feed) => fetchFeed(feed))),
     fetchWikipediaFeatures(),
     fetchFallbackFeatures(1),
   ]);
-  const features = [...wikiFeatures, ...fallbackFeatures];
+  const allItems = feedResults.flat();
+
+  const eligible = (item: FeedItem) => {
+    const canonical = canonicalUrl(item.url);
+    if (!canonical || excludeUrls.has(canonical)) return false;
+    if (excludeTitles.has(item.title.trim().toLowerCase())) return false;
+    return true;
+  };
+  const eligibleForHeadline = allItems.filter(eligible);
+  const headlineCandidates = buildHeadlineCandidates(eligibleForHeadline);
+  let headlineItem: FeedItem | null = null;
+  for (const candidate of headlineCandidates.slice(0, 8)) {
+    const copy = { ...candidate };
+    await enrichArticle(copy as unknown as Record<string, unknown>);
+    if (copy.content.length >= MIN_MATERIAL_CHARS) {
+      headlineItem = copy;
+      break;
+    }
+  }
+  if (headlineItem) excludeUrls.add(canonicalUrl(headlineItem.url));
+
+  const seenUrls = new Set<string>();
+  const deduped: FeedItem[] = [];
+  for (const item of allItems) {
+    if (!eligible(item)) continue;
+    const canonical = canonicalUrl(item.url);
+    if (seenUrls.has(canonical)) continue;
+    seenUrls.add(canonical);
+    deduped.push(item);
+  }
+
+  const domesticPool = dedupeByTitle(
+    deduped.filter((item) => item.slot === "domestic"),
+  ).slice(0, NEWS_CANDIDATES_PER_SOURCE + 1);
+  const groups = new Map<string, FeedItem[]>();
+  for (const item of deduped) {
+    if (item.slot === "domestic") continue;
+    const list = groups.get(item.sourceName) ?? [];
+    list.push(item);
+    groups.set(item.sourceName, list);
+  }
+
+  const tasks = await Promise.all([
+    enrichAndTake(domesticPool, 3),
+    ...Array.from(groups.entries()).map(
+      async ([, items]): Promise<Record<string, unknown>[]> => {
+        const selected = dedupeByTitle(items).slice(
+          0,
+          NEWS_CANDIDATES_PER_SOURCE + 1,
+        );
+        const enriched = await enrichAndTake(
+          selected,
+          NEWS_CANDIDATES_PER_SOURCE,
+        );
+        return enriched.map(toRemoteItem);
+      },
+    ),
+  ]);
+  const domestic = (tasks[0] as FeedItem[]).map(toRemoteItem);
+  const news = (tasks.slice(1) as Record<string, unknown>[][]).flat();
+
+  const features = [...wikiFeatures, ...fallbackFeatures].filter((item) => {
+    const canonical = canonicalUrl(String(item.url ?? ""));
+    const title = String(item.title ?? "").trim().toLowerCase();
+    if (!canonical || excludeUrls.has(canonical)) return false;
+    if (title && excludeTitles.has(title)) return false;
+    return true;
+  });
+  const headline = headlineItem ? toRemoteItem(headlineItem) : null;
 
   console.log(
     `news-feed: headline=${headline ? 1 : 0} domestic=${domestic.length} news=${news.length} features=${features.length} ` +
-      results.map((items, i) => `${NEWS_FEEDS[i].url.split("/").slice(-2).join("/")}:${items.length}`).join(" "),
+      `sources=${Array.from(groups.keys()).map((name) => `${name}:${news.filter((item) => item.sourceName === name).length}`).join(",")} ` +
+      `excluded=${excludeUrls.size}`,
   );
 
   return reply({
     headline,
     domestic,
-    news: news.slice(0, 40),
+    news: news.slice(0, 60),
     features,
   });
 });

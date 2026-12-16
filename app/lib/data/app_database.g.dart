@@ -4255,6 +4255,18 @@ class $StudySettingsTable extends StudySettings
     requiredDuringInsert: false,
     defaultValue: const Constant('due_first'),
   );
+  static const VerificationMeta _wordPlanModeMeta = const VerificationMeta(
+    'wordPlanMode',
+  );
+  @override
+  late final GeneratedColumn<String> wordPlanMode = GeneratedColumn<String>(
+    'word_plan_mode',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('fixed'),
+  );
   static const VerificationMeta _updatedAtMeta = const VerificationMeta(
     'updatedAt',
   );
@@ -4281,6 +4293,7 @@ class $StudySettingsTable extends StudySettings
     readingEnabled,
     audioAccent,
     newWordOrder,
+    wordPlanMode,
     updatedAt,
   ];
   @override
@@ -4391,6 +4404,15 @@ class $StudySettingsTable extends StudySettings
         ),
       );
     }
+    if (data.containsKey('word_plan_mode')) {
+      context.handle(
+        _wordPlanModeMeta,
+        wordPlanMode.isAcceptableOrUnknown(
+          data['word_plan_mode']!,
+          _wordPlanModeMeta,
+        ),
+      );
+    }
     if (data.containsKey('updated_at')) {
       context.handle(
         _updatedAtMeta,
@@ -4454,6 +4476,10 @@ class $StudySettingsTable extends StudySettings
         DriftSqlType.string,
         data['${effectivePrefix}new_word_order'],
       )!,
+      wordPlanMode: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}word_plan_mode'],
+      )!,
       updatedAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}updated_at'],
@@ -4484,6 +4510,9 @@ class StudySetting extends DataClass implements Insertable<StudySetting> {
 
   /// 背词顺序：due_first 先旧后新 / random 随机混合 / ratio 按比例穿插。
   final String newWordOrder;
+
+  /// 背词计划模式：fixed 每天一次排好并锁定（默认）；fsrs 保留当天短期复习动态取词。
+  final String wordPlanMode;
   final DateTime updatedAt;
   const StudySetting({
     required this.id,
@@ -4498,6 +4527,7 @@ class StudySetting extends DataClass implements Insertable<StudySetting> {
     required this.readingEnabled,
     required this.audioAccent,
     required this.newWordOrder,
+    required this.wordPlanMode,
     required this.updatedAt,
   });
   @override
@@ -4515,6 +4545,7 @@ class StudySetting extends DataClass implements Insertable<StudySetting> {
     map['reading_enabled'] = Variable<bool>(readingEnabled);
     map['audio_accent'] = Variable<String>(audioAccent);
     map['new_word_order'] = Variable<String>(newWordOrder);
+    map['word_plan_mode'] = Variable<String>(wordPlanMode);
     map['updated_at'] = Variable<DateTime>(updatedAt);
     return map;
   }
@@ -4533,6 +4564,7 @@ class StudySetting extends DataClass implements Insertable<StudySetting> {
       readingEnabled: Value(readingEnabled),
       audioAccent: Value(audioAccent),
       newWordOrder: Value(newWordOrder),
+      wordPlanMode: Value(wordPlanMode),
       updatedAt: Value(updatedAt),
     );
   }
@@ -4557,6 +4589,7 @@ class StudySetting extends DataClass implements Insertable<StudySetting> {
       readingEnabled: serializer.fromJson<bool>(json['readingEnabled']),
       audioAccent: serializer.fromJson<String>(json['audioAccent']),
       newWordOrder: serializer.fromJson<String>(json['newWordOrder']),
+      wordPlanMode: serializer.fromJson<String>(json['wordPlanMode']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
     );
   }
@@ -4576,6 +4609,7 @@ class StudySetting extends DataClass implements Insertable<StudySetting> {
       'readingEnabled': serializer.toJson<bool>(readingEnabled),
       'audioAccent': serializer.toJson<String>(audioAccent),
       'newWordOrder': serializer.toJson<String>(newWordOrder),
+      'wordPlanMode': serializer.toJson<String>(wordPlanMode),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
     };
   }
@@ -4593,6 +4627,7 @@ class StudySetting extends DataClass implements Insertable<StudySetting> {
     bool? readingEnabled,
     String? audioAccent,
     String? newWordOrder,
+    String? wordPlanMode,
     DateTime? updatedAt,
   }) => StudySetting(
     id: id ?? this.id,
@@ -4607,6 +4642,7 @@ class StudySetting extends DataClass implements Insertable<StudySetting> {
     readingEnabled: readingEnabled ?? this.readingEnabled,
     audioAccent: audioAccent ?? this.audioAccent,
     newWordOrder: newWordOrder ?? this.newWordOrder,
+    wordPlanMode: wordPlanMode ?? this.wordPlanMode,
     updatedAt: updatedAt ?? this.updatedAt,
   );
   StudySetting copyWithCompanion(StudySettingsCompanion data) {
@@ -4643,6 +4679,9 @@ class StudySetting extends DataClass implements Insertable<StudySetting> {
       newWordOrder: data.newWordOrder.present
           ? data.newWordOrder.value
           : this.newWordOrder,
+      wordPlanMode: data.wordPlanMode.present
+          ? data.wordPlanMode.value
+          : this.wordPlanMode,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
     );
   }
@@ -4662,6 +4701,7 @@ class StudySetting extends DataClass implements Insertable<StudySetting> {
           ..write('readingEnabled: $readingEnabled, ')
           ..write('audioAccent: $audioAccent, ')
           ..write('newWordOrder: $newWordOrder, ')
+          ..write('wordPlanMode: $wordPlanMode, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
         .toString();
@@ -4681,6 +4721,7 @@ class StudySetting extends DataClass implements Insertable<StudySetting> {
     readingEnabled,
     audioAccent,
     newWordOrder,
+    wordPlanMode,
     updatedAt,
   );
   @override
@@ -4699,6 +4740,7 @@ class StudySetting extends DataClass implements Insertable<StudySetting> {
           other.readingEnabled == this.readingEnabled &&
           other.audioAccent == this.audioAccent &&
           other.newWordOrder == this.newWordOrder &&
+          other.wordPlanMode == this.wordPlanMode &&
           other.updatedAt == this.updatedAt);
 }
 
@@ -4715,6 +4757,7 @@ class StudySettingsCompanion extends UpdateCompanion<StudySetting> {
   final Value<bool> readingEnabled;
   final Value<String> audioAccent;
   final Value<String> newWordOrder;
+  final Value<String> wordPlanMode;
   final Value<DateTime> updatedAt;
   const StudySettingsCompanion({
     this.id = const Value.absent(),
@@ -4729,6 +4772,7 @@ class StudySettingsCompanion extends UpdateCompanion<StudySetting> {
     this.readingEnabled = const Value.absent(),
     this.audioAccent = const Value.absent(),
     this.newWordOrder = const Value.absent(),
+    this.wordPlanMode = const Value.absent(),
     this.updatedAt = const Value.absent(),
   });
   StudySettingsCompanion.insert({
@@ -4744,6 +4788,7 @@ class StudySettingsCompanion extends UpdateCompanion<StudySetting> {
     this.readingEnabled = const Value.absent(),
     this.audioAccent = const Value.absent(),
     this.newWordOrder = const Value.absent(),
+    this.wordPlanMode = const Value.absent(),
     this.updatedAt = const Value.absent(),
   });
   static Insertable<StudySetting> custom({
@@ -4759,6 +4804,7 @@ class StudySettingsCompanion extends UpdateCompanion<StudySetting> {
     Expression<bool>? readingEnabled,
     Expression<String>? audioAccent,
     Expression<String>? newWordOrder,
+    Expression<String>? wordPlanMode,
     Expression<DateTime>? updatedAt,
   }) {
     return RawValuesInsertable({
@@ -4775,6 +4821,7 @@ class StudySettingsCompanion extends UpdateCompanion<StudySetting> {
       if (readingEnabled != null) 'reading_enabled': readingEnabled,
       if (audioAccent != null) 'audio_accent': audioAccent,
       if (newWordOrder != null) 'new_word_order': newWordOrder,
+      if (wordPlanMode != null) 'word_plan_mode': wordPlanMode,
       if (updatedAt != null) 'updated_at': updatedAt,
     });
   }
@@ -4792,6 +4839,7 @@ class StudySettingsCompanion extends UpdateCompanion<StudySetting> {
     Value<bool>? readingEnabled,
     Value<String>? audioAccent,
     Value<String>? newWordOrder,
+    Value<String>? wordPlanMode,
     Value<DateTime>? updatedAt,
   }) {
     return StudySettingsCompanion(
@@ -4807,6 +4855,7 @@ class StudySettingsCompanion extends UpdateCompanion<StudySetting> {
       readingEnabled: readingEnabled ?? this.readingEnabled,
       audioAccent: audioAccent ?? this.audioAccent,
       newWordOrder: newWordOrder ?? this.newWordOrder,
+      wordPlanMode: wordPlanMode ?? this.wordPlanMode,
       updatedAt: updatedAt ?? this.updatedAt,
     );
   }
@@ -4850,6 +4899,9 @@ class StudySettingsCompanion extends UpdateCompanion<StudySetting> {
     if (newWordOrder.present) {
       map['new_word_order'] = Variable<String>(newWordOrder.value);
     }
+    if (wordPlanMode.present) {
+      map['word_plan_mode'] = Variable<String>(wordPlanMode.value);
+    }
     if (updatedAt.present) {
       map['updated_at'] = Variable<DateTime>(updatedAt.value);
     }
@@ -4871,6 +4923,7 @@ class StudySettingsCompanion extends UpdateCompanion<StudySetting> {
           ..write('readingEnabled: $readingEnabled, ')
           ..write('audioAccent: $audioAccent, ')
           ..write('newWordOrder: $newWordOrder, ')
+          ..write('wordPlanMode: $wordPlanMode, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
         .toString();
@@ -8793,6 +8846,43 @@ class $DailyPostsTable extends DailyPosts
     requiredDuringInsert: false,
     defaultValue: const Constant(''),
   );
+  static const VerificationMeta _sourceUrlMeta = const VerificationMeta(
+    'sourceUrl',
+  );
+  @override
+  late final GeneratedColumn<String> sourceUrl = GeneratedColumn<String>(
+    'source_url',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _sourceTitleMeta = const VerificationMeta(
+    'sourceTitle',
+  );
+  @override
+  late final GeneratedColumn<String> sourceTitle = GeneratedColumn<String>(
+    'source_title',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _sourceFingerprintMeta = const VerificationMeta(
+    'sourceFingerprint',
+  );
+  @override
+  late final GeneratedColumn<String> sourceFingerprint =
+      GeneratedColumn<String>(
+        'source_fingerprint',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+        defaultValue: const Constant(''),
+      );
   static const VerificationMeta _readAtMeta = const VerificationMeta('readAt');
   @override
   late final GeneratedColumn<DateTime> readAt = GeneratedColumn<DateTime>(
@@ -8827,6 +8917,9 @@ class $DailyPostsTable extends DailyPosts
     sortOrder,
     tag,
     vocab,
+    sourceUrl,
+    sourceTitle,
+    sourceFingerprint,
     readAt,
     createdAt,
   ];
@@ -8915,6 +9008,30 @@ class $DailyPostsTable extends DailyPosts
         vocab.isAcceptableOrUnknown(data['vocab']!, _vocabMeta),
       );
     }
+    if (data.containsKey('source_url')) {
+      context.handle(
+        _sourceUrlMeta,
+        sourceUrl.isAcceptableOrUnknown(data['source_url']!, _sourceUrlMeta),
+      );
+    }
+    if (data.containsKey('source_title')) {
+      context.handle(
+        _sourceTitleMeta,
+        sourceTitle.isAcceptableOrUnknown(
+          data['source_title']!,
+          _sourceTitleMeta,
+        ),
+      );
+    }
+    if (data.containsKey('source_fingerprint')) {
+      context.handle(
+        _sourceFingerprintMeta,
+        sourceFingerprint.isAcceptableOrUnknown(
+          data['source_fingerprint']!,
+          _sourceFingerprintMeta,
+        ),
+      );
+    }
     if (data.containsKey('read_at')) {
       context.handle(
         _readAtMeta,
@@ -8980,6 +9097,18 @@ class $DailyPostsTable extends DailyPosts
         DriftSqlType.string,
         data['${effectivePrefix}vocab'],
       )!,
+      sourceUrl: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source_url'],
+      )!,
+      sourceTitle: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source_title'],
+      )!,
+      sourceFingerprint: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source_fingerprint'],
+      )!,
       readAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}read_at'],
@@ -9008,11 +9137,16 @@ class DailyPost extends DataClass implements Insertable<DailyPost> {
   final String source;
   final int sortOrder;
 
-  /// 左上角小标签：NEWS / DID YOU KNOW / ON THIS DAY / FEATURE；旧数据为空。
+  /// 长按/话题标签：NEWS / DID YOU KNOW / ON THIS DAY / FEATURE；旧数据为空。
   final String tag;
 
   /// 每段重点词/短语的 JSON 数组；旧文章为空。
   final String vocab;
+
+  /// 原始素材信息：用于跨文章去重和重新生成时排除重复新闻。
+  final String sourceUrl;
+  final String sourceTitle;
+  final String sourceFingerprint;
   final DateTime? readAt;
   final DateTime createdAt;
   const DailyPost({
@@ -9027,6 +9161,9 @@ class DailyPost extends DataClass implements Insertable<DailyPost> {
     required this.sortOrder,
     required this.tag,
     required this.vocab,
+    required this.sourceUrl,
+    required this.sourceTitle,
+    required this.sourceFingerprint,
     this.readAt,
     required this.createdAt,
   });
@@ -9044,6 +9181,9 @@ class DailyPost extends DataClass implements Insertable<DailyPost> {
     map['sort_order'] = Variable<int>(sortOrder);
     map['tag'] = Variable<String>(tag);
     map['vocab'] = Variable<String>(vocab);
+    map['source_url'] = Variable<String>(sourceUrl);
+    map['source_title'] = Variable<String>(sourceTitle);
+    map['source_fingerprint'] = Variable<String>(sourceFingerprint);
     if (!nullToAbsent || readAt != null) {
       map['read_at'] = Variable<DateTime>(readAt);
     }
@@ -9064,6 +9204,9 @@ class DailyPost extends DataClass implements Insertable<DailyPost> {
       sortOrder: Value(sortOrder),
       tag: Value(tag),
       vocab: Value(vocab),
+      sourceUrl: Value(sourceUrl),
+      sourceTitle: Value(sourceTitle),
+      sourceFingerprint: Value(sourceFingerprint),
       readAt: readAt == null && nullToAbsent
           ? const Value.absent()
           : Value(readAt),
@@ -9088,6 +9231,9 @@ class DailyPost extends DataClass implements Insertable<DailyPost> {
       sortOrder: serializer.fromJson<int>(json['sortOrder']),
       tag: serializer.fromJson<String>(json['tag']),
       vocab: serializer.fromJson<String>(json['vocab']),
+      sourceUrl: serializer.fromJson<String>(json['sourceUrl']),
+      sourceTitle: serializer.fromJson<String>(json['sourceTitle']),
+      sourceFingerprint: serializer.fromJson<String>(json['sourceFingerprint']),
       readAt: serializer.fromJson<DateTime?>(json['readAt']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
     );
@@ -9107,6 +9253,9 @@ class DailyPost extends DataClass implements Insertable<DailyPost> {
       'sortOrder': serializer.toJson<int>(sortOrder),
       'tag': serializer.toJson<String>(tag),
       'vocab': serializer.toJson<String>(vocab),
+      'sourceUrl': serializer.toJson<String>(sourceUrl),
+      'sourceTitle': serializer.toJson<String>(sourceTitle),
+      'sourceFingerprint': serializer.toJson<String>(sourceFingerprint),
       'readAt': serializer.toJson<DateTime?>(readAt),
       'createdAt': serializer.toJson<DateTime>(createdAt),
     };
@@ -9124,6 +9273,9 @@ class DailyPost extends DataClass implements Insertable<DailyPost> {
     int? sortOrder,
     String? tag,
     String? vocab,
+    String? sourceUrl,
+    String? sourceTitle,
+    String? sourceFingerprint,
     Value<DateTime?> readAt = const Value.absent(),
     DateTime? createdAt,
   }) => DailyPost(
@@ -9138,6 +9290,9 @@ class DailyPost extends DataClass implements Insertable<DailyPost> {
     sortOrder: sortOrder ?? this.sortOrder,
     tag: tag ?? this.tag,
     vocab: vocab ?? this.vocab,
+    sourceUrl: sourceUrl ?? this.sourceUrl,
+    sourceTitle: sourceTitle ?? this.sourceTitle,
+    sourceFingerprint: sourceFingerprint ?? this.sourceFingerprint,
     readAt: readAt.present ? readAt.value : this.readAt,
     createdAt: createdAt ?? this.createdAt,
   );
@@ -9154,6 +9309,13 @@ class DailyPost extends DataClass implements Insertable<DailyPost> {
       sortOrder: data.sortOrder.present ? data.sortOrder.value : this.sortOrder,
       tag: data.tag.present ? data.tag.value : this.tag,
       vocab: data.vocab.present ? data.vocab.value : this.vocab,
+      sourceUrl: data.sourceUrl.present ? data.sourceUrl.value : this.sourceUrl,
+      sourceTitle: data.sourceTitle.present
+          ? data.sourceTitle.value
+          : this.sourceTitle,
+      sourceFingerprint: data.sourceFingerprint.present
+          ? data.sourceFingerprint.value
+          : this.sourceFingerprint,
       readAt: data.readAt.present ? data.readAt.value : this.readAt,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
     );
@@ -9173,6 +9335,9 @@ class DailyPost extends DataClass implements Insertable<DailyPost> {
           ..write('sortOrder: $sortOrder, ')
           ..write('tag: $tag, ')
           ..write('vocab: $vocab, ')
+          ..write('sourceUrl: $sourceUrl, ')
+          ..write('sourceTitle: $sourceTitle, ')
+          ..write('sourceFingerprint: $sourceFingerprint, ')
           ..write('readAt: $readAt, ')
           ..write('createdAt: $createdAt')
           ..write(')'))
@@ -9192,6 +9357,9 @@ class DailyPost extends DataClass implements Insertable<DailyPost> {
     sortOrder,
     tag,
     vocab,
+    sourceUrl,
+    sourceTitle,
+    sourceFingerprint,
     readAt,
     createdAt,
   );
@@ -9210,6 +9378,9 @@ class DailyPost extends DataClass implements Insertable<DailyPost> {
           other.sortOrder == this.sortOrder &&
           other.tag == this.tag &&
           other.vocab == this.vocab &&
+          other.sourceUrl == this.sourceUrl &&
+          other.sourceTitle == this.sourceTitle &&
+          other.sourceFingerprint == this.sourceFingerprint &&
           other.readAt == this.readAt &&
           other.createdAt == this.createdAt);
 }
@@ -9226,6 +9397,9 @@ class DailyPostsCompanion extends UpdateCompanion<DailyPost> {
   final Value<int> sortOrder;
   final Value<String> tag;
   final Value<String> vocab;
+  final Value<String> sourceUrl;
+  final Value<String> sourceTitle;
+  final Value<String> sourceFingerprint;
   final Value<DateTime?> readAt;
   final Value<DateTime> createdAt;
   final Value<int> rowid;
@@ -9241,6 +9415,9 @@ class DailyPostsCompanion extends UpdateCompanion<DailyPost> {
     this.sortOrder = const Value.absent(),
     this.tag = const Value.absent(),
     this.vocab = const Value.absent(),
+    this.sourceUrl = const Value.absent(),
+    this.sourceTitle = const Value.absent(),
+    this.sourceFingerprint = const Value.absent(),
     this.readAt = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -9257,6 +9434,9 @@ class DailyPostsCompanion extends UpdateCompanion<DailyPost> {
     this.sortOrder = const Value.absent(),
     this.tag = const Value.absent(),
     this.vocab = const Value.absent(),
+    this.sourceUrl = const Value.absent(),
+    this.sourceTitle = const Value.absent(),
+    this.sourceFingerprint = const Value.absent(),
     this.readAt = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -9277,6 +9457,9 @@ class DailyPostsCompanion extends UpdateCompanion<DailyPost> {
     Expression<int>? sortOrder,
     Expression<String>? tag,
     Expression<String>? vocab,
+    Expression<String>? sourceUrl,
+    Expression<String>? sourceTitle,
+    Expression<String>? sourceFingerprint,
     Expression<DateTime>? readAt,
     Expression<DateTime>? createdAt,
     Expression<int>? rowid,
@@ -9293,6 +9476,9 @@ class DailyPostsCompanion extends UpdateCompanion<DailyPost> {
       if (sortOrder != null) 'sort_order': sortOrder,
       if (tag != null) 'tag': tag,
       if (vocab != null) 'vocab': vocab,
+      if (sourceUrl != null) 'source_url': sourceUrl,
+      if (sourceTitle != null) 'source_title': sourceTitle,
+      if (sourceFingerprint != null) 'source_fingerprint': sourceFingerprint,
       if (readAt != null) 'read_at': readAt,
       if (createdAt != null) 'created_at': createdAt,
       if (rowid != null) 'rowid': rowid,
@@ -9311,6 +9497,9 @@ class DailyPostsCompanion extends UpdateCompanion<DailyPost> {
     Value<int>? sortOrder,
     Value<String>? tag,
     Value<String>? vocab,
+    Value<String>? sourceUrl,
+    Value<String>? sourceTitle,
+    Value<String>? sourceFingerprint,
     Value<DateTime?>? readAt,
     Value<DateTime>? createdAt,
     Value<int>? rowid,
@@ -9327,6 +9516,9 @@ class DailyPostsCompanion extends UpdateCompanion<DailyPost> {
       sortOrder: sortOrder ?? this.sortOrder,
       tag: tag ?? this.tag,
       vocab: vocab ?? this.vocab,
+      sourceUrl: sourceUrl ?? this.sourceUrl,
+      sourceTitle: sourceTitle ?? this.sourceTitle,
+      sourceFingerprint: sourceFingerprint ?? this.sourceFingerprint,
       readAt: readAt ?? this.readAt,
       createdAt: createdAt ?? this.createdAt,
       rowid: rowid ?? this.rowid,
@@ -9369,6 +9561,15 @@ class DailyPostsCompanion extends UpdateCompanion<DailyPost> {
     if (vocab.present) {
       map['vocab'] = Variable<String>(vocab.value);
     }
+    if (sourceUrl.present) {
+      map['source_url'] = Variable<String>(sourceUrl.value);
+    }
+    if (sourceTitle.present) {
+      map['source_title'] = Variable<String>(sourceTitle.value);
+    }
+    if (sourceFingerprint.present) {
+      map['source_fingerprint'] = Variable<String>(sourceFingerprint.value);
+    }
     if (readAt.present) {
       map['read_at'] = Variable<DateTime>(readAt.value);
     }
@@ -9395,7 +9596,275 @@ class DailyPostsCompanion extends UpdateCompanion<DailyPost> {
           ..write('sortOrder: $sortOrder, ')
           ..write('tag: $tag, ')
           ..write('vocab: $vocab, ')
+          ..write('sourceUrl: $sourceUrl, ')
+          ..write('sourceTitle: $sourceTitle, ')
+          ..write('sourceFingerprint: $sourceFingerprint, ')
           ..write('readAt: $readAt, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $DailyWordPlansTable extends DailyWordPlans
+    with TableInfo<$DailyWordPlansTable, DailyWordPlan> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $DailyWordPlansTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _dayMeta = const VerificationMeta('day');
+  @override
+  late final GeneratedColumn<String> day = GeneratedColumn<String>(
+    'day',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _wordIdsMeta = const VerificationMeta(
+    'wordIds',
+  );
+  @override
+  late final GeneratedColumn<String> wordIds = GeneratedColumn<String>(
+    'word_ids',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    clientDefault: () => DateTime.now().toUtc(),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [day, wordIds, createdAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'daily_word_plans';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<DailyWordPlan> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('day')) {
+      context.handle(
+        _dayMeta,
+        day.isAcceptableOrUnknown(data['day']!, _dayMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_dayMeta);
+    }
+    if (data.containsKey('word_ids')) {
+      context.handle(
+        _wordIdsMeta,
+        wordIds.isAcceptableOrUnknown(data['word_ids']!, _wordIdsMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_wordIdsMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {day};
+  @override
+  DailyWordPlan map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return DailyWordPlan(
+      day: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}day'],
+      )!,
+      wordIds: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}word_ids'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $DailyWordPlansTable createAlias(String alias) {
+    return $DailyWordPlansTable(attachedDatabase, alias);
+  }
+}
+
+class DailyWordPlan extends DataClass implements Insertable<DailyWordPlan> {
+  /// 本地日期，格式 yyyy-MM-dd。
+  final String day;
+
+  /// 当天计划里的单词 id 列表（JSON 数组，保持顺序）。
+  final String wordIds;
+  final DateTime createdAt;
+  const DailyWordPlan({
+    required this.day,
+    required this.wordIds,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['day'] = Variable<String>(day);
+    map['word_ids'] = Variable<String>(wordIds);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  DailyWordPlansCompanion toCompanion(bool nullToAbsent) {
+    return DailyWordPlansCompanion(
+      day: Value(day),
+      wordIds: Value(wordIds),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory DailyWordPlan.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return DailyWordPlan(
+      day: serializer.fromJson<String>(json['day']),
+      wordIds: serializer.fromJson<String>(json['wordIds']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'day': serializer.toJson<String>(day),
+      'wordIds': serializer.toJson<String>(wordIds),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  DailyWordPlan copyWith({String? day, String? wordIds, DateTime? createdAt}) =>
+      DailyWordPlan(
+        day: day ?? this.day,
+        wordIds: wordIds ?? this.wordIds,
+        createdAt: createdAt ?? this.createdAt,
+      );
+  DailyWordPlan copyWithCompanion(DailyWordPlansCompanion data) {
+    return DailyWordPlan(
+      day: data.day.present ? data.day.value : this.day,
+      wordIds: data.wordIds.present ? data.wordIds.value : this.wordIds,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DailyWordPlan(')
+          ..write('day: $day, ')
+          ..write('wordIds: $wordIds, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(day, wordIds, createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is DailyWordPlan &&
+          other.day == this.day &&
+          other.wordIds == this.wordIds &&
+          other.createdAt == this.createdAt);
+}
+
+class DailyWordPlansCompanion extends UpdateCompanion<DailyWordPlan> {
+  final Value<String> day;
+  final Value<String> wordIds;
+  final Value<DateTime> createdAt;
+  final Value<int> rowid;
+  const DailyWordPlansCompanion({
+    this.day = const Value.absent(),
+    this.wordIds = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  DailyWordPlansCompanion.insert({
+    required String day,
+    required String wordIds,
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : day = Value(day),
+       wordIds = Value(wordIds);
+  static Insertable<DailyWordPlan> custom({
+    Expression<String>? day,
+    Expression<String>? wordIds,
+    Expression<DateTime>? createdAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (day != null) 'day': day,
+      if (wordIds != null) 'word_ids': wordIds,
+      if (createdAt != null) 'created_at': createdAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  DailyWordPlansCompanion copyWith({
+    Value<String>? day,
+    Value<String>? wordIds,
+    Value<DateTime>? createdAt,
+    Value<int>? rowid,
+  }) {
+    return DailyWordPlansCompanion(
+      day: day ?? this.day,
+      wordIds: wordIds ?? this.wordIds,
+      createdAt: createdAt ?? this.createdAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (day.present) {
+      map['day'] = Variable<String>(day.value);
+    }
+    if (wordIds.present) {
+      map['word_ids'] = Variable<String>(wordIds.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DailyWordPlansCompanion(')
+          ..write('day: $day, ')
+          ..write('wordIds: $wordIds, ')
           ..write('createdAt: $createdAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
@@ -9902,6 +10371,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $FavoritesTable favorites = $FavoritesTable(this);
   late final $AnnotationsTable annotations = $AnnotationsTable(this);
   late final $DailyPostsTable dailyPosts = $DailyPostsTable(this);
+  late final $DailyWordPlansTable dailyWordPlans = $DailyWordPlansTable(this);
   late final $SyncStateTable syncState = $SyncStateTable(this);
   late final $DailyUsageTable dailyUsage = $DailyUsageTable(this);
   @override
@@ -9923,6 +10393,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     favorites,
     annotations,
     dailyPosts,
+    dailyWordPlans,
     syncState,
     dailyUsage,
   ];
@@ -12842,6 +13313,7 @@ typedef $$StudySettingsTableCreateCompanionBuilder =
       Value<bool> readingEnabled,
       Value<String> audioAccent,
       Value<String> newWordOrder,
+      Value<String> wordPlanMode,
       Value<DateTime> updatedAt,
     });
 typedef $$StudySettingsTableUpdateCompanionBuilder =
@@ -12858,6 +13330,7 @@ typedef $$StudySettingsTableUpdateCompanionBuilder =
       Value<bool> readingEnabled,
       Value<String> audioAccent,
       Value<String> newWordOrder,
+      Value<String> wordPlanMode,
       Value<DateTime> updatedAt,
     });
 
@@ -12927,6 +13400,11 @@ class $$StudySettingsTableFilterComposer
 
   ColumnFilters<String> get newWordOrder => $composableBuilder(
     column: $table.newWordOrder,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get wordPlanMode => $composableBuilder(
+    column: $table.wordPlanMode,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -13005,6 +13483,11 @@ class $$StudySettingsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get wordPlanMode => $composableBuilder(
+    column: $table.wordPlanMode,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
     column: $table.updatedAt,
     builder: (column) => ColumnOrderings(column),
@@ -13076,6 +13559,11 @@ class $$StudySettingsTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<String> get wordPlanMode => $composableBuilder(
+    column: $table.wordPlanMode,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<DateTime> get updatedAt =>
       $composableBuilder(column: $table.updatedAt, builder: (column) => column);
 }
@@ -13123,6 +13611,7 @@ class $$StudySettingsTableTableManager
                 Value<bool> readingEnabled = const Value.absent(),
                 Value<String> audioAccent = const Value.absent(),
                 Value<String> newWordOrder = const Value.absent(),
+                Value<String> wordPlanMode = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
               }) => StudySettingsCompanion(
                 id: id,
@@ -13137,6 +13626,7 @@ class $$StudySettingsTableTableManager
                 readingEnabled: readingEnabled,
                 audioAccent: audioAccent,
                 newWordOrder: newWordOrder,
+                wordPlanMode: wordPlanMode,
                 updatedAt: updatedAt,
               ),
           createCompanionCallback:
@@ -13153,6 +13643,7 @@ class $$StudySettingsTableTableManager
                 Value<bool> readingEnabled = const Value.absent(),
                 Value<String> audioAccent = const Value.absent(),
                 Value<String> newWordOrder = const Value.absent(),
+                Value<String> wordPlanMode = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
               }) => StudySettingsCompanion.insert(
                 id: id,
@@ -13167,6 +13658,7 @@ class $$StudySettingsTableTableManager
                 readingEnabled: readingEnabled,
                 audioAccent: audioAccent,
                 newWordOrder: newWordOrder,
+                wordPlanMode: wordPlanMode,
                 updatedAt: updatedAt,
               ),
           withReferenceMapper: (p0) => p0
@@ -15545,6 +16037,9 @@ typedef $$DailyPostsTableCreateCompanionBuilder = DailyPostsCompanion Function({
   Value<int> sortOrder,
   Value<String> tag,
   Value<String> vocab,
+  Value<String> sourceUrl,
+  Value<String> sourceTitle,
+  Value<String> sourceFingerprint,
   Value<DateTime?> readAt,
   Value<DateTime> createdAt,
   Value<int> rowid,
@@ -15561,6 +16056,9 @@ typedef $$DailyPostsTableUpdateCompanionBuilder = DailyPostsCompanion Function({
   Value<int> sortOrder,
   Value<String> tag,
   Value<String> vocab,
+  Value<String> sourceUrl,
+  Value<String> sourceTitle,
+  Value<String> sourceFingerprint,
   Value<DateTime?> readAt,
   Value<DateTime> createdAt,
   Value<int> rowid,
@@ -15627,6 +16125,21 @@ class $$DailyPostsTableFilterComposer
 
   ColumnFilters<String> get vocab => $composableBuilder(
     column: $table.vocab,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sourceUrl => $composableBuilder(
+    column: $table.sourceUrl,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sourceTitle => $composableBuilder(
+    column: $table.sourceTitle,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sourceFingerprint => $composableBuilder(
+    column: $table.sourceFingerprint,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -15705,6 +16218,21 @@ class $$DailyPostsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get sourceUrl => $composableBuilder(
+    column: $table.sourceUrl,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get sourceTitle => $composableBuilder(
+    column: $table.sourceTitle,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get sourceFingerprint => $composableBuilder(
+    column: $table.sourceFingerprint,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get readAt => $composableBuilder(
     column: $table.readAt,
     builder: (column) => ColumnOrderings(column),
@@ -15758,6 +16286,19 @@ class $$DailyPostsTableAnnotationComposer
   GeneratedColumn<String> get vocab =>
       $composableBuilder(column: $table.vocab, builder: (column) => column);
 
+  GeneratedColumn<String> get sourceUrl =>
+      $composableBuilder(column: $table.sourceUrl, builder: (column) => column);
+
+  GeneratedColumn<String> get sourceTitle => $composableBuilder(
+    column: $table.sourceTitle,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get sourceFingerprint => $composableBuilder(
+    column: $table.sourceFingerprint,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<DateTime> get readAt =>
       $composableBuilder(column: $table.readAt, builder: (column) => column);
 
@@ -15807,6 +16348,9 @@ class $$DailyPostsTableTableManager
                 Value<int> sortOrder = const Value.absent(),
                 Value<String> tag = const Value.absent(),
                 Value<String> vocab = const Value.absent(),
+                Value<String> sourceUrl = const Value.absent(),
+                Value<String> sourceTitle = const Value.absent(),
+                Value<String> sourceFingerprint = const Value.absent(),
                 Value<DateTime?> readAt = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
@@ -15822,6 +16366,9 @@ class $$DailyPostsTableTableManager
                 sortOrder: sortOrder,
                 tag: tag,
                 vocab: vocab,
+                sourceUrl: sourceUrl,
+                sourceTitle: sourceTitle,
+                sourceFingerprint: sourceFingerprint,
                 readAt: readAt,
                 createdAt: createdAt,
                 rowid: rowid,
@@ -15839,6 +16386,9 @@ class $$DailyPostsTableTableManager
                 Value<int> sortOrder = const Value.absent(),
                 Value<String> tag = const Value.absent(),
                 Value<String> vocab = const Value.absent(),
+                Value<String> sourceUrl = const Value.absent(),
+                Value<String> sourceTitle = const Value.absent(),
+                Value<String> sourceFingerprint = const Value.absent(),
                 Value<DateTime?> readAt = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
@@ -15854,6 +16404,9 @@ class $$DailyPostsTableTableManager
                 sortOrder: sortOrder,
                 tag: tag,
                 vocab: vocab,
+                sourceUrl: sourceUrl,
+                sourceTitle: sourceTitle,
+                sourceFingerprint: sourceFingerprint,
                 readAt: readAt,
                 createdAt: createdAt,
                 rowid: rowid,
@@ -15887,6 +16440,179 @@ typedef $$DailyPostsTableProcessedTableManager =
       $$DailyPostsTableUpdateCompanionBuilder,
       (DailyPost, BaseReferences<_$AppDatabase, $DailyPostsTable, DailyPost>),
       DailyPost,
+      PrefetchHooks Function()
+    >;
+typedef $$DailyWordPlansTableCreateCompanionBuilder =
+    DailyWordPlansCompanion Function({
+      required String day,
+      required String wordIds,
+      Value<DateTime> createdAt,
+      Value<int> rowid,
+    });
+typedef $$DailyWordPlansTableUpdateCompanionBuilder =
+    DailyWordPlansCompanion Function({
+      Value<String> day,
+      Value<String> wordIds,
+      Value<DateTime> createdAt,
+      Value<int> rowid,
+    });
+
+class $$DailyWordPlansTableFilterComposer
+    extends Composer<_$AppDatabase, $DailyWordPlansTable> {
+  $$DailyWordPlansTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get day => $composableBuilder(
+    column: $table.day,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get wordIds => $composableBuilder(
+    column: $table.wordIds,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$DailyWordPlansTableOrderingComposer
+    extends Composer<_$AppDatabase, $DailyWordPlansTable> {
+  $$DailyWordPlansTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get day => $composableBuilder(
+    column: $table.day,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get wordIds => $composableBuilder(
+    column: $table.wordIds,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$DailyWordPlansTableAnnotationComposer
+    extends Composer<_$AppDatabase, $DailyWordPlansTable> {
+  $$DailyWordPlansTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get day =>
+      $composableBuilder(column: $table.day, builder: (column) => column);
+
+  GeneratedColumn<String> get wordIds =>
+      $composableBuilder(column: $table.wordIds, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$DailyWordPlansTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $DailyWordPlansTable,
+          DailyWordPlan,
+          $$DailyWordPlansTableFilterComposer,
+          $$DailyWordPlansTableOrderingComposer,
+          $$DailyWordPlansTableAnnotationComposer,
+          $$DailyWordPlansTableCreateCompanionBuilder,
+          $$DailyWordPlansTableUpdateCompanionBuilder,
+          (
+            DailyWordPlan,
+            BaseReferences<_$AppDatabase, $DailyWordPlansTable, DailyWordPlan>,
+          ),
+          DailyWordPlan,
+          PrefetchHooks Function()
+        > {
+  $$DailyWordPlansTableTableManager(
+    _$AppDatabase db,
+    $DailyWordPlansTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$DailyWordPlansTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$DailyWordPlansTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$DailyWordPlansTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> day = const Value.absent(),
+                Value<String> wordIds = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => DailyWordPlansCompanion(
+                day: day,
+                wordIds: wordIds,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String day,
+                required String wordIds,
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => DailyWordPlansCompanion.insert(
+                day: day,
+                wordIds: wordIds,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$DailyWordPlansTable, DailyWordPlan>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $DailyWordPlansTable,
+                    DailyWordPlan
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$DailyWordPlansTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $DailyWordPlansTable,
+      DailyWordPlan,
+      $$DailyWordPlansTableFilterComposer,
+      $$DailyWordPlansTableOrderingComposer,
+      $$DailyWordPlansTableAnnotationComposer,
+      $$DailyWordPlansTableCreateCompanionBuilder,
+      $$DailyWordPlansTableUpdateCompanionBuilder,
+      (
+        DailyWordPlan,
+        BaseReferences<_$AppDatabase, $DailyWordPlansTable, DailyWordPlan>,
+      ),
+      DailyWordPlan,
       PrefetchHooks Function()
     >;
 typedef $$SyncStateTableCreateCompanionBuilder = SyncStateCompanion Function({
@@ -16230,6 +16956,8 @@ class $AppDatabaseManager {
       $$AnnotationsTableTableManager(_db, _db.annotations);
   $$DailyPostsTableTableManager get dailyPosts =>
       $$DailyPostsTableTableManager(_db, _db.dailyPosts);
+  $$DailyWordPlansTableTableManager get dailyWordPlans =>
+      $$DailyWordPlansTableTableManager(_db, _db.dailyWordPlans);
   $$SyncStateTableTableManager get syncState =>
       $$SyncStateTableTableManager(_db, _db.syncState);
   $$DailyUsageTableTableManager get dailyUsage =>

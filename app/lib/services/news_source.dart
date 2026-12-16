@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import 'cloud_config.dart';
+import 'news_dedupe.dart';
 
 /// 一条候选素材：新闻或「另一个栏目」。
 class NewsCandidate {
@@ -91,10 +92,17 @@ class NewsSource {
 
   static Future<NewsPool> fetchPool({
     Set<String> avoidTitles = const {},
+    Set<String> excludeUrls = const {},
   }) async {
-    final remote = await _fetchServer(avoidTitles: avoidTitles);
+    final remote = await _fetchServer(
+      avoidTitles: avoidTitles,
+      excludeUrls: excludeUrls,
+    );
     if (!remote.isEmpty) return remote;
-    final local = await _fetchLocal(avoidTitles: avoidTitles);
+    final local = await _fetchLocal(
+      avoidTitles: avoidTitles,
+      excludeUrls: excludeUrls,
+    );
     debugPrint(
       '外刊素材：服务端不可用，已回退本机 CGTN '
       '(domestic=${local.domestic.length} news=${local.news.length})',
@@ -104,10 +112,18 @@ class NewsSource {
 
   static Future<NewsPool> _fetchServer({
     required Set<String> avoidTitles,
+    required Set<String> excludeUrls,
   }) async {
     try {
       await CloudConfig.initializeClient();
-      final response = await CloudConfig.client.functions.invoke('news-feed');
+      final excluded = {for (final url in excludeUrls) canonicalNewsUrl(url)};
+      final response = await CloudConfig.client.functions.invoke(
+        'news-feed',
+        body: {
+          'excludeUrls': excludeUrls.toList(growable: false),
+          'excludeTitles': avoidTitles.toList(growable: false),
+        },
+      );
       final data = response.data;
       if (data is! Map) {
         debugPrint('news-feed 返回格式异常：${data.runtimeType}');
@@ -117,13 +133,23 @@ class NewsSource {
         if (value is! List) return const [];
         final list = <NewsCandidate>[];
         for (final item in value) {
-          final candidate = _fromMap(item, slot, avoidTitles);
+          final candidate = _fromMap(
+            item,
+            slot,
+            avoidTitles,
+            excluded,
+          );
           if (candidate != null) list.add(candidate);
         }
         return list;
       }
 
-      final headline = _fromMap(data['headline'], 'headline', avoidTitles);
+      final headline = _fromMap(
+        data['headline'],
+        'headline',
+        avoidTitles,
+        excluded,
+      );
       final domestic = parseList(data['domestic'], 'domestic');
       final news = parseList(data['news'], 'news');
       final features = parseList(data['features'], 'feature');
@@ -155,6 +181,7 @@ class NewsSource {
     Object? item,
     String slot,
     Set<String> avoidTitles,
+    Set<String> excludeUrls,
   ) {
     if (item is! Map) return null;
     final title = (item['title'] ?? '').toString().trim();
@@ -162,6 +189,7 @@ class NewsSource {
     if (title.isEmpty || url.isEmpty || avoidTitles.contains(title)) {
       return null;
     }
+    if (excludeUrls.contains(canonicalNewsUrl(url))) return null;
     final publishedRaw = (item['publishedAt'] ?? '').toString();
     return NewsCandidate(
       topic: (item['topic'] ?? '国际').toString(),
@@ -177,7 +205,9 @@ class NewsSource {
 
   static Future<NewsPool> _fetchLocal({
     required Set<String> avoidTitles,
+    required Set<String> excludeUrls,
   }) async {
+    final excluded = {for (final url in excludeUrls) canonicalNewsUrl(url)};
     final domestic = <NewsCandidate>[];
     final news = <NewsCandidate>[];
     for (final feed in _localFeeds) {
@@ -191,6 +221,7 @@ class NewsSource {
       });
       for (final item in items) {
         if (avoidTitles.contains(item.title)) continue;
+        if (excluded.contains(canonicalNewsUrl(item.url))) continue;
         if (feed.domestic) {
           domestic.add(item);
         } else {
