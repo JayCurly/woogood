@@ -42,10 +42,21 @@ abstract interface class DictionarySearch {
   Future<List<DictionaryEntry>> search(String query, {int limit = 30});
 }
 
+/// 按考试标签查询词库（用于批量导入复习队列）。
+abstract interface class DictionaryTagSearch {
+  Future<int> countByTags(List<String> tags);
+  Future<List<DictionaryEntry>> listByTags(
+    List<String> tags, {
+    int limit = 200,
+    int offset = 0,
+  });
+}
+
 /// 随 App 分发的 ECDICT 精简离线词库。
 ///
 /// 首次启动时把资源文件复制到应用数据目录，之后以只读方式打开。
-class AssetDictionaryRepository implements DictionaryLookup, DictionarySearch {
+class AssetDictionaryRepository
+    implements DictionaryLookup, DictionarySearch, DictionaryTagSearch {
   AssetDictionaryRepository({
     this.assetPath = 'assets/dictionary/ecdict_core.sqlite',
     this.versionAssetPath = 'assets/dictionary/version.txt',
@@ -171,6 +182,72 @@ class AssetDictionaryRepository implements DictionaryLookup, DictionarySearch {
       LIMIT ?
       ''',
       [normalized, '$normalized%', normalized, safeLimit],
+    );
+    return [for (final row in rows) _entryFromRow(row)];
+  }
+
+  List<String> _cleanTags(List<String> tags) {
+    return {
+      for (final tag in tags)
+        if (RegExp(r'^[a-z0-9]+$').hasMatch(tag.trim().toLowerCase()))
+          tag.trim().toLowerCase(),
+    }.toList();
+  }
+
+  String _tagWhere(List<String> tags, List<Object?> params) {
+    final where = List.filled(
+      tags.length,
+      "(' ' || tags || ' ') LIKE ?",
+    ).join(' OR ');
+    for (final tag in tags) {
+      params.add('% $tag %');
+    }
+    return where;
+  }
+
+  @override
+  Future<int> countByTags(List<String> tags) async {
+    final database = _database;
+    if (database == null) throw StateError('词库尚未初始化');
+    final clean = _cleanTags(tags);
+    if (clean.isEmpty) return 0;
+    final params = <Object?>[];
+    final where = _tagWhere(clean, params);
+    final rows = database.select(
+      'SELECT count(*) AS c FROM dictionary_entries WHERE $where',
+      params,
+    );
+    final value = rows.isEmpty ? null : rows.first['c'];
+    return value is num ? value.toInt() : 0;
+  }
+
+  @override
+  Future<List<DictionaryEntry>> listByTags(
+    List<String> tags, {
+    int limit = 200,
+    int offset = 0,
+  }) async {
+    final database = _database;
+    if (database == null) throw StateError('词库尚未初始化');
+    final clean = _cleanTags(tags);
+    if (clean.isEmpty) return const [];
+    final params = <Object?>[];
+    final where = _tagWhere(clean, params);
+    params
+      ..add(limit.clamp(1, 500))
+      ..add(offset < 0 ? 0 : offset);
+    final rows = database.select(
+      '''
+      SELECT word, phonetic, translation, definition, tags,
+             collins, oxford, bnc, frq, exchange
+      FROM dictionary_entries
+      WHERE $where
+      ORDER BY CASE WHEN frq > 0 THEN frq ELSE 999999 END ASC,
+               CASE WHEN bnc > 0 THEN bnc ELSE 999999 END ASC,
+               collins DESC, oxford DESC, length(word), word
+      LIMIT ? OFFSET ?
+      ''',
+      params,
     );
     return [for (final row in rows) _entryFromRow(row)];
   }

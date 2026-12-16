@@ -10,6 +10,8 @@ class ForumPost {
     required this.createdAt,
     this.featuredAt,
     this.updatedAt,
+    this.topicDay = '',
+    this.topic = '',
     this.translation = '',
     this.likeCount = 0,
     this.commentCount = 0,
@@ -25,6 +27,8 @@ class ForumPost {
   final bool featured;
   final DateTime? featuredAt;
   final DateTime? updatedAt;
+  final String topicDay;
+  final String topic;
   final String translation;
   final DateTime createdAt;
   final int likeCount;
@@ -48,6 +52,8 @@ class ForumPost {
       updatedAt: DateTime.tryParse(
         (row['updated_at'] ?? '').toString(),
       )?.toLocal(),
+      topicDay: (row['topic_day'] ?? '').toString(),
+      topic: (row['topic_text'] ?? '').toString(),
       translation: (row['translation'] ?? '').toString(),
       createdAt:
           DateTime.tryParse((row['created_at'] ?? '').toString())?.toLocal() ??
@@ -63,6 +69,8 @@ class ForumPost {
     DateTime? featuredAt,
     bool clearFeaturedAt = false,
     DateTime? updatedAt,
+    String? topicDay,
+    String? topic,
     int? likeCount,
     int? commentCount,
     bool? likedByMe,
@@ -78,11 +86,27 @@ class ForumPost {
       featured: featured ?? this.featured,
       featuredAt: clearFeaturedAt ? null : (featuredAt ?? this.featuredAt),
       updatedAt: updatedAt ?? this.updatedAt,
+      topicDay: topicDay ?? this.topicDay,
+      topic: topic ?? this.topic,
       translation: translation ?? this.translation,
       createdAt: createdAt,
       likeCount: likeCount ?? this.likeCount,
       commentCount: commentCount ?? this.commentCount,
       likedByMe: likedByMe ?? this.likedByMe,
+    );
+  }
+}
+
+class ForumDailyTopic {
+  const ForumDailyTopic({required this.day, required this.topic});
+
+  final String day;
+  final String topic;
+
+  factory ForumDailyTopic.fromMap(Map<String, dynamic> row) {
+    return ForumDailyTopic(
+      day: (row['day'] ?? '').toString(),
+      topic: (row['topic'] ?? '').toString(),
     );
   }
 }

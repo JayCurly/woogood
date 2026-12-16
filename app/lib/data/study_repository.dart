@@ -308,6 +308,43 @@ class StudyRepository {
     );
   }
 
+  Future<Set<String>> normalizedWordSet() async {
+    final rows = await _database
+        .select(_database.words)
+        .get();
+    return {for (final row in rows) row.normalizedWord};
+  }
+
+  /// 批量导入词典词条到复习队列；已存在的词跳过。
+  Future<({int added, int skipped})> importDictionaryEntries(
+    List<DictionaryEntry> entries,
+  ) async {
+    return _database.transaction(() async {
+      var added = 0;
+      var skipped = 0;
+      for (final entry in entries) {
+        final normalized = normalizeWord(entry.word);
+        if (normalized.isEmpty) continue;
+        final existing = await _findWord(normalized, includeDeleted: true);
+        if (existing != null) {
+          if (existing.deletedAt != null) await restoreWord(existing.id);
+          skipped++;
+          continue;
+        }
+        await _insertWord(
+          word: entry.word,
+          normalizedWord: normalized,
+          source: 'dictionary',
+          externalWordId: null,
+          dictionaryEntry: entry,
+          note: '词典导入',
+        );
+        added++;
+      }
+      return (added: added, skipped: skipped);
+    });
+  }
+
   /// 按单词文本查找本地词库里的词（不创建、不改复习状态）。
   Future<Word?> findWordByText(String value) async {
     final normalized = normalizeWord(value);

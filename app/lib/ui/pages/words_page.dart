@@ -218,6 +218,17 @@ class _WordsPageState extends State<WordsPage> {
                                   : _fillDefinitions,
                             ),
                           ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: _CompactWordAction(
+                              icon: Icons.sell_outlined,
+                              label: '标签',
+                              tooltip: '按词典标签导入单词到复习队列',
+                              onTap: widget.controller.busy
+                                  ? null
+                                  : _importByTags,
+                            ),
+                          ),
                         ],
                       ),
                     ],
@@ -427,6 +438,22 @@ class _WordsPageState extends State<WordsPage> {
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text('没能添加：$error')));
     }
+  }
+
+  Future<void> _importByTags() async {
+    final result = await showDialog<({int added, int skipped})>(
+      context: context,
+      builder: (context) =>
+          _DictionaryTagImportDialog(controller: widget.controller),
+    );
+    if (result == null || !mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          '已导入 ${result.added} 个单词到复习队列，跳过 ${result.skipped} 个已在词库',
+        ),
+      ),
+    );
   }
 
   Future<void> _fillDefinitions() async {
@@ -860,6 +887,198 @@ class _ImportPreviewDialog extends StatelessWidget {
               ? () => Navigator.of(context).pop(true)
               : null,
           child: const Text('确认导入'),
+        ),
+      ],
+    );
+  }
+}
+
+class _DictionaryTagImportDialog extends StatefulWidget {
+  const _DictionaryTagImportDialog({required this.controller});
+
+  final AppController controller;
+
+  @override
+  State<_DictionaryTagImportDialog> createState() =>
+      _DictionaryTagImportDialogState();
+}
+
+class _DictionaryTagImportDialogState
+    extends State<_DictionaryTagImportDialog> {
+  static const _tags = [
+    ('cet4', '四级'),
+    ('cet6', '六级'),
+    ('ky', '考研'),
+    ('ielts', '雅思'),
+    ('toefl', '托福'),
+    ('gre', 'GRE'),
+    ('gk', '高考'),
+    ('zk', '中考'),
+  ];
+  final Set<String> _selected = {'cet4'};
+  var _limit = 100;
+  int? _count;
+  var _counting = false;
+  var _importing = false;
+  String? _error;
+  var _requestId = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _updateCount();
+  }
+
+  Future<void> _updateCount() async {
+    final request = ++_requestId;
+    if (_selected.isEmpty) {
+      setState(() {
+        _count = 0;
+        _counting = false;
+      });
+      return;
+    }
+    setState(() {
+      _counting = true;
+      _error = null;
+    });
+    try {
+      final count = await widget.controller.dictionaryTagCount(
+        _selected.toList(),
+      );
+      if (!mounted || request != _requestId) return;
+      setState(() {
+        _count = count;
+        _counting = false;
+      });
+    } catch (error) {
+      if (!mounted || request != _requestId) return;
+      setState(() {
+        _counting = false;
+        _error = '$error';
+      });
+    }
+  }
+
+  Future<void> _import() async {
+    if (_selected.isEmpty || _importing) return;
+    setState(() {
+      _importing = true;
+      _error = null;
+    });
+    try {
+      final result = await widget.controller.importWordsByTags(
+        _selected.toList(),
+        limit: _limit,
+      );
+      if (!mounted) return;
+      Navigator.of(context).pop(result);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _importing = false;
+        _error = '$error';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return AlertDialog(
+      title: const Text('按词典标签导入单词'),
+      content: SizedBox(
+        width: 480,
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                '从内置 ECDICT 离线词库按考试标签选词，直接加入复习队列；词库里已有的词会自动跳过。',
+                style: theme.textTheme.bodySmall?.copyWith(height: 1.5),
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  for (final tag in _tags)
+                    FilterChip(
+                      label: Text(tag.$2),
+                      selected: _selected.contains(tag.$1),
+                      onSelected: _importing
+                          ? null
+                          : (selected) {
+                              setState(() {
+                                if (selected) {
+                                  _selected.add(tag.$1);
+                                } else {
+                                  _selected.remove(tag.$1);
+                                }
+                              });
+                              _updateCount();
+                            },
+                    ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Text('导入数量', style: theme.textTheme.titleSmall),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (final option in const [
+                    (50, '50 个'),
+                    (100, '100 个'),
+                    (200, '200 个'),
+                    (0, '全部'),
+                  ])
+                    ChoiceChip(
+                      label: Text(option.$2),
+                      selected: _limit == option.$1,
+                      onSelected: _importing
+                          ? null
+                          : (_) => setState(() => _limit = option.$1),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Text(
+                _counting
+                    ? '正在统计词库…'
+                    : _count == null
+                    ? '选择标签查看匹配数量'
+                    : '词库中匹配 $_count 个词（已存在的导入时会跳过）',
+                style: theme.textTheme.bodySmall,
+              ),
+              if (_limit == 0)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    '全部导入可能较多，同步到云端会稍慢。',
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ),
+              if (_error != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  _error!,
+                  style: TextStyle(color: theme.colorScheme.error),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _importing ? null : () => Navigator.of(context).pop(),
+          child: const Text('取消'),
+        ),
+        FilledButton(
+          onPressed: _selected.isEmpty || _importing ? null : _import,
+          child: Text(_importing ? '导入中…' : '导入'),
         ),
       ],
     );

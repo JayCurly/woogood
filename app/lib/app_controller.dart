@@ -290,12 +290,12 @@ class AppController extends ChangeNotifier {
       }
       await CloudConfig.initializeClient();
       final row = await CloudConfig.client
-          .from('app_config')
-          .select('forum_topic, forum_topic_day')
-          .eq('id', 'main')
+          .from('forum_daily_topics')
+          .select('day, topic')
+          .eq('day', today)
           .maybeSingle();
-      final topic = (row?['forum_topic'] ?? '').toString().trim();
-      final day = (row?['forum_topic_day'] ?? '').toString();
+      final topic = (row?['topic'] ?? '').toString().trim();
+      final day = (row?['day'] ?? '').toString();
       if (topic.isNotEmpty && day.isNotEmpty) {
         _forumTopic = topic;
         _forumTopicDay = day;
@@ -305,6 +305,107 @@ class AppController extends ChangeNotifier {
     } catch (error) {
       debugPrint('读取今日话题失败：$error');
     }
+  }
+
+  Map<String, ForumDailyTopic> _publisherForumTopics = const {};
+  Map<String, ForumDailyTopic> get publisherForumTopics =>
+      _publisherForumTopics;
+
+  String? forumTopicByDay(String day) {
+    final topic = _publisherForumTopics[day]?.topic.trim() ?? '';
+    return topic.isEmpty ? null : topic;
+  }
+
+  Future<void> loadPublisherForumTopics() async {
+    if (!signedIn) return;
+    await CloudConfig.initializeClient();
+    final today = _chinaDayKey();
+    final tomorrow = _chinaDayKey(
+      DateTime.now().add(const Duration(days: 1)),
+    );
+    final response = await CloudConfig.client
+        .from('forum_daily_topics')
+        .select('day, topic')
+        .gte('day', today)
+        .lte('day', tomorrow)
+        .order('day', ascending: true);
+    _publisherForumTopics = {
+      for (final row in (response as List).cast<Map<String, dynamic>>())
+        (row['day'] ?? '').toString(): ForumDailyTopic.fromMap(row),
+    };
+    notifyListeners();
+  }
+
+  Future<void> saveForumTopic(String day, String topic) async {
+    if (accountEmail != ownerEmail) {
+      throw GenerationException('只有发布者可以管理每日话题。');
+    }
+    final text = topic.trim();
+    if (text.isEmpty) throw GenerationException('话题不能为空。');
+    if (text.length > 240) throw GenerationException('话题控制在 240 字以内。');
+    await CloudConfig.initializeClient();
+    await CloudConfig.client.from('forum_daily_topics').upsert({
+      'day': day,
+      'topic': text,
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
+    });
+    await loadPublisherForumTopics();
+    final today = _chinaDayKey();
+    if (day == today) {
+      _forumTopic = text;
+      _forumTopicDay = day;
+      await _saveForumTopicPrefs();
+      notifyListeners();
+    }
+  }
+
+  Future<void> deleteForumTopic(String day) async {
+    if (accountEmail != ownerEmail) {
+      throw GenerationException('只有发布者可以管理每日话题。');
+    }
+    await CloudConfig.initializeClient();
+    await CloudConfig.client
+        .from('forum_daily_topics')
+        .delete()
+        .eq('day', day);
+    await loadPublisherForumTopics();
+    final today = _chinaDayKey();
+    if (day == today) {
+      _forumTopic = '';
+      _forumTopicDay = '';
+      await _saveForumTopicPrefs();
+      notifyListeners();
+    }
+  }
+
+  Future<String> generateForumTopic(String day) async {
+    if (accountEmail != ownerEmail) {
+      throw GenerationException('只有发布者可以生成每日话题。');
+    }
+    await CloudConfig.initializeClient();
+    final response = await CloudConfig.client.functions.invoke(
+      'free-generate',
+      body: {'action': 'forum_topic_generate', 'day': day},
+    );
+    final data = response.data;
+    if (data is Map) {
+      final error = data['error'];
+      if (error != null) throw GenerationException(error.toString());
+      final topic = (data['topic'] ?? '').toString().trim();
+      if (topic.isNotEmpty) {
+        final savedDay = (data['day'] ?? day).toString();
+        await loadPublisherForumTopics();
+        final today = _chinaDayKey();
+        if (savedDay == today) {
+          _forumTopic = topic;
+          _forumTopicDay = savedDay;
+          await _saveForumTopicPrefs();
+          notifyListeners();
+        }
+        return topic;
+      }
+    }
+    throw GenerationException('这次没生成出话题，稍后再试？');
   }
 
   static String _forumMonth([DateTime? now]) {
@@ -416,6 +517,7 @@ class AppController extends ChangeNotifier {
   Future<ForumPost> createForumPost({
     required String title,
     required String body,
+    String topic = '',
   }) async {
     if (!signedIn) throw GenerationException('登录后才能发帖。');
     final t = title.trim();
@@ -432,6 +534,7 @@ class AppController extends ChangeNotifier {
     }
     await CloudConfig.initializeClient();
     final month = _forumMonth();
+    final topicText = topic.trim();
     final row = await CloudConfig.client
         .from('forum_posts')
         .insert({
@@ -440,6 +543,10 @@ class AppController extends ChangeNotifier {
           'title': t,
           'body': b,
           'month': month,
+          if (topicText.isNotEmpty) ...{
+            'topic_day': _chinaDayKey(),
+            'topic_text': topicText,
+          },
         })
         .select()
         .single();
@@ -472,6 +579,7 @@ class AppController extends ChangeNotifier {
         'nickname': post.nickname,
         'postCreatedAt': post.createdAt.toUtc().toIso8601String(),
         'postTranslation': post.translation.trim(),
+        if (post.topic.trim().isNotEmpty) 'topic': post.topic.trim(),
         if (trimmedFeedback.isNotEmpty) 'feedback': trimmedFeedback,
         'comments': [
           for (final comment in comments)
@@ -2527,6 +2635,62 @@ class AppController extends ChangeNotifier {
     return entry == null ? const [] : [entry];
   }
 
+  Future<int> dictionaryTagCount(List<String> tags) async {
+    final dictionary = _dictionary;
+    if (dictionary is DictionaryTagSearch) {
+      return (dictionary as DictionaryTagSearch).countByTags(tags);
+    }
+    return 0;
+  }
+
+  /// 按 ECDICT 标签导入单词到复习队列（自动跳过词库里已有的词）。
+  Future<({int added, int skipped})> importWordsByTags(
+    List<String> tags, {
+    int limit = 100,
+  }) async {
+    return _runBusy(() async {
+      final dictionary = _dictionary;
+      if (dictionary is! DictionaryTagSearch) {
+        throw GenerationException('词库暂不支持按标签导入。');
+      }
+      final source = dictionary as DictionaryTagSearch;
+      final existing = await _repository.normalizedWordSet();
+      final target = limit <= 0 ? 100000 : limit;
+      final selected = <DictionaryEntry>[];
+      var skipped = 0;
+      var offset = 0;
+      const pageSize = 200;
+      while (selected.length < target) {
+        final page = await source.listByTags(
+          tags,
+          limit: pageSize,
+          offset: offset,
+        );
+        if (page.isEmpty) break;
+        for (final entry in page) {
+          final normalized = normalizeWord(entry.word);
+          if (normalized.isEmpty) continue;
+          if (existing.contains(normalized)) {
+            skipped++;
+            continue;
+          }
+          existing.add(normalized);
+          selected.add(entry);
+          if (selected.length >= target) break;
+        }
+        offset += page.length;
+        if (page.length < pageSize) break;
+        if (limit <= 0 && selected.length >= target) break;
+      }
+      if (selected.isEmpty) {
+        return (added: 0, skipped: skipped);
+      }
+      final result = await _repository.importDictionaryEntries(selected);
+      await refresh();
+      return (added: result.added, skipped: skipped + result.skipped);
+    });
+  }
+
   /// 渐进发布外刊：每完成一篇（改写 + 事实自查通过）立刻上传并回调 [onPost]。
   Future<void> publishExternalPosts({
     required bool tomorrow,
@@ -2563,12 +2727,29 @@ class AppController extends ChangeNotifier {
         throw GenerationException('服务端新闻源暂时不可用，稍后再试？');
       }
       final newsQueue = _pickNewsQueue(pool, newsCount, recentTexts, day);
-      final featureQueue = _pickFeatureQueue(
+      var featureQueue = _pickFeatureQueue(
         pool,
         featureCount,
         recentTexts,
         day,
       );
+      if (featureCount > 0 && featureQueue.isEmpty) {
+        await Future<void>.delayed(const Duration(milliseconds: 900));
+        final retryPool = await NewsSource.fetchPool(
+          avoidTitles: avoidTitles,
+        );
+        featureQueue = _pickFeatureQueue(
+          retryPool,
+          featureCount,
+          recentTexts,
+          day,
+        );
+        if (featureQueue.isEmpty) {
+          throw GenerationException(
+            '维基百科栏目暂时没有抓到素材，这次没有发布；请稍后再试。',
+          );
+        }
+      }
       final newsTarget = newsQueue.length < newsCount
           ? newsQueue.length
           : newsCount;
@@ -2637,6 +2818,78 @@ class AppController extends ChangeNotifier {
     }
     if (published == 0) {
       throw GenerationException('这次没有内容通过事实检查，稍后再试？');
+    }
+  }
+
+  /// 发布者只补生成某一天的维基百科栏目（已有栏目则跳过）。
+  Future<int> publishExternalFeaturesForDay(String day) async {
+    if (_externalGenerating) {
+      throw GenerationException('外刊正在生成中，稍等一下？');
+    }
+    if (accountEmail != ownerEmail) {
+      throw GenerationException('只有发布者可以管理外刊。');
+    }
+    final config = _aiConfig ?? await AiConfig.load();
+    if (!config.isConfigured) {
+      throw GenerationException('先在设置里填好 AI 接口，再发布外刊。');
+    }
+    if (!signedIn) {
+      throw GenerationException('发布外刊要先登录（内容要写到云端）');
+    }
+    await loadAppConfig();
+    final featureCount = _appConfig.featureCount.clamp(0, 5);
+    if (featureCount <= 0) {
+      throw GenerationException('每天栏目篇数是 0，先在发布者管理里调大。');
+    }
+    final existingFeatures = _externalPosts
+        .where((post) => post.day == day && !post.isNews)
+        .length;
+    final need = featureCount - existingFeatures;
+    if (need <= 0) return 0;
+    _externalGenerating = true;
+    _externalProgressDone = 0;
+    _externalProgressTotal = need;
+    notifyListeners();
+    var done = 0;
+    try {
+      final recentTexts = await _recentExternalTexts();
+      final avoidTitles = {for (final post in _externalPosts) post.title};
+      final pool = await NewsSource.fetchPool(avoidTitles: avoidTitles);
+      final queue = _pickFeatureQueue(pool, need, recentTexts, day);
+      if (queue.isEmpty) {
+        throw GenerationException('暂时没抓到不重复的维基百科栏目素材，稍后再试？');
+      }
+      final generator = DailyPostGenerator(config: config);
+      var index = existingFeatures;
+      for (final candidate in queue) {
+        if (done >= need) break;
+        try {
+          final draft = await generator.rewriteNews(
+            candidate,
+            id: '$day-feature-$index',
+            day: day,
+            index: _appConfig.newsCount + index,
+          );
+          if (draft.warnings.isNotEmpty) {
+            debugPrint('栏目未通过事实检查：${draft.warnings.join('；')}');
+            continue;
+          }
+          await _uploadSingle(draft);
+          done++;
+          index++;
+          _externalProgressDone = done;
+          notifyListeners();
+        } catch (error) {
+          debugPrint('补生成栏目失败：$error');
+        }
+      }
+      if (done == 0) {
+        throw GenerationException('栏目没有通过事实检查，稍后再试？');
+      }
+      return done;
+    } finally {
+      _externalGenerating = false;
+      notifyListeners();
     }
   }
 

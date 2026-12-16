@@ -11,9 +11,11 @@ class ForumPostEditorPage extends StatefulWidget {
     required this.controller,
     this.post,
     this.initialFeedback,
+    this.initialIncludeTopic = false,
   });
 
   final AppController controller;
+  final bool initialIncludeTopic;
 
   /// 为空表示发新帖；不为空表示编辑自己的帖子。
   final ForumPost? post;
@@ -31,6 +33,7 @@ class _ForumPostEditorPageState extends State<ForumPostEditorPage> {
   var _saving = false;
   String? _error;
   var _feedbackExpanded = true;
+  late bool _includeTopic;
 
   bool get _editing => widget.post != null;
 
@@ -39,6 +42,9 @@ class _ForumPostEditorPageState extends State<ForumPostEditorPage> {
     super.initState();
     _title = TextEditingController(text: widget.post?.title ?? '');
     _body = TextEditingController(text: widget.post?.body ?? '');
+    _includeTopic =
+        widget.initialIncludeTopic &&
+        widget.controller.forumTopicForToday.isNotEmpty;
     if (widget.controller.signedIn && widget.controller.forumNickname == null) {
       widget.controller.loadForumNickname();
     }
@@ -83,6 +89,7 @@ class _ForumPostEditorPageState extends State<ForumPostEditorPage> {
         result = await widget.controller.createForumPost(
           title: title,
           body: body,
+          topic: _includeTopic ? widget.controller.forumTopicForToday : '',
         );
       }
       if (!mounted) return;
@@ -102,6 +109,8 @@ class _ForumPostEditorPageState extends State<ForumPostEditorPage> {
     final scheme = theme.colorScheme;
     final nickname = widget.controller.forumNickname ?? '你的昵称';
     final feedback = widget.initialFeedback?.trim() ?? '';
+    final todayTopic = widget.controller.forumTopicForToday;
+    final editingTopic = widget.post?.topic.trim() ?? '';
     return Scaffold(
       appBar: AppBar(
         title: Text(_editing ? '编辑帖子' : '发新帖'),
@@ -154,6 +163,45 @@ class _ForumPostEditorPageState extends State<ForumPostEditorPage> {
                   alignLabelWithHint: true,
                 ),
               ),
+              if (!_editing && todayTopic.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Container(
+                  padding: const EdgeInsets.fromLTRB(4, 2, 10, 2),
+                  decoration: BoxDecoration(
+                    color: scheme.primary.withValues(alpha: 0.06),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: CheckboxListTile(
+                    contentPadding: const EdgeInsets.only(left: 2),
+                    dense: true,
+                    controlAffinity: ListTileControlAffinity.leading,
+                    value: _includeTopic,
+                    onChanged: _saving
+                        ? null
+                        : (value) => setState(
+                            () => _includeTopic = value ?? false,
+                          ),
+                    title: const Text('带上今日话题标签'),
+                    subtitle: Text(
+                      todayTopic,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ),
+                ),
+              ],
+              if (_editing && editingTopic.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Text(
+                  '今日话题标签会保留：$editingTopic',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: scheme.primary,
+                  ),
+                ),
+              ],
               const SizedBox(height: 6),
               Text(
                 _editing

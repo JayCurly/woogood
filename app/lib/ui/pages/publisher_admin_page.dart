@@ -31,6 +31,8 @@ class _PublisherAdminPageState extends State<PublisherAdminPage> {
   final _interactionDailyLimit = TextEditingController();
   var _loaded = false;
   var _saving = false;
+  var _forumTopicAuto = true;
+  final Set<String> _topicBusy = <String>{};
 
   @override
   void initState() {
@@ -45,6 +47,7 @@ class _PublisherAdminPageState extends State<PublisherAdminPage> {
       if (mounted) _fill(config);
       await widget.controller.refreshExternalPosts();
       await widget.controller.loadTodayActiveCount();
+      await widget.controller.loadPublisherForumTopics();
     } catch (_) {
       // 离线时继续用本机配置和缓存。
     }
@@ -62,6 +65,7 @@ class _PublisherAdminPageState extends State<PublisherAdminPage> {
     _firstPostBonus.text = '${config.firstPostBonus}';
     _interactionBonus.text = '${config.interactionBonus}';
     _interactionDailyLimit.text = '${config.interactionDailyLimit}';
+    _forumTopicAuto = config.forumTopicAuto;
   }
 
   @override
@@ -96,6 +100,7 @@ class _PublisherAdminPageState extends State<PublisherAdminPage> {
       firstPostBonus: _read(_firstPostBonus, 10).clamp(0, 100),
       interactionBonus: _read(_interactionBonus, 5).clamp(0, 100),
       interactionDailyLimit: _read(_interactionDailyLimit, 3).clamp(0, 20),
+      forumTopicAuto: _forumTopicAuto,
     );
     setState(() => _saving = true);
     try {
@@ -166,6 +171,147 @@ class _PublisherAdminPageState extends State<PublisherAdminPage> {
     }
   }
 
+  Future<void> _fillFeature(String day) async {
+    try {
+      final count = await widget.controller.publishExternalFeaturesForDay(day);
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('已补充 $count 篇维基百科栏目')));
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('补充栏目失败：$error')));
+    }
+  }
+
+  Future<void> _editTopic(String day, String? current) async {
+    final input = TextEditingController(text: current ?? '');
+    String? error;
+    var saving = false;
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          title: const Text('编辑每日话题'),
+          content: SizedBox(
+            width: 460,
+            child: TextField(
+              controller: input,
+              maxLength: 240,
+              minLines: 2,
+              maxLines: 4,
+              decoration: InputDecoration(
+                labelText: '英文话题',
+                hintText:
+                    '例如：What is one habit that has made your life better?',
+                border: const OutlineInputBorder(),
+                errorText: error,
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: saving ? null : () => Navigator.of(dialogContext).pop(),
+              child: const Text('取消'),
+            ),
+            FilledButton(
+              onPressed: saving
+                  ? null
+                  : () async {
+                      final text = input.text.trim();
+                      if (text.isEmpty) {
+                        setDialogState(() => error = '话题不能为空');
+                        return;
+                      }
+                      setDialogState(() {
+                        saving = true;
+                        error = null;
+                      });
+                      try {
+                        await widget.controller.saveForumTopic(day, text);
+                        if (dialogContext.mounted) {
+                          Navigator.of(dialogContext).pop(true);
+                        }
+                      } catch (e) {
+                        if (dialogContext.mounted) {
+                          setDialogState(() {
+                            saving = false;
+                            error = '$e';
+                          });
+                        }
+                      }
+                    },
+              child: Text(saving ? '保存中…' : '保存'),
+            ),
+          ],
+        ),
+      ),
+    );
+    input.dispose();
+    if (saved == true && mounted) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('今日话题已保存')));
+    }
+  }
+
+  Future<void> _generateTopic(String day) async {
+    if (_topicBusy.contains(day)) return;
+    setState(() => _topicBusy.add(day));
+    try {
+      final topic = await widget.controller.generateForumTopic(day);
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('已生成：$topic')));
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('生成失败：$error')));
+    } finally {
+      if (mounted) setState(() => _topicBusy.remove(day));
+    }
+  }
+
+  Future<void> _deleteTopic(String day) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('删除每日话题'),
+        content: Text('删除 $day 的话题？删除后未重新生成前不会显示。'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(context).colorScheme.error,
+            ),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('删除'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      await widget.controller.deleteForumTopic(day);
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('话题已删除')));
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('删除失败：$error')));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -192,6 +338,11 @@ class _PublisherAdminPageState extends State<PublisherAdminPage> {
                   .toList()
                 ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
               final generating = widget.controller.externalGenerating;
+              final featureCount = widget.controller.appConfig.featureCount;
+              final todayFeatures =
+                  todayPosts.where((post) => !post.isNews).length;
+              final tomorrowFeatures =
+                  tomorrowPosts.where((post) => !post.isNews).length;
               return ListView(
                 padding: const EdgeInsets.all(AppSpacing.page),
                 children: [
@@ -299,6 +450,21 @@ class _PublisherAdminPageState extends State<PublisherAdminPage> {
                             onDelete: _deletePost,
                             onRegenerate: _regeneratePost,
                           ),
+                          if (featureCount > 0 &&
+                              todayFeatures < featureCount)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 6),
+                              child: OutlinedButton.icon(
+                                onPressed: generating
+                                    ? null
+                                    : () => _fillFeature(today),
+                                icon: const Icon(
+                                  Icons.auto_awesome,
+                                  size: 17,
+                                ),
+                                label: const Text('补充维基百科栏目'),
+                              ),
+                            ),
                           const SizedBox(height: 12),
                           _PostGroup(
                             label: '明天',
@@ -307,6 +473,72 @@ class _PublisherAdminPageState extends State<PublisherAdminPage> {
                             busy: generating,
                             onDelete: _deletePost,
                             onRegenerate: _regeneratePost,
+                          ),
+                          if (featureCount > 0 &&
+                              tomorrowFeatures < featureCount)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 6),
+                              child: OutlinedButton.icon(
+                                onPressed: generating
+                                    ? null
+                                    : () => _fillFeature(tomorrow),
+                                icon: const Icon(
+                                  Icons.auto_awesome,
+                                  size: 17,
+                                ),
+                                label: const Text('补充维基百科栏目'),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.section),
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(AppSpacing.card),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('回声每日话题', style: theme.textTheme.titleLarge),
+                          const SizedBox(height: 4),
+                          Text(
+                            '每天北京时间 00:05 自动生成当天话题（关闭开关后不自动生成）；也可以提前生成、编辑或删除今天/明天的话题。修改后记得点下方保存。',
+                            style: theme.textTheme.bodySmall,
+                          ),
+                          SwitchListTile(
+                            contentPadding: EdgeInsets.zero,
+                            title: const Text('自动生成并发布每日话题'),
+                            subtitle: const Text('服务端定时任务生成，使用发布者 AI 额度'),
+                            value: _forumTopicAuto,
+                            onChanged: (value) =>
+                                setState(() => _forumTopicAuto = value),
+                          ),
+                          const Divider(height: 20),
+                          _TopicGroup(
+                            label: '今天',
+                            day: today,
+                            topic: widget.controller.forumTopicByDay(today),
+                            busy: _topicBusy.contains(today),
+                            onEdit: () => _editTopic(
+                              today,
+                              widget.controller.forumTopicByDay(today),
+                            ),
+                            onGenerate: () => _generateTopic(today),
+                            onDelete: () => _deleteTopic(today),
+                          ),
+                          const SizedBox(height: 12),
+                          _TopicGroup(
+                            label: '明天',
+                            day: tomorrow,
+                            topic: widget.controller.forumTopicByDay(tomorrow),
+                            busy: _topicBusy.contains(tomorrow),
+                            onEdit: () => _editTopic(
+                              tomorrow,
+                              widget.controller.forumTopicByDay(tomorrow),
+                            ),
+                            onGenerate: () => _generateTopic(tomorrow),
+                            onDelete: () => _deleteTopic(tomorrow),
                           ),
                         ],
                       ),
@@ -396,6 +628,84 @@ class _PublisherAdminPageState extends State<PublisherAdminPage> {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _TopicGroup extends StatelessWidget {
+  const _TopicGroup({
+    required this.label,
+    required this.day,
+    required this.topic,
+    required this.busy,
+    required this.onEdit,
+    required this.onGenerate,
+    required this.onDelete,
+  });
+
+  final String label;
+  final String day;
+  final String? topic;
+  final bool busy;
+  final VoidCallback onEdit;
+  final VoidCallback onGenerate;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final hasTopic = topic != null && topic!.trim().isNotEmpty;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          '$label（$day）',
+          style: theme.textTheme.titleSmall,
+        ),
+        const SizedBox(height: 4),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Text(
+                hasTopic ? topic! : '还没有话题',
+                style: hasTopic
+                    ? theme.textTheme.bodyMedium?.copyWith(height: 1.45)
+                    : theme.textTheme.bodySmall,
+              ),
+            ),
+            IconButton(
+              tooltip: hasTopic ? '编辑话题' : '手动写话题',
+              visualDensity: VisualDensity.compact,
+              onPressed: busy ? null : onEdit,
+              icon: const Icon(Icons.edit_outlined, size: 19),
+            ),
+            IconButton(
+              tooltip: hasTopic ? '重新生成' : '生成话题',
+              visualDensity: VisualDensity.compact,
+              onPressed: busy ? null : onGenerate,
+              icon: busy
+                  ? const SizedBox(
+                      width: 17,
+                      height: 17,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.auto_awesome, size: 19),
+            ),
+            if (hasTopic)
+              IconButton(
+                tooltip: '删除话题',
+                visualDensity: VisualDensity.compact,
+                onPressed: busy ? null : onDelete,
+                icon: Icon(
+                  Icons.delete_outline,
+                  size: 19,
+                  color: theme.colorScheme.error,
+                ),
+              ),
+          ],
+        ),
+      ],
     );
   }
 }

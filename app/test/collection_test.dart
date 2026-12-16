@@ -105,6 +105,22 @@ void main() {
     await database.close();
   });
 
+  test('按词典标签导入单词到复习队列，已存在的跳过', () async {
+    final database = AppDatabase(NativeDatabase.memory());
+    final controller = await _controller(database);
+
+    final first = await controller.importWordsByTags(['ky'], limit: 10);
+    expect(first.added, 1);
+    expect(first.skipped, 0);
+    expect(await controller.isWordInLibrary('abandon'), isTrue);
+
+    final second = await controller.importWordsByTags(['ky'], limit: 10);
+    expect(second.added, 0);
+    expect(second.skipped, 1);
+
+    await database.close();
+  });
+
   test('查词收藏只进收藏夹，加入复习才进词库', () async {
     final database = AppDatabase(NativeDatabase.memory());
     final controller = await _controller(database);

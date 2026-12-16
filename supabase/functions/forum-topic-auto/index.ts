@@ -1,0 +1,131 @@
+// 定时任务：每天北京时间 00:05 自动生成并发布当天回声话题。
+// 由 Supabase Cron 调用；verify_jwt = false，只读取/写入当天话题，不涉及用户数据。
+
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+function chinaDay(): string {
+  return new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
+}
+
+function chatUrl(baseUrl: string): string {
+  let value = baseUrl.trim();
+  while (value.endsWith("/")) value = value.slice(0, -1);
+  if (value.endsWith("/chat/completions")) return value;
+  if (value.endsWith("/v1")) return `${value}/chat/completions`;
+  return `${value}/v1/chat/completions`;
+}
+
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers":
+    "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+
+function reply(data: unknown, status = 200): Response {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { ...cors, "Content-Type": "application/json" },
+  });
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
+  if (req.method !== "POST") return reply({ error: "只接受 POST" }, 405);
+
+  const url = Deno.env.get("SUPABASE_URL")!;
+  const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+  const admin = createClient(url, service);
+  const day = chinaDay();
+  try {
+    const { data: cfg } = await admin
+      .from("app_config")
+      .select("forum_topic_auto")
+      .eq("id", "main")
+      .maybeSingle();
+    if (cfg?.forum_topic_auto === false) {
+      return reply({ ok: true, skipped: "auto_off", day });
+    }
+    const { data: existing } = await admin
+      .from("forum_daily_topics")
+      .select("topic")
+      .eq("day", day)
+      .maybeSingle();
+    if (String(existing?.topic ?? "").trim()) {
+      return reply({ ok: true, cached: true, day });
+    }
+    const { data: prev } = await admin
+      .from("forum_daily_topics")
+      .select("topic")
+      .lt("day", day)
+      .order("day", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    const previous = String(prev?.topic ?? "").trim();
+    const { data: secret, error: secretError } = await admin
+      .from("app_secrets")
+      .select("base_url, api_key, model")
+      .eq("id", "ai")
+      .maybeSingle();
+    if (secretError || !secret?.api_key || !secret?.base_url || !secret?.model) {
+      return reply({ error: "AI 服务还没有配置好。", code: "not_configured" }, 503);
+    }
+    const response = await fetch(chatUrl(secret.base_url), {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${secret.api_key}`,
+        "Content-Type": "application/json",
+        "x-opencode-session": crypto.randomUUID(),
+        "User-Agent": "Wengu/1.0",
+      },
+      body: JSON.stringify({
+        model: secret.model,
+        messages: [
+          {
+            role: "system",
+            content:
+              "你是大学英语论坛的话题编辑。请生成一个适合大学生用英语讨论的今日话题：" +
+              "1 个自然、具体的英文问句，12–22 个英文单词，积极、容易展开讨论；" +
+              "不要编号、引号、中文或解释，只输出英文问句。",
+          },
+          {
+            role: "user",
+            content: previous
+              ? `请换一个新话题，不要和上一个重复：${previous}`
+              : `请生成 ${day} 的英文讨论话题。`,
+          },
+        ],
+        temperature: 0.9,
+        max_tokens: 600,
+      }),
+      signal: AbortSignal.timeout(45_000),
+    });
+    const text = await response.text();
+    if (!response.ok) {
+      console.error(`定时生成话题失败：${response.status} ${text.slice(0, 300)}`);
+      return reply({ error: "话题生成失败", code: "upstream" }, 502);
+    }
+    let content = "";
+    try {
+      const parsed = JSON.parse(text);
+      content = parsed?.choices?.[0]?.message?.content?.toString()?.trim() ?? "";
+    } catch (_) {
+      content = "";
+    }
+    content = content
+      .replace(/^["“”'`\s]+|["“”'`\s]+$/g, "")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (!content) return reply({ error: "话题为空", code: "empty" }, 502);
+    if (content.length > 240) content = content.slice(0, 240);
+    await admin.from("forum_daily_topics").upsert({
+      day,
+      topic: content,
+      updated_at: new Date().toISOString(),
+    });
+    return reply({ ok: true, topic: content, cached: false, day });
+  } catch (error) {
+    console.error(`定时话题任务失败：${error}`);
+    return reply({ error: "定时话题任务超时或网络错误", code: "timeout" }, 504);
+  }
+});

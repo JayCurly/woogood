@@ -5,13 +5,13 @@
 
 ## 当前版本
 
-- 源码版本：`1.5.1-beta.10+41`（测试版：中文查词、帖子时间显示、引导与说明精简、单词收藏入队提示）
+- 源码版本：`1.5.1-beta.11+42`（测试版：词典标签导入、每日话题管理/自动发布、帖子话题、互动双向奖励、外刊栏目修复）
 - 当前最新（Latest）：<https://github.com/JayCurly/woogood/releases/tag/v1.5.0>
   （正式版，arm64 25.08 MB / armeabi-v7a 23.15 MB，versionCode 2031 / 1031）
-- 当前测试版：<https://github.com/JayCurly/woogood/releases/tag/v1.5.1-beta.10>
-  （Pre-release，arm64 25.52 MB / armeabi-v7a 23.59 MB，versionCode 2041 / 1041）
-- 上一测试版：`1.5.1-beta.9+40`
-- Windows：已构建 `app/build/windows/x64/runner/Release/Wengu.exe`（1.5.1-beta.10）
+- 当前测试版：<https://github.com/JayCurly/woogood/releases/tag/v1.5.1-beta.11>
+  （Pre-release，APK 大小与 versionCode 待构建后确认）
+- 上一测试版：`1.5.1-beta.10+41`
+- Windows：待构建 `app/build/windows/x64/runner/Release/Wengu.exe`（1.5.1-beta.11）
 - Edge Function：`free-generate` v16、`news-feed` v6
 - 云端迁移：13 `admin-config`、14 `feedback`、15 `vocab`、16 `forum`、17 `forum-v2`、18 `nickname-unique`、19 `forum-topic` 已执行；本地 schemaVersion 18
 - 签名：发布密钥 `CN=Wengu, OU=Personal, O=Wengu, L=Beijing, ST=Beijing, C=CN`
@@ -73,6 +73,16 @@
 - **多设备同步冲突（暂缓）**：同步是「先推后拉、后写覆盖」，且只在启动/切回前台/每 10 分钟同步；多设备交叉复习同一批词可能互相覆盖进度，手机 61 / 电脑 52 的情况已复现，用户决定先不管；以后改为拉取优先、按 `updated_at` 合并并进入练习页同步。
 
 ## 最近会话记录
+
+### 2026-12-16（1.5.1-beta.11：词典标签导入、话题管理、帖子话题、互动双向奖励、外刊栏目修复）
+
+- 按词典标签导入：`DictionaryTagSearch` 支持按 ECDICT 标签（中考/高考/四级/六级/考研/雅思/托福/GRE）计数和分页查询，按词频/常用度排序；错词库新增「标签」按钮，对话框可选多个标签和 50/100/200/全部数量，导入到复习队列并跳过已有词；`StudyRepository.importDictionaryEntries` 事务批量创建单词和 FSRS 状态。
+- 回声今日话题：去掉回声页顶部固定话题框；今日话题卡片成为「最新」列表第一项，可随帖子滚动，带「写一帖」按钮；主页回声卡片保持在今日单词卡下方并显示同一话题。
+- 发布者管理：新增「回声每日话题」卡片，可编辑/重新生成/删除今天与明天话题，新增 `forum_topic_auto` 开关；每日话题从 `app_config` 单行迁移到 `forum_daily_topics` 表；服务端新增 `forum-topic-auto` Edge Function 与 Supabase Cron（每天北京时间 00:05 自动生成当天话题）。
+- 帖子话题标签：`forum_posts` 增加 `topic_day`/`topic_text`；发帖编辑页可选择「带上今日话题标签」（从今日话题点「写一帖」默认勾选），帖子列表/详情显示话题；收藏快照保存话题文本，在收藏全文页文末与复制文本中展示。
+- 互动奖励双向：给别人帖子点赞/评论时，帖子作者和操作者各获得一次互动奖励；沿用同人同内容去重、每日次数上限和电池容量限制。
+- 外刊维基百科栏目修复：排查发现 `news-feed` 当前能返回 3 个 Wikipedia 栏目，12-17 缺少栏目应是发布当时 Wikimedia 抓取暂时为空而被静默跳过；`publishExternalPosts` 增加栏目缺失重试和明确的失败提示（不再悄悄只发新闻），发布者管理新增「补充维基百科栏目」按钮，可单独补齐某天缺失的栏目。
+- 测试：`flutter analyze` 通过，新增 collection_test 标签导入用例；`flutter test -j 1` 53 项全过。云端部署与构建记录待补。
 
 ### 2026-12-16（1.5.1-beta.10：中文查词、帖子时间、引导与说明精简）
 

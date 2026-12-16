@@ -105,7 +105,7 @@ class _ForumPageState extends State<ForumPage> {
     }
   }
 
-  Future<void> _compose() async {
+  Future<void> _compose({bool withTopic = false}) async {
     final controller = widget.controller;
     if (!controller.signedIn) {
       _loginHint(context, '发帖');
@@ -121,7 +121,10 @@ class _ForumPageState extends State<ForumPage> {
     }
     final created = await Navigator.of(context).push<ForumPost>(
       MaterialPageRoute<ForumPost>(
-        builder: (_) => ForumPostEditorPage(controller: controller),
+        builder: (_) => ForumPostEditorPage(
+          controller: controller,
+          initialIncludeTopic: withTopic,
+        ),
       ),
     );
     if (created != null && mounted) {
@@ -180,7 +183,7 @@ class _ForumPageState extends State<ForumPage> {
                         ),
                       const SizedBox(width: 4),
                       FilledButton.icon(
-                        onPressed: _compose,
+                        onPressed: () => _compose(),
                         style: FilledButton.styleFrom(
                           visualDensity: VisualDensity.compact,
                         ),
@@ -202,49 +205,6 @@ class _ForumPageState extends State<ForumPage> {
                       ),
                     ),
                   ],
-                  const SizedBox(height: 8),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.primary.withValues(alpha: 0.07),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Icon(
-                          Icons.lightbulb_outline,
-                          size: 18,
-                          color: theme.colorScheme.primary,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                '今日话题 · Today\'s topic',
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: theme.colorScheme.primary,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              SelectableText(
-                                controller.forumTopicForToday.isEmpty
-                                    ? '今日话题生成中…'
-                                    : controller.forumTopicForToday,
-                                style: theme.textTheme.bodyMedium?.copyWith(
-                                  height: 1.4,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
                   const SizedBox(height: 8),
                   Row(
                     children: [
@@ -311,39 +271,43 @@ class _ForumPageState extends State<ForumPage> {
                           ),
                         ],
                       )
-                    : _posts.isEmpty
-                    ? ListView(
+                    : ListView(
                         physics: const AlwaysScrollableScrollPhysics(),
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 60),
-                            child: Text(
-                              _filter == _ForumFilter.featured
-                                  ? '还没有精华帖。'
-                                  : '这个月还没有人发帖，来写第一条吧。',
-                              textAlign: TextAlign.center,
-                              style: theme.textTheme.bodyMedium,
-                            ),
-                          ),
-                        ],
-                      )
-                    : ListView.separated(
                         padding: const EdgeInsets.fromLTRB(
                           AppSpacing.page,
                           8,
                           AppSpacing.page,
                           AppSpacing.page,
                         ),
-                        itemCount: _posts.length,
-                        separatorBuilder: (_, _) => const SizedBox(height: 10),
-                        itemBuilder: (context, index) {
-                          final post = _posts[index];
-                          return _ForumPostCard(
-                            post: post,
-                            controller: controller,
-                            onTap: () => _openPost(post),
-                          );
-                        },
+                        children: [
+                          if (_filter == _ForumFilter.latest) ...[
+                            _DailyTopicCard(
+                              topic: controller.forumTopicForToday,
+                              onCompose: () => _compose(withTopic: true),
+                            ),
+                            const SizedBox(height: 10),
+                          ],
+                          if (_posts.isEmpty)
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 48),
+                              child: Text(
+                                _filter == _ForumFilter.featured
+                                    ? '还没有精华帖。'
+                                    : '这个月还没有人发帖，来写第一条吧。',
+                                textAlign: TextAlign.center,
+                                style: theme.textTheme.bodyMedium,
+                              ),
+                            )
+                          else
+                            for (var index = 0; index < _posts.length; index++) ...[
+                              if (index > 0) const SizedBox(height: 10),
+                              _ForumPostCard(
+                                post: _posts[index],
+                                controller: controller,
+                                onTap: () => _openPost(_posts[index]),
+                              ),
+                            ],
+                        ],
                       ),
               ),
             ),
@@ -457,6 +421,66 @@ class _ForumPageState extends State<ForumPage> {
   }
 }
 
+class _DailyTopicCard extends StatelessWidget {
+  const _DailyTopicCard({required this.topic, required this.onCompose});
+
+  final String topic;
+  final VoidCallback onCompose;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: scheme.primary.withValues(alpha: 0.07),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: scheme.primary.withValues(alpha: 0.18)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.lightbulb_outline, size: 19, color: scheme.primary),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '今日话题 · Today\'s topic',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: scheme.primary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                SelectableText(
+                  topic.isEmpty ? '今日话题生成中…' : topic,
+                  style: theme.textTheme.bodyMedium?.copyWith(height: 1.45),
+                ),
+                const SizedBox(height: 4),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton.icon(
+                    onPressed: onCompose,
+                    style: TextButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                    ),
+                    icon: const Icon(Icons.edit_outlined, size: 15),
+                    label: const Text('写一帖'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _ForumPostCard extends StatelessWidget {
   const _ForumPostCard({
     required this.post,
@@ -524,6 +548,17 @@ class _ForumPostCard extends StatelessWidget {
                 '${post.edited ? ' · 已编辑' : ''}',
                 style: theme.textTheme.bodySmall,
               ),
+              if (post.topic.isNotEmpty) ...[
+                const SizedBox(height: 3),
+                Text(
+                  '今日话题 · ${post.topic}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: scheme.primary,
+                  ),
+                ),
+              ],
               const SizedBox(height: 8),
               Text(
                 post.body,
@@ -1122,6 +1157,27 @@ class _ForumPostDetailPageState extends State<ForumPostDetailPage> {
                     Text(
                       '最后编辑于 ${_formatTime(_post.updatedAt!)}',
                       style: theme.textTheme.bodySmall,
+                    ),
+                  ],
+                  if (_post.topic.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 7,
+                      ),
+                      decoration: BoxDecoration(
+                        color: scheme.primary.withValues(alpha: 0.07),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        '今日话题：${_post.topic}',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.primary,
+                          height: 1.4,
+                        ),
+                      ),
                     ),
                   ],
                   const SizedBox(height: 16),

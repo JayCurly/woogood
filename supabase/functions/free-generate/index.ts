@@ -73,6 +73,95 @@ async function loadCreditConfig(admin: any): Promise<CreditConfig> {
     };
   }
 }
+type TopicResult = {
+  topic?: string;
+  error?: string;
+  code?: string;
+  status?: number;
+};
+
+async function generateForumTopic(
+  admin: any,
+  day: string,
+  previousTopic: string,
+): Promise<TopicResult> {
+  const { data: secret, error: secretError } = await admin
+    .from("app_secrets")
+    .select("base_url, api_key, model")
+    .eq("id", "ai")
+    .maybeSingle();
+  if (secretError || !secret?.api_key || !secret?.base_url || !secret?.model) {
+    return {
+      error: "AI 服务还没有配置好，稍后再试。",
+      code: "not_configured",
+      status: 503,
+    };
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 45_000);
+  try {
+    const response = await fetch(chatUrl(secret.base_url), {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${secret.api_key}`,
+        "Content-Type": "application/json",
+        "x-opencode-session": crypto.randomUUID(),
+        "User-Agent": "Wengu/1.0",
+      },
+      body: JSON.stringify({
+        model: secret.model,
+        messages: [
+          {
+            role: "system",
+            content:
+              "你是大学英语论坛的话题编辑。请生成一个适合大学生用英语讨论的今日话题：" +
+              "1 个自然、具体的英文问句，12–22 个英文单词，积极、容易展开讨论；" +
+              "不要编号、引号、中文或解释，只输出英文问句。",
+          },
+          {
+            role: "user",
+            content: previousTopic.trim()
+              ? `请换一个新话题，不要和上一个重复：${previousTopic.trim()}`
+              : `请生成 ${day} 的英文讨论话题。`,
+          },
+        ],
+        temperature: 0.9,
+        max_tokens: 600,
+      }),
+      signal: controller.signal,
+    });
+    const text = await response.text();
+    if (!response.ok) {
+      console.error(`今日话题上游返回 ${response.status}: ${text.slice(0, 500)}`);
+      return {
+        error: `今日话题生成失败（${response.status}），稍后再试？`,
+        code: "upstream",
+        status: 502,
+      };
+    }
+    let content = "";
+    try {
+      const parsed = JSON.parse(text);
+      content = parsed?.choices?.[0]?.message?.content?.toString()?.trim() ?? "";
+    } catch (_) {
+      content = "";
+    }
+    content = content
+      .replace(/^["“”'`\s]+|["“”'`\s]+$/g, "")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (!content) {
+      return { error: "这次没生成出话题，稍后再试？", code: "empty", status: 502 };
+    }
+    if (content.length > 240) content = content.slice(0, 240);
+    return { topic: content };
+  } catch (_) {
+    return { error: "今日话题生成超时，稍后再试？", code: "timeout", status: 504 };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 const COST: Record<string, number> = {
   reading: 5,
   writing: 5,
@@ -719,101 +808,75 @@ Deno.serve(async (req) => {
   }
 
   if (action === "forum_daily_topic") {
+    const { data: topicRow } = await admin
+      .from("forum_daily_topics")
+      .select("topic")
+      .eq("day", day)
+      .maybeSingle();
+    const existing = String(topicRow?.topic ?? "").trim();
+    if (existing) return reply({ topic: existing, cached: true, day });
+
     const { data: cfgRow } = await admin
       .from("app_config")
-      .select("forum_topic, forum_topic_day")
+      .select("forum_topic_auto")
       .eq("id", "main")
       .maybeSingle();
-    const existing = String(cfgRow?.forum_topic ?? "").trim();
-    const existingDay = String(cfgRow?.forum_topic_day ?? "");
-    if (existing && existingDay === day) {
-      return reply({ topic: existing, cached: true, day });
+    if (cfgRow?.forum_topic_auto === false) {
+      return reply({ topic: "", cached: true, day });
     }
-
-    const { data: secret, error: secretError } = await admin
-      .from("app_secrets")
-      .select("base_url, api_key, model")
-      .eq("id", "ai")
+    const { data: prevRow } = await admin
+      .from("forum_daily_topics")
+      .select("topic")
+      .lt("day", day)
+      .order("day", { ascending: false })
+      .limit(1)
       .maybeSingle();
-    if (secretError || !secret?.api_key || !secret?.base_url || !secret?.model) {
+    const result = await generateForumTopic(
+      admin,
+      day,
+      String(prevRow?.topic ?? ""),
+    );
+    if (!result.topic) {
       return reply(
-        { error: "AI 服务还没有配置好，稍后再试。", code: "not_configured" },
-        503,
+        { error: result.error, code: result.code },
+        result.status ?? 500,
       );
     }
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 45_000);
-    try {
-      const response = await fetch(chatUrl(secret.base_url), {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${secret.api_key}`,
-          "Content-Type": "application/json",
-          "x-opencode-session": crypto.randomUUID(),
-          "User-Agent": "Wengu/1.0",
-        },
-        body: JSON.stringify({
-          model: secret.model,
-          messages: [
-            {
-              role: "system",
-              content:
-                "你是大学英语论坛的话题编辑。请生成一个适合大学生用英语讨论的今日话题：" +
-                "1 个自然、具体的英文问句，12–22 个英文单词，积极、容易展开讨论；" +
-                "不要编号、引号、中文或解释，只输出英文问句。",
-            },
-            {
-              role: "user",
-              content: existing
-                ? `请换一个新话题，不要和上一个重复：${existing}`
-                : "请生成今天的英文讨论话题。",
-            },
-          ],
-          temperature: 0.9,
-          max_tokens: 600,
-        }),
-        signal: controller.signal,
-      });
-      const text = await response.text();
-      if (!response.ok) {
-        console.error(
-          `今日话题上游返回 ${response.status}: ${text.slice(0, 500)}`,
-        );
-        return reply({
-          error: `今日话题生成失败（${response.status}），稍后再试？`,
-          code: "upstream",
-        });
-      }
-      let content = "";
-      try {
-        const parsed = JSON.parse(text);
-        content = parsed?.choices?.[0]?.message?.content?.toString()?.trim() ?? "";
-      } catch (_) {
-        content = "";
-      }
-      content = content
-        .replace(/^["“”'`\s]+|["“”'`\s]+$/g, "")
-        .replace(/\s+/g, " ")
-        .trim();
-      if (!content) {
-        return reply({ error: "这次没生成出话题，稍后再试？", code: "empty" });
-      }
-      if (content.length > 240) content = content.slice(0, 240);
-      await admin.from("app_config").upsert({
-        id: "main",
-        forum_topic: content,
-        forum_topic_day: day,
-        updated_at: new Date().toISOString(),
-      });
-      return reply({ topic: content, cached: false, day });
-    } catch (_) {
-      return reply({
-        error: "今日话题生成超时，稍后再试？",
-        code: "timeout",
-      });
-    } finally {
-      clearTimeout(timer);
+    await admin.from("forum_daily_topics").upsert({
+      day,
+      topic: result.topic,
+      updated_at: new Date().toISOString(),
+    });
+    return reply({ topic: result.topic, cached: false, day });
+  }
+
+  if (action === "forum_topic_generate") {
+    if (!isPublisher) {
+      return reply({ error: "只有发布者可以生成话题。" }, 403);
     }
+    const targetDay = String(body.day ?? day).trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(targetDay)) {
+      return reply({ error: "日期格式不正确。", code: "bad_request" }, 400);
+    }
+    const { data: currentRow } = await admin
+      .from("forum_daily_topics")
+      .select("topic")
+      .eq("day", targetDay)
+      .maybeSingle();
+    const previous = String(currentRow?.topic ?? "").trim();
+    const result = await generateForumTopic(admin, targetDay, previous);
+    if (!result.topic) {
+      return reply(
+        { error: result.error, code: result.code },
+        result.status ?? 500,
+      );
+    }
+    await admin.from("forum_daily_topics").upsert({
+      day: targetDay,
+      topic: result.topic,
+      updated_at: new Date().toISOString(),
+    });
+    return reply({ topic: result.topic, day: targetDay });
   }
 
   // 以下是生成。先确认余额，生成成功才真正扣分，失败退回。

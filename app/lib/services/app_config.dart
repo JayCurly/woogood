@@ -13,6 +13,7 @@ class AppConfig {
     this.firstPostBonus = 10,
     this.interactionBonus = 5,
     this.interactionDailyLimit = 3,
+    this.forumTopicAuto = true,
   });
 
   final int newsCount;
@@ -34,6 +35,9 @@ class AppConfig {
   /// 每位用户每天最多领取几次互动奖励。
   final int interactionDailyLimit;
 
+  /// 是否每天自动生成并发布回声话题。
+  final bool forumTopicAuto;
+
   static const defaults = AppConfig();
 
   int get maxCredits => batteryCap;
@@ -49,6 +53,7 @@ class AppConfig {
     int? firstPostBonus,
     int? interactionBonus,
     int? interactionDailyLimit,
+    bool? forumTopicAuto,
   }) {
     return AppConfig(
       newsCount: newsCount ?? this.newsCount,
@@ -62,6 +67,7 @@ class AppConfig {
       interactionBonus: interactionBonus ?? this.interactionBonus,
       interactionDailyLimit:
           interactionDailyLimit ?? this.interactionDailyLimit,
+      forumTopicAuto: forumTopicAuto ?? this.forumTopicAuto,
     );
   }
 
@@ -82,6 +88,9 @@ class AppConfig {
       firstPostBonus: read('first_post_bonus', 10),
       interactionBonus: read('interaction_bonus', 5),
       interactionDailyLimit: read('interaction_daily_limit', 3),
+      forumTopicAuto: row['forum_topic_auto'] is bool
+          ? row['forum_topic_auto'] as bool
+          : true,
     );
   }
 
@@ -96,6 +105,7 @@ class AppConfig {
     'first_post_bonus': firstPostBonus,
     'interaction_bonus': interactionBonus,
     'interaction_daily_limit': interactionDailyLimit,
+    'forum_topic_auto': forumTopicAuto,
   };
 
   static Future<AppConfig> load() async {
