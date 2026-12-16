@@ -40,6 +40,7 @@ class _PublisherAdminPageState extends State<PublisherAdminPage> {
       final config = await widget.controller.loadAppConfig();
       if (mounted) _fill(config);
       await widget.controller.refreshExternalPosts();
+      await widget.controller.loadTodayActiveCount();
     } catch (_) {
       // 离线时继续用本机配置和缓存。
     }
@@ -202,6 +203,34 @@ class _PublisherAdminPageState extends State<PublisherAdminPage> {
                           builder: (context) =>
                               FeedbackInboxPage(controller: widget.controller),
                         ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.section),
+                  Card(
+                    child: ListTile(
+                      leading: const Icon(Icons.people_outline),
+                      title: const Text('今日活跃账号'),
+                      subtitle: const Text('今天登录并打开过 App 的账号总数'),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            widget.controller.todayActiveCount == null
+                                ? '—'
+                                : '${widget.controller.todayActiveCount} 个',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              color: theme.colorScheme.primary,
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: '刷新',
+                            onPressed: () => widget.controller
+                                .loadTodayActiveCount(),
+                            icon: const Icon(Icons.refresh, size: 18),
+                          ),
+                        ],
                       ),
                     ),
                   ),

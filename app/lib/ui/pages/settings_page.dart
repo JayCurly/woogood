@@ -250,9 +250,8 @@ class SettingsPage extends StatelessWidget {
   static const _shareUrl =
       'https://github.com/JayCurly/woogood/releases/latest';
   static const _shareText =
-      '推荐一个英语学习 App「温故 · WooGood」：\n'
-      '支持四六级、考研英一/英二，可切换难度；'
-      '有错词复习、AI 外刊、阅读和写作，安卓和 Windows 都能用。\n'
+      '推荐一个开源免费、无广告的英语学习 App「温故 · WooGood」，'
+      '支持四六级和考研英一/英二，安卓和 Windows 都能用。\n'
       '下载：$_shareUrl';
 
   Future<void> _shareApp(BuildContext context) async {

@@ -110,6 +110,27 @@ class AppController extends ChangeNotifier {
 
   List<UserFeedbackItem> get feedbacks => _feedbacks;
   bool get feedbackLoading => _feedbackLoading;
+  int? get todayActiveCount => _todayActiveCount;
+
+  Future<int?> loadTodayActiveCount() async {
+    if (!signedIn || accountEmail != ownerEmail) return null;
+    try {
+      await CloudConfig.initializeClient();
+      final response = await CloudConfig.client.functions.invoke(
+        'free-generate',
+        body: {'action': 'active_count'},
+      );
+      final data = response.data;
+      if (data is Map && data['count'] is num) {
+        _todayActiveCount = (data['count'] as num).toInt();
+        notifyListeners();
+        return _todayActiveCount;
+      }
+    } catch (error) {
+      debugPrint('读取今日活跃账号失败：$error');
+    }
+    return _todayActiveCount;
+  }
 
   Future<FeedbackSubmitResult> submitFeedback({
     required String category,
@@ -236,6 +257,7 @@ class AppController extends ChangeNotifier {
   AppConfig _appConfig = AppConfig.defaults;
   List<UserFeedbackItem> _feedbacks = const [];
   bool _feedbackLoading = false;
+  int? _todayActiveCount;
   static const ownerEmail = '1974103524@qq.com';
   Set<String> _favoriteKeys = const {};
   FreeCreditState? _freeCredits;

@@ -187,6 +187,18 @@ Deno.serve(async (req) => {
     });
   }
 
+  if (action === "active_count") {
+    if (!isPublisher) {
+      return reply({ error: "只有发布者可以查看活跃账号。" }, 403);
+    }
+    const { count, error } = await admin
+      .from("free_credits")
+      .select("user_id", { count: "exact", head: true })
+      .eq("day", day);
+    if (error) return reply({ error: error.message, code: "internal" }, 500);
+    return reply({ count: Number(count) || 0, day });
+  }
+
   if (action === "active") {
     const seconds = Math.max(0, Math.min(Number(body.seconds ?? 0) || 0, 86400));
     const row = await ensureDay();

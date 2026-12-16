@@ -181,6 +181,11 @@ class _ExternalReaderPageState extends State<ExternalReaderPage> {
     return result;
   }
 
+  String _shortMeaning(String meaning) {
+    final cleaned = meaning.replaceAll(RegExp(r'\s+'), ' ').trim();
+    return cleaned.length > 28 ? '${cleaned.substring(0, 28)}…' : cleaned;
+  }
+
   Widget _paragraphFooter(
     BuildContext context,
     int index,
@@ -195,74 +200,23 @@ class _ExternalReaderPageState extends State<ExternalReaderPage> {
     if (personalItems.isEmpty && keyItems.isEmpty) {
       return const SizedBox.shrink();
     }
-    return _ParagraphVocabPanel(
-      personal: [
-        for (final item in personalItems)
-          (word: item.word, meaning: item.meaning),
-      ],
-      keyWords: keyItems,
-      onTapPersonal: (item) => _showVocabMeaning(
-        item.word,
-        item.meaning,
-        canAdd: false,
-      ),
-      onTapKeyWord: (item) => _showVocabMeaning(
-        item.word,
-        item.meaning,
-        canAdd: true,
-      ),
-    );
-  }
-
-  Future<void> _showVocabMeaning(
-    String word,
-    String meaning, {
-    required bool canAdd,
-  }) async {
-    var add = false;
-    await showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      builder: (sheetContext) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(22, 0, 22, 22),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(word, style: Theme.of(sheetContext).textTheme.titleLarge),
-              const SizedBox(height: 8),
-              Text(
-                meaning,
-                style: Theme.of(
-                  sheetContext,
-                ).textTheme.bodyMedium?.copyWith(height: 1.5),
-              ),
-              if (canAdd) ...[
-                const SizedBox(height: 16),
-                FilledButton.icon(
-                  onPressed: () {
-                    add = true;
-                    Navigator.of(sheetContext).pop();
-                  },
-                  icon: const Icon(Icons.bookmark_add_outlined, size: 18),
-                  label: const Text('加入生词本'),
-                ),
-              ],
-            ],
-          ),
+    final lines = <String>[
+      if (personalItems.isNotEmpty)
+        '生词：${personalItems.map((item) => '${item.word} ${_shortMeaning(item.meaning)}').join(' · ')}',
+      if (keyItems.isNotEmpty)
+        '重点词：${keyItems.map((item) => '${item.word} ${_shortMeaning(item.meaning)}').join(' · ')}',
+    ];
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(top: 2, bottom: 6),
+      child: Text(
+        lines.join('\n'),
+        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+          fontSize: 12,
+          height: 1.45,
+          color: scheme.onSurfaceVariant,
         ),
       ),
-    );
-    if (!mounted || !add) return;
-    final result = await widget.controller.collectWord(
-      word,
-      meaning: meaning,
-      sourceTitle: _post.title,
-    );
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('已加入生词本：${result?.word ?? word}')),
     );
   }
 
@@ -588,83 +542,6 @@ class _ExternalReaderPageState extends State<ExternalReaderPage> {
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _ParagraphVocabPanel extends StatelessWidget {
-  const _ParagraphVocabPanel({
-    required this.personal,
-    required this.keyWords,
-    required this.onTapPersonal,
-    required this.onTapKeyWord,
-  });
-
-  final List<({String word, String meaning})> personal;
-  final List<KeyWordItem> keyWords;
-  final void Function(({String word, String meaning}) item) onTapPersonal;
-  final void Function(KeyWordItem item) onTapKeyWord;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final sectionStyle = theme.textTheme.labelMedium?.copyWith(
-      color: scheme.primary,
-      fontWeight: FontWeight.w700,
-    );
-    return Container(
-      margin: const EdgeInsets.only(top: 6, bottom: 10),
-      padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerHighest.withValues(alpha: 0.45),
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (personal.isNotEmpty) ...[
-            Text('本段生词', style: sectionStyle),
-            const SizedBox(height: 4),
-            Wrap(
-              spacing: 6,
-              runSpacing: 4,
-              children: [
-                for (final item in personal)
-                  Tooltip(
-                    message: item.meaning,
-                    child: ActionChip(
-                      label: Text(item.word),
-                      visualDensity: VisualDensity.compact,
-                      onPressed: () => onTapPersonal(item),
-                    ),
-                  ),
-              ],
-            ),
-          ],
-          if (personal.isNotEmpty && keyWords.isNotEmpty)
-            const SizedBox(height: 8),
-          if (keyWords.isNotEmpty) ...[
-            Text('本段重点词', style: sectionStyle),
-            const SizedBox(height: 4),
-            Wrap(
-              spacing: 6,
-              runSpacing: 4,
-              children: [
-                for (final item in keyWords)
-                  Tooltip(
-                    message: item.meaning,
-                    child: ActionChip(
-                      label: Text(item.word),
-                      visualDensity: VisualDensity.compact,
-                      onPressed: () => onTapKeyWord(item),
-                    ),
-                  ),
-              ],
-            ),
-          ],
-        ],
       ),
     );
   }
