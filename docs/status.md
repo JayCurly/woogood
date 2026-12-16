@@ -9,11 +9,11 @@
 - 当前最新（Latest）：<https://github.com/JayCurly/woogood/releases/tag/v1.5.0>
   （正式版，arm64 25.08 MB / armeabi-v7a 23.15 MB，versionCode 2031 / 1031）
 - 当前测试版：<https://github.com/JayCurly/woogood/releases/tag/v1.5.1-beta.9>
-  （Pre-release，APK 大小与 versionCode 待构建后确认）
+  （Pre-release，arm64 25.46 MB / armeabi-v7a 23.57 MB，versionCode 2040 / 1040）
 - 上一测试版：`1.5.1-beta.8+39`
-- Windows：待构建 `app/build/windows/x64/runner/Release/Wengu.exe`（1.5.1-beta.9）
+- Windows：已构建 `app/build/windows/x64/runner/Release/Wengu.exe`（1.5.1-beta.9）
 - Edge Function：`free-generate` v14、`news-feed` v6
-- 云端迁移：13 `admin-config`、14 `feedback`、15 `vocab`、16 `forum`、17 `forum-v2`、18 `nickname-unique` 待执行/确认；本地 schemaVersion 18
+- 云端迁移：13 `admin-config`、14 `feedback`、15 `vocab`、16 `forum`、17 `forum-v2`、18 `nickname-unique` 已执行；本地 schemaVersion 18
 - 签名：发布密钥 `CN=Wengu, OU=Personal, O=Wengu, L=Beijing, ST=Beijing, C=CN`
 - GitHub 仓库：<https://github.com/JayCurly/woogood>（已推送，`main` 跟踪 `origin/main`）
 
@@ -86,7 +86,8 @@
   - 学习设置新增「收藏单词自动加入复习队列」开关（本机偏好，默认关闭）；关闭时在收藏页可单词菜单单个加入，或长按多选批量加入复习。
   - 收藏单词按单词文本去重，词典收藏和词库收藏不重复；`PronunciationService` 改为懒加载。
 - 论坛昵称：新增迁移 18 `forum_profiles` 昵称不区分大小写唯一，已有重名自动加后缀，`forum_ensure_profile` 撞名自动顺延，`forum_set_nickname` 重名返回 `nickname_taken`（客户端提示换一个）；`auth.users` 删除触发器清理论坛数据与昵称，注销后释放昵称；改名立即替换旧昵称，退出登录仍保留账号昵称。
-- 测试：更新/新增 collection_test、favorite_snapshot_test；`flutter analyze` 通过，`flutter test -j 1` 52 项全过；构建与发布记录待补。
+- 测试：更新/新增 collection_test、favorite_snapshot_test；`flutter analyze` 通过，`flutter test -j 1` 52 项全过；APK split（arm64 25.46 MB / arm32 23.57 MB，versionCode 2040 / 1040）与 Windows release 构建完成；已发布 Pre-release `v1.5.1-beta.9`，Latest 仍为 `v1.5.0`。
+- 云端迁移 18 已执行并实测：重复昵称返回 `nickname_taken`，自定义昵称成功，临时账号注销后 `forum_profiles` 与帖子自动清理（0 行）。
 
 ### 2026-12-16（1.5.1-beta.8：收藏全文、论坛编辑/收藏筛选/评论点赞、积分电池与奖励）
 
