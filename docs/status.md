@@ -9,11 +9,11 @@
 - 当前最新（Latest）：<https://github.com/JayCurly/woogood/releases/tag/v1.5.0>
   （正式版，arm64 25.08 MB / armeabi-v7a 23.15 MB，versionCode 2031 / 1031）
 - 当前测试版：<https://github.com/JayCurly/woogood/releases/tag/v1.5.1-beta.10>
-  （Pre-release，APK 大小与 versionCode 待构建后确认）
+  （Pre-release，arm64 25.52 MB / armeabi-v7a 23.59 MB，versionCode 2041 / 1041）
 - 上一测试版：`1.5.1-beta.9+40`
-- Windows：待构建 `app/build/windows/x64/runner/Release/Wengu.exe`（1.5.1-beta.10）
-- Edge Function：`free-generate` v14、`news-feed` v6
-- 云端迁移：13 `admin-config`、14 `feedback`、15 `vocab`、16 `forum`、17 `forum-v2`、18 `nickname-unique` 已执行；本地 schemaVersion 18
+- Windows：已构建 `app/build/windows/x64/runner/Release/Wengu.exe`（1.5.1-beta.10）
+- Edge Function：`free-generate` v16、`news-feed` v6
+- 云端迁移：13 `admin-config`、14 `feedback`、15 `vocab`、16 `forum`、17 `forum-v2`、18 `nickname-unique`、19 `forum-topic` 已执行；本地 schemaVersion 18
 - 签名：发布密钥 `CN=Wengu, OU=Personal, O=Wengu, L=Beijing, ST=Beijing, C=CN`
 - GitHub 仓库：<https://github.com/JayCurly/woogood>（已推送，`main` 跟踪 `origin/main`）
 
@@ -90,7 +90,8 @@
 - 论坛昵称入口从回声页移到「设置 → 同步与账号」的论坛昵称卡片；注册仍只需邮箱和密码，不强制设置昵称，登录后自动生成不重复默认昵称并可在设置中修改；`attachSync` 提前加载昵称供主页问候使用。主页卡片自定义暂缓（计划以后支持更换/增删更多卡片）。
 - 每日时间统计纳入回声：`DailyUsageEntry` 增加 `forumSeconds/forumMinutes`，`setUsageSection` 记录 `forum`，`UsageTableCard` 新增「回声」列与合计，学习统计显示更完整。
 - 回声卡片放到今日单词卡片下方；每日话题改为发布者 AI 额度生成并缓存：迁移 19 给 `app_config` 增加 `forum_topic/forum_topic_day`，`free-generate` 增加 `forum_daily_topic`（登录用户触发，若当天已缓存直接复用；游客只读公共缓存），客户端缓存本机当天话题并在主页卡片和回声页顶部显示同一个英文话题。
-- 同步更新 README 与引导/使用说明；`flutter analyze` 通过、`flutter test -j 1` 52 项全过；构建与发布记录待补。
+- 同步更新 README 与引导/使用说明；`flutter analyze` 通过、`flutter test -j 1` 52 项全过；APK split（arm64 25.52 MB / arm32 23.59 MB，versionCode 2041 / 1041）与 Windows release 构建完成；已发布 Pre-release `v1.5.1-beta.10`，Latest 仍为 `v1.5.0`。
+- 云端迁移 19 与 `free-generate` v16 已部署并实测：`forum_daily_topic` 首次用发布者 AI 生成英文话题并写入 `app_config.forum_topic/forum_topic_day`，第二次直接命中缓存（cached=true）；客户端本地缓存当天话题供主页和回声页离线显示。
 
 ### 2026-12-16（1.5.1-beta.9：收藏整练习、外刊/帖子完整快照、查词与昵称查重）
 
