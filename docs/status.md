@@ -5,14 +5,14 @@
 
 ## 当前版本
 
-- 源码版本：`1.5.1-beta.12+43`（测试版：写作建议读取话题标签、话题提示词轻松化、栏目备用源、精读生词限制）
+- 源码版本：`1.5.1-beta.12+43`（测试版：写作建议读取话题标签、话题提示词轻松化、栏目备用源、精读生词限制、主页外刊卡片动态计数、设置论坛昵称单独成行）
 - 当前最新（Latest）：<https://github.com/JayCurly/woogood/releases/tag/v1.5.0>
   （正式版，arm64 25.08 MB / armeabi-v7a 23.15 MB，versionCode 2031 / 1031）
 - 当前测试版：<https://github.com/JayCurly/woogood/releases/tag/v1.5.1-beta.12>
-  （Pre-release，APK 大小与 versionCode 待构建后确认）
+  （Pre-release，arm64 25.64 MB / armeabi-v7a 23.71 MB，versionCode 2043 / 1043）
 - 上一测试版：`1.5.1-beta.11+42`
-- Windows：待构建 `app/build/windows/x64/runner/Release/Wengu.exe`（1.5.1-beta.12）
-- Edge Function：`free-generate` v17、`news-feed` v6、`forum-topic-auto` v1（待升级 v18/v7/v2）
+- Windows：已构建 `app/build/windows/x64/runner/Release/Wengu.exe`（1.5.1-beta.12）
+- Edge Function：`free-generate` v18、`news-feed` v7、`forum-topic-auto` v2
 - 云端迁移：13 `admin-config`、14 `feedback`、15 `vocab`、16 `forum`、17 `forum-v2`、18 `nickname-unique`、19 `forum-topic`、20 `forum-topics-rewards` 已执行；本地 schemaVersion 18
 - 签名：发布密钥 `CN=Wengu, OU=Personal, O=Wengu, L=Beijing, ST=Beijing, C=CN`
 - GitHub 仓库：<https://github.com/JayCurly/woogood>（已推送，`main` 跟踪 `origin/main`）
@@ -58,6 +58,7 @@
 19. [ ] 真机验证 beta.9：练习界面唯一收藏按钮、收藏「练习」分类、写作整套收藏、外刊收藏中文翻译、论坛收藏译文/评论与刷新快照、免费积分问号规则弹窗、查词与单词收藏/批量加入复习、收藏单词自动入队开关、论坛昵称查重与注销释放昵称。
 20. [ ] 真机验证 beta.10：中文意思查英文单词、帖子列表发布时间+已编辑与详情编辑时间、精简后的新手引导/设置说明、单词收藏页入队状态小字。
 21. [ ] 真机验证 beta.11：词典标签导入、今日话题在回声列表第一项/主页卡片、发布者管理话题编辑/生成/删除/自动开关与 `forum-topic-auto` 定时任务、发帖带今日话题标签与收藏文末展示、给别人帖子点赞/评论双向互动奖励、外刊补充维基百科栏目。
+22. [ ] 真机验证 beta.12：写作建议结合今日话题标签判断扣题、轻松话题提示词生成的今日话题、外刊栏目完整摘要与 Smithsonian 等备用源、发布者补栏目、精读每段最多 4 个生词与 5 个重点词、主页外刊卡片按当天实际新闻/栏目数量显示、设置论坛昵称单独成行完整显示。
 
 ## 已知问题与限制
 
@@ -75,7 +76,7 @@
 
 ## 最近会话记录
 
-### 2026-12-16（1.5.1-beta.12：写作建议读话题、话题提示词轻松化、外刊备用源、精读生词限制）
+### 2026-12-16（1.5.1-beta.12：写作建议读话题、话题提示词轻松化、外刊备用源、精读生词限制、主页卡片计数与昵称单独成行）
 
 - AI 写作建议：`forum_review` 查询 `topic_text`，在用户内容前带上「今日话题」；系统提示要求先判断是否扣题并在建议中提醒如何更贴合话题。
 - 每日话题提示词：从「积极、容易展开讨论」的正式风格改为轻松朋友聊天风格，避开学习/考试/自律/时间管理等老套主题，随机从日常、脑洞、美食旅行、影视音乐、科技娱乐、文化差异、人际关系、童年回忆、轻松吐槽中选题，8–18 个英文单词；同步更新 `free-generate` 与 `forum-topic-auto`。
@@ -83,7 +84,10 @@
   - 诊断：news-feed 当前可返回 3 个 Wikipedia 候选，但原 `pageSummary`/tfa 只使用短摘要，事实核查容易失败；Wikimedia API 偶尔超时/重置时旧逻辑静默跳过。
   - `news-feed` 改进：Wikipedia 栏目用 MediaWiki extracts 抓完整条目（截取 2600 字符）提高事实核查通过率；Wikimedia 请求重试 + REST 备用地址；新增 Smithsonian / Atlas Obscura / NASA / Live Science 备用栏目源（和 Wikipedia 一起返回，附 1 条备用素材）；客户端栏目生成重试次数提高到 3 次（feature），候选队列从 count+2 扩到 count+4；`DailyPostGenerator` 栏目提示词改为通用「百科/人文/科学故事」。
 - 精读生词限制：外部生词（错词库匹配）之前无限制；现每段最多高亮/列出 4 个生词，超过时文末显示「等 N 个」；重点词每段显示上限 5 个（导语生成端原本每段≤5、全篇≤16）。
-- 测试与部署记录待补。**
+- 主页外刊卡片：修复底部统计写死「新闻 3 篇 · 故事 1 篇」的问题，改为按当天实际文章统计「新闻 N 篇 · 栏目 M 篇」（无栏目时只显示新闻篇数，无文章时显示「新闻与栏目每日更新」）。
+- 设置论坛昵称：改为上下布局，说明文字在昵称上方、昵称单独占一整行加粗显示、重名规则在下方，不再和说明文字挤在同一行；标题行右侧保留设置/修改按钮。
+- 验证：`flutter analyze` 通过；`flutter test -j 1` 53 项全过；APK split（arm64 25.64 MB / arm32 23.71 MB，versionCode 2043 / 1043）与 Windows release 构建完成；Pre-release `v1.5.1-beta.12` 已发布，Latest 仍为 `v1.5.0`。
+- 云端部署并实测：`free-generate` v18、`news-feed` v7、`forum-topic-auto` v2；`news-feed` 返回 3 条 Wikipedia 栏目（完整摘要各 2400 字符）+ 1 条 Smithsonian 备用栏目（2600 字符）；`forum_topic_generate` 用新提示词为 2026-12-17 生成轻松话题 `What’s one childhood snack you’d still happily eat straight from the packet today?`；`forum-topic-auto` 今日返回 `cached=true`；发布者 `status` 正常。
 
 ### 2026-12-16（1.5.1-beta.11：词典标签导入、话题管理、帖子话题、互动双向奖励、外刊栏目修复）
 
