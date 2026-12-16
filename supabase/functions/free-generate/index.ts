@@ -249,21 +249,16 @@ Deno.serve(async (req) => {
         room -= add;
       }
       const granted = base + activeAmount + bonus;
-      const changed =
-        !opened ||
-        base !== num(row.base_granted) ||
-        activeAmount !== num(row.active_amount) ||
-        bonus !== num(row.bonus) ||
-        granted !== num(row.granted);
-      if (changed) {
-        const update = {
-          granted,
-          bonus,
-          base_granted: base,
-          active_amount: activeAmount,
-          opened: true,
-          updated_at: new Date().toISOString(),
-        };
+      const update: Record<string, unknown> = {};
+      if (!opened) update.opened = true;
+      if (base !== num(row.base_granted)) update.base_granted = base;
+      if (activeAmount !== num(row.active_amount)) {
+        update.active_amount = activeAmount;
+      }
+      if (bonus !== num(row.bonus)) update.bonus = bonus;
+      if (granted !== num(row.granted)) update.granted = granted;
+      if (Object.keys(update).length > 0) {
+        update.updated_at = new Date().toISOString();
         await admin
           .from("free_credits")
           .update(update)

@@ -2,8 +2,22 @@
 -- 在 Supabase → SQL Editor 整段执行；可重复执行。
 
 -- 1) 发布者可配置：电池容量、首次发帖奖励、互动奖励、每日互动奖励次数
-alter table public.app_config
-  add column if not exists battery_cap int not null default 30;
+-- 第一次加电池容量时，默认取「每日基础 + 活跃奖励」，保留原来每天能拿到的总额。
+do $$
+begin
+  if not exists (
+    select 1 from information_schema.columns
+     where table_schema = 'public'
+       and table_name = 'app_config'
+       and column_name = 'battery_cap'
+  ) then
+    alter table public.app_config
+      add column battery_cap int not null default 30;
+    update public.app_config
+       set battery_cap = greatest(daily_base + active_bonus, 0)
+     where id = 'main';
+  end if;
+end $$;
 alter table public.app_config
   add column if not exists first_post_bonus int not null default 10;
 alter table public.app_config

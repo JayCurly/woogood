@@ -5,15 +5,15 @@
 
 ## 当前版本
 
-- 源码版本：`1.5.1-beta.7+38`（测试版：回声论坛、AI 翻译与写作建议）
+- 源码版本：`1.5.1-beta.8+39`（测试版：收藏全文与整套题、论坛编辑/互动、积分电池与奖励）
 - 当前最新（Latest）：<https://github.com/JayCurly/woogood/releases/tag/v1.5.0>
   （正式版，arm64 25.08 MB / armeabi-v7a 23.15 MB，versionCode 2031 / 1031）
-- 当前测试版：<https://github.com/JayCurly/woogood/releases/tag/v1.5.1-beta.7>
-  （Pre-release，arm64 25.39 MB / armeabi-v7a 23.43 MB，versionCode 2038 / 1038）
-- 上一测试版：`1.5.1-beta.6+37`
-- Windows：已构建 `app/build/windows/x64/runner/Release/Wengu.exe`（1.5.1-beta.7）
-- Edge Function：`free-generate` v12、`news-feed` v6
-- 云端迁移：13 `admin-config`、14 `feedback`、15 `vocab`、16 `forum` 已执行；本地 schemaVersion 18
+- 当前测试版：<https://github.com/JayCurly/woogood/releases/tag/v1.5.1-beta.8>
+  （Pre-release，arm64 / armeabi-v7a 大小与 APK 待构建后确认）
+- 上一测试版：`1.5.1-beta.7+38`
+- Windows：待构建 `app/build/windows/x64/runner/Release/Wengu.exe`（1.5.1-beta.8）
+- Edge Function：`free-generate` v14、`news-feed` v6
+- 云端迁移：13 `admin-config`、14 `feedback`、15 `vocab`、16 `forum`、17 `forum-v2` 已执行；本地 schemaVersion 18
 - 签名：发布密钥 `CN=Wengu, OU=Personal, O=Wengu, L=Beijing, ST=Beijing, C=CN`
 - GitHub 仓库：<https://github.com/JayCurly/woogood>（已推送，`main` 跟踪 `origin/main`）
 
@@ -54,6 +54,7 @@
 15. [ ] 真机验证 beta.5：发音是否始终为同一有道音色、精读按钮与内联高亮、分享文案与 README。
 16. [ ] 真机验证 beta.6：精读段落下方一行小字、精简分享文案、发布者管理「今日活跃账号」总数。
 17. [ ] 真机验证 beta.7：回声论坛发帖/评论/点赞/收藏、游客只读、AI 翻译与作者专属写作建议、精华与月度清理、手机收藏右上角与底部导航。
+18. [ ] 真机验证 beta.8：手机收藏独立页与右上角书签、练习/回声标题、发帖完整编辑与编辑重生成建议、收藏「最新/精华/收藏」、评论点赞、收藏展开全文、整套题/作文快照、积分电池与发帖/互动奖励、发布者新配置项。
 
 ## 已知问题与限制
 
@@ -70,6 +71,23 @@
 - **多设备同步冲突（暂缓）**：同步是「先推后拉、后写覆盖」，且只在启动/切回前台/每 10 分钟同步；多设备交叉复习同一批词可能互相覆盖进度，手机 61 / 电脑 52 的情况已复现，用户决定先不管；以后改为拉取优先、按 `updated_at` 合并并进入练习页同步。
 
 ## 最近会话记录
+
+### 2026-12-16（1.5.1-beta.8：收藏全文、论坛编辑/收藏筛选/评论点赞、积分电池与奖励）
+
+- 手机端：右上角删除刷新键，收藏改为 push 独立「收藏」页面（返回保持原栏目）；导航标题「练习」「阅读与写作」→「练习」、「回声 · Echo」→「回声」；收藏页宽度 820。
+- 发帖改为完整 `ForumPostEditorPage`：标题/正文大字输入框与字数统计；发布后直接进入详情；自己的帖子可在详情菜单编辑。
+- 编辑帖子通过服务端 `forum_update_post()`（迁移 17）：只允许作者改标题/正文，`translation` 清空并记录 `updated_at`；旧 `forum_feedback` 删除，客户端同步更新作者自己的收藏快照；编辑页可参考旧 AI 写作建议（可收起）。
+- 帖子详情：AI 译文移到 AI 写作建议上方；写作建议可收起/展开，仍仅作者可见；编辑后提示旧译文/建议失效可重新生成。
+- 回声主页筛选改为「最新 / 精华 / 收藏」；收藏显示自己的论坛帖子快照，已清理帖子也能看全文；帖子和评论菜单均有编辑/删除管理。
+- 评论点赞：新增 `forum_comment_likes` 表与 RLS，评论卡片可点赞/取消赞，数量与状态实时更新；删除评论级联删除点赞。
+- 收藏查看：详情小窗改用结构化快照展示，底部新增「展开全文」进入 `FavoriteReaderPage`（独立 AppBar、最大宽度 820、复制/笔记）；文章/外刊/论坛帖子/写作素材/整套题按各自结构展示。
+- 整套题收藏：阅读题移除每题小收藏按钮，改为答题区「收藏」按钮一次收藏整套试卷：文章正文、词库、段落翻译、所有题目/选项/答案/原文依据/解析全部写入 `extra` 快照，并在收藏全文页按题展示、可切换中文翻译。
+- 作文收藏：完整保存题目要求、范文、字数、好词好句与写作提示，收藏全文页按原写作素材结构展示；旧单题/旧作文收藏仍可正常查看。
+- 积分电池：`app_config.battery_cap`（迁移 17 新增，首次迁移按 daily_base + active_bonus 保留原有总额，当前云端设为 40）；`free_credits` 增加 `base_granted` / `active_amount` / `opened`；所有来源不超过电池容量，花掉后有空位可继续获得奖励充电；`status.max` 改为电池容量，免费积分卡/设置说明/引导/发布者管理文案同步更新；全局上限改名「全局每日消耗上限」。
+- 论坛奖励（服务端触发器 + `forum_reward_events` 去重表，客户端不可伪造）：每日首次有效发帖 +`first_post_bonus`（默认 10）；帖子被赞/被评论、评论被赞给内容作者 +`interaction_bonus`（默认 5）；自己给自己不算、同人同内容只算一次、每人每天最多 `interaction_daily_limit` 次（默认 3，可 0–20）；发布者不参与；奖励受电池容量限制，满了不溢出。
+- 发布者管理新增配置：电池容量、每日首次发帖奖励、互动奖励、互动每日最多次数；`free-generate` v14 已部署并实测新用户 status（30 分）→ active（满 40）、发帖编辑 RPC 清空译文、评论点赞、奖励触发器与每日次数上限正常；SQL 测试数据已清理。
+- 文档：`README.md`、`docs/database.md`、本文件更新；新增 `docs/supabase-migration-17-forum-v2.sql`；测试新增 `app_config_test.dart`、`favorite_snapshot_test.dart`。
+- 验证：`flutter analyze` 通过，`flutter test -j 1` 48 项全过；APK split / Windows 构建与 beta.8 发布记录见下次更新。
 
 ### 2026-12-16（1.5.1-beta.7：回声论坛、AI 翻译与写作建议）
 

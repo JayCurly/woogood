@@ -101,13 +101,18 @@
 共享 / 服务端专用表（不参与普通账号同步，见对应迁移 SQL）：
 
 - `daily_posts`：外刊内容，所有人可读、只有发布者可写；`tag` 列在迁移 13 加入，`vocab`（每段重点词/短语 JSON）在迁移 15 加入。
-- `app_config`：单行 `id = 'main'`，存放外刊每日数量与免费积分参数；所有人可读、只有发布者可写。
+- `app_config`：单行 `id = 'main'`，存放外刊每日数量、免费积分与论坛奖励参数；所有人可读、只有发布者可写。
+  迁移 17 增加 `battery_cap`（电池容量，默认 30，首次迁移取基础+活跃）、`first_post_bonus`（默认 10）、`interaction_bonus`（默认 5）、`interaction_daily_limit`（默认 3）。
 - `app_secrets`：发布者的 AI 接口配置，仅服务端与发布者可访问。
-- `free_credits`、`free_usage`：免费积分与用量，由 `free-generate` 用 service_role 读写；`free_credits.bonus` 记录当天反馈奖励（迁移 14）。
+- `free_credits`、`free_usage`：免费积分与用量，由 `free-generate` 用 service_role 读写；`bonus` 记录额外奖励，
+  迁移 17 增加 `base_granted` / `active_amount`（拆分基础与活跃奖励）和 `opened`（奖励触发器创建的行不计入今日活跃账号）。
 - `user_feedback`：用户意见反馈，仅发布者可读；写入与奖励发放由 `free-generate` 用 service_role 完成。
 - `forum_profiles` / `forum_posts` / `forum_comments` / `forum_likes` / `forum_feedback`：回声论坛（迁移 16）；
   游客只读当前月与精华，登录用户写入自己的数据，`forum_feedback` 仅作者本人可读；`forum_cleanup()` 每月清理非精华旧帖。
-- 云迁移 9–16：`supabase-migration-9-daily-content.sql`、`-10-credits.sql`、`-11-soft-delete.sql`、`-12-article-level.sql`、`-13-admin-config.sql`、`-14-feedback.sql`、`-15-vocab.sql`、`-16-forum.sql`。
+- `forum_comment_likes`：评论点赞（迁移 17），游客只读，登录用户只能插入/删除自己的点赞。
+- `forum_reward_events`：论坛积分奖励记录（迁移 17），只允许安全定义函数与 service_role 访问；唯一键防重复，触发器负责首次发帖和收到的互动奖励，遵守每日次数上限与电池容量。
+- 迁移 17 还提供 `forum_update_post()`：只有帖子作者可以修改标题/正文，保存时清空旧译文和旧写作建议，并写入 `updated_at`。
+- 云迁移 9–17：`supabase-migration-9-daily-content.sql`、`-10-credits.sql`、`-11-soft-delete.sql`、`-12-article-level.sql`、`-13-admin-config.sql`、`-14-feedback.sql`、`-15-vocab.sql`、`-16-forum.sql`、`-17-forum-v2.sql`。
 - `app_config` 在迁移 14 增加 `feedback_bonus`（默认 5，0 表示关闭反馈奖励）。
 
 ## 同步规则
