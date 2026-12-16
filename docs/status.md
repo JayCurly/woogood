@@ -5,13 +5,13 @@
 
 ## 当前版本
 
-- 源码版本：`1.5.1-beta.13+44`（测试版：补全缺少篇目、外刊多源世界头条与去重、固定每日计划/FSRS 模式、任务完成感知提醒、每日话题中文翻译、回声月份显示）
-- 当前最新（Latest）：<https://github.com/JayCurly/woogood/releases/tag/v1.5.0>
-  （正式版，arm64 25.08 MB / armeabi-v7a 23.15 MB，versionCode 2031 / 1031）
+- 源码版本：`1.5.1+45`（正式版：补全缺少篇目、外刊多源世界头条与去重、固定每日计划/FSRS 模式、完成感知提醒、每日话题中文翻译、回声月份显示）
+- 当前最新（Latest）：<https://github.com/JayCurly/woogood/releases/tag/v1.5.1>
+  （正式版，arm64 25.71 MB / armeabi-v7a 23.79 MB，versionCode 2045 / 1045）
 - 当前测试版：<https://github.com/JayCurly/woogood/releases/tag/v1.5.1-beta.13>
   （Pre-release，arm64 25.71 MB / armeabi-v7a 23.79 MB，versionCode 2044 / 1044）
-- 上一测试版：`1.5.1-beta.12+43`
-- Windows：已构建 `app/build/windows/x64/runner/Release/Wengu.exe`（1.5.1-beta.13）
+- 上一正式版：`v1.5.0`；上一测试版：`1.5.1-beta.12+43`
+- Windows：已构建 `app/build/windows/x64/runner/Release/Wengu.exe`（1.5.1）
 - Edge Function：`free-generate` v19、`news-feed` v8、`forum-topic-auto` v3
 - 云端迁移：13 `admin-config`、14 `feedback`、15 `vocab`、16 `forum`、17 `forum-v2`、18 `nickname-unique`、19 `forum-topic`、20 `forum-topics-rewards`、21 `external-dedupe-topic-translations` 已执行；本地 schemaVersion 19
 - 签名：发布密钥 `CN=Wengu, OU=Personal, O=Wengu, L=Beijing, ST=Beijing, C=CN`
@@ -76,6 +76,13 @@
 - **多设备同步冲突（暂缓）**：同步是「先推后拉、后写覆盖」，且只在启动/切回前台/每 10 分钟同步；多设备交叉复习同一批词可能互相覆盖进度，手机 61 / 电脑 52 的情况已复现，用户决定先不管；以后改为拉取优先、按 `updated_at` 合并并进入练习页同步。
 
 ## 最近会话记录
+
+### 2026-12-17（v1.5.1 正式版：beta.13 晋升稳定版）
+
+- 版本号 `1.5.1+45`，包含 1.5.1-beta.13 的全部功能：发布者管理补全缺少篇目（自动识别新闻/栏目缺口）、外刊多源世界头条与原始素材去重、设置「固定每日计划（默认）/ FSRS 动态复习」与目标保持率通用说明、任务完成后提醒跳过/系统通知改排明天、每日话题中英文翻译、回声右上角月份显示为 `2026-12`。
+- 验证：`flutter analyze` 通过；`flutter test -j 1` 58 项全过；APK split arm64 26,955,539 bytes（25.71 MB，versionCode 2045）/ armeabi-v7a 24,947,029 bytes（23.79 MB，versionCode 1045）；Windows release 构建完成。
+- 发布 GitHub Release `v1.5.1`（非 draft、非 Pre-release、设为 Latest），上传固定文件名 `app-arm64-v8a-release.apk` 与 `app-armeabi-v7a-release.apk`；Latest 由 `v1.5.0` 更新为 `v1.5.1`。
+- 云端沿用 beta.13 部署：迁移 21 已执行；`news-feed` v8、`free-generate` v19、`forum-topic-auto` v3 已生效；现有 12-16/12-17 话题中文翻译已回填。
 
 ### 2026-12-17（1.5.1-beta.13：补全缺少篇目、外刊去重新规则、固定每日计划/FSRS 模式、完成感知提醒、话题中文翻译、回声月份显示）
 
