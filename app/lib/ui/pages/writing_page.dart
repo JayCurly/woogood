@@ -476,7 +476,21 @@ class _EssayCardState extends State<_EssayCard> {
                       title: lesson.topic,
                       subtitle: '写作范文 · ${lesson.wordCount} 词',
                       content: lesson.essay,
-                      extra: {'source': 'writing', 'promptCn': lesson.promptCn},
+                      extra: {
+                        'source': 'writing',
+                        'promptCn': lesson.promptCn,
+                        'essay': lesson.essay,
+                        'wordCount': lesson.wordCount,
+                        'phrases': [
+                          for (final phrase in lesson.phrases)
+                            {
+                              'en': phrase.english,
+                              'zh': phrase.chinese,
+                              'note': phrase.note,
+                            },
+                        ],
+                        'tips': List<String>.from(lesson.tips),
+                      },
                     ),
                   ),
                   IconButton(

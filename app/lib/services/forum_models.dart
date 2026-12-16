@@ -9,6 +9,7 @@ class ForumPost {
     required this.featured,
     required this.createdAt,
     this.featuredAt,
+    this.updatedAt,
     this.translation = '',
     this.likeCount = 0,
     this.commentCount = 0,
@@ -23,11 +24,14 @@ class ForumPost {
   final String month;
   final bool featured;
   final DateTime? featuredAt;
+  final DateTime? updatedAt;
   final String translation;
   final DateTime createdAt;
   final int likeCount;
   final int commentCount;
   final bool likedByMe;
+
+  bool get edited => updatedAt != null;
 
   factory ForumPost.fromMap(Map<String, dynamic> row) {
     return ForumPost(
@@ -41,6 +45,9 @@ class ForumPost {
       featuredAt: DateTime.tryParse(
         (row['featured_at'] ?? '').toString(),
       )?.toLocal(),
+      updatedAt: DateTime.tryParse(
+        (row['updated_at'] ?? '').toString(),
+      )?.toLocal(),
       translation: (row['translation'] ?? '').toString(),
       createdAt:
           DateTime.tryParse((row['created_at'] ?? '').toString())?.toLocal() ??
@@ -49,10 +56,13 @@ class ForumPost {
   }
 
   ForumPost copyWith({
+    String? title,
+    String? body,
     String? translation,
     bool? featured,
     DateTime? featuredAt,
     bool clearFeaturedAt = false,
+    DateTime? updatedAt,
     int? likeCount,
     int? commentCount,
     bool? likedByMe,
@@ -62,11 +72,12 @@ class ForumPost {
       id: id,
       userId: userId,
       nickname: nickname ?? this.nickname,
-      title: title,
-      body: body,
+      title: title ?? this.title,
+      body: body ?? this.body,
       month: month,
       featured: featured ?? this.featured,
       featuredAt: clearFeaturedAt ? null : (featuredAt ?? this.featuredAt),
+      updatedAt: updatedAt ?? this.updatedAt,
       translation: translation ?? this.translation,
       createdAt: createdAt,
       likeCount: likeCount ?? this.likeCount,
@@ -86,6 +97,8 @@ class ForumComment {
     required this.month,
     required this.createdAt,
     this.translation = '',
+    this.likeCount = 0,
+    this.likedByMe = false,
   });
 
   final String id;
@@ -96,6 +109,8 @@ class ForumComment {
   final String month;
   final String translation;
   final DateTime createdAt;
+  final int likeCount;
+  final bool likedByMe;
 
   factory ForumComment.fromMap(Map<String, dynamic> row) {
     return ForumComment(
@@ -112,7 +127,11 @@ class ForumComment {
     );
   }
 
-  ForumComment copyWith({String? translation}) {
+  ForumComment copyWith({
+    String? translation,
+    int? likeCount,
+    bool? likedByMe,
+  }) {
     return ForumComment(
       id: id,
       postId: postId,
@@ -122,6 +141,8 @@ class ForumComment {
       month: month,
       translation: translation ?? this.translation,
       createdAt: createdAt,
+      likeCount: likeCount ?? this.likeCount,
+      likedByMe: likedByMe ?? this.likedByMe,
     );
   }
 }

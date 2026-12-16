@@ -354,7 +354,8 @@ class _UsageHelpCard extends StatelessWidget {
               '免费积分',
               config.maxCredits <= 0
                   ? '免费积分暂时暂停发放；可在「练习与 AI」填写自己的 AI Key。'
-                  : '每天 ${config.dailyBase} 分，用满 15 分钟再 +${config.activeBonus}；阅读/写作 5 分，补词 1 分/词。',
+                  : '电池最多 ${config.batteryCap} 分：每天基础 ${config.dailyBase} 分，用满 15 分钟再 +${config.activeBonus}；'
+                        '发帖、收到互动和反馈可继续充电。阅读/写作 5 分，补词 1 分/词。',
             ),
             line('两个 Key', 'AI Key 和扇贝 Key 都只保存在本机。'),
             line('推荐搭配', '扇贝按词书背单词，温故只复习错词。'),

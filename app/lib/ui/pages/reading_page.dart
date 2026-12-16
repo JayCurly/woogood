@@ -12,6 +12,52 @@ import '../widgets/favorite_button.dart';
 import '../../services/exam_level.dart';
 import '../../services/reading_types.dart';
 
+/// 整套阅读题收藏：正文、翻译、词库、全部题目/选项/答案/依据/解析一次保存。
+FavoriteDraft _readingSetFavoriteDraft(
+  ReadingArticle article,
+  AppController controller,
+) {
+  final extras = parseArticleBody(article.body);
+  final articleLevel = articleLevelOf(article, controller.examLevel);
+  final typeLabel =
+      '${articleLevel.shortLabel} · ${readingTypeLabel(articleLevel, article.exerciseType)}';
+  return FavoriteDraft(
+    kind: FavoriteKind.question,
+    refId: 'set:${article.id}',
+    title: article.title,
+    subtitle: '$typeLabel · ${article.wordCount} 词 · 整套题',
+    content: extras.body,
+    extra: {
+      'source': 'reading_set',
+      'version': 2,
+      'articleId': article.id,
+      'title': article.title,
+      'subtitle': '$typeLabel · ${article.wordCount} 词',
+      'exerciseType': article.exerciseType.id,
+      'typeLabel': typeLabel,
+      'instructions': article.instructions,
+      'wordCount': article.wordCount,
+      'body': extras.body,
+      'bank': Map<String, String>.from(extras.bank),
+      'translations': List<String>.from(extras.translations),
+      'questions': [
+        for (final question in article.questions)
+          {
+            'id': question.id,
+            'orderIndex': question.orderIndex,
+            'type': question.type,
+            'stem': question.stem,
+            'options': List<String>.from(question.options),
+            'answerIndex': question.answerIndex,
+            'answerLetter': question.answerLetter,
+            'evidence': question.evidence,
+            'explanation': question.explanation,
+          },
+      ],
+    },
+  );
+}
+
 class ReadingPage extends StatefulWidget {
   const ReadingPage({super.key, required this.controller});
 
@@ -795,6 +841,7 @@ class _ArticlePaneState extends State<_ArticlePane> {
                     extra: {
                       'source': 'reading',
                       'instructions': article.instructions,
+                      'translations': List<String>.from(extras.translations),
                     },
                   ),
                 ),
@@ -935,6 +982,13 @@ class _QuestionPane extends StatelessWidget {
             Row(
               children: [
                 Text('答题', style: Theme.of(context).textTheme.titleMedium),
+                const SizedBox(width: 4),
+                FavoriteButton(
+                  controller: controller,
+                  showLabel: true,
+                  size: 19,
+                  draft: _readingSetFavoriteDraft(article, controller),
+                ),
                 const Spacer(),
                 if (finished)
                   Chip(
@@ -955,7 +1009,6 @@ class _QuestionPane extends StatelessWidget {
             if (article.exerciseType == ExerciseType.newType)
               _NewTypeQuestions(
                 article: article,
-                controller: controller,
                 answers: answers,
                 submitted: finished,
                 onSelect: onSelect,
@@ -965,7 +1018,6 @@ class _QuestionPane extends StatelessWidget {
                 _QuestionBlock(
                   index: index,
                   article: article,
-                  controller: controller,
                   question: article.questions[index],
                   selected: answers[index],
                   submitted: finished,
@@ -1013,14 +1065,12 @@ class _QuestionPane extends StatelessWidget {
 class _NewTypeQuestions extends StatelessWidget {
   const _NewTypeQuestions({
     required this.article,
-    required this.controller,
     required this.answers,
     required this.submitted,
     required this.onSelect,
   });
 
   final ReadingArticle article;
-  final AppController controller;
   final List<int?> answers;
   final bool submitted;
   final void Function(int index, int value) onSelect;
@@ -1097,32 +1147,6 @@ class _NewTypeQuestions extends StatelessWidget {
                         : context.appColors.danger,
                   ),
                 ],
-                FavoriteButton(
-                  controller: controller,
-                  draft: FavoriteDraft(
-                    kind: FavoriteKind.question,
-                    refId: article.questions[index].id,
-                    title: article.questions[index].stem,
-                    subtitle:
-                        '${article.title} · 答案 '
-                        '${article.questions[index].answerLetter}',
-                    content: [
-                      for (
-                        var i = 0;
-                        i < article.questions[index].options.length;
-                        i++
-                      )
-                        '${String.fromCharCode(65 + i)}. '
-                            '${article.questions[index].options[i]}',
-                    ].join('\n'),
-                    extra: {
-                      'answer': article.questions[index].answerLetter,
-                      'evidence': article.questions[index].evidence,
-                      'explanation': article.questions[index].explanation,
-                      'article': article.title,
-                    },
-                  ),
-                ),
               ],
             ),
           ),
@@ -1187,7 +1211,6 @@ class _QuestionBlock extends StatelessWidget {
   const _QuestionBlock({
     required this.index,
     required this.article,
-    required this.controller,
     required this.question,
     required this.selected,
     required this.submitted,
@@ -1197,7 +1220,6 @@ class _QuestionBlock extends StatelessWidget {
 
   final int index;
   final ReadingArticle article;
-  final AppController controller;
   final ReadingQuestion question;
   final int? selected;
   final bool submitted;
@@ -1222,28 +1244,6 @@ class _QuestionBlock extends StatelessWidget {
                     fontWeight: FontWeight.w600,
                     height: 1.4,
                   ),
-                ),
-              ),
-              FavoriteButton(
-                controller: controller,
-                draft: FavoriteDraft(
-                  kind: FavoriteKind.question,
-                  refId: question.id,
-                  title: question.stem.isEmpty
-                      ? '第 ${index + 1} 题'
-                      : question.stem,
-                  subtitle: '${article.title} · 答案 ${question.answerLetter}',
-                  content: [
-                    for (var i = 0; i < question.options.length; i++)
-                      '${String.fromCharCode(65 + i)}. ${question.options[i]}',
-                  ].join('\n'),
-                  extra: {
-                    'answer': question.answerLetter,
-                    'evidence': question.evidence,
-                    'explanation': question.explanation,
-                    'article': article.title,
-                    'type': question.type,
-                  },
                 ),
               ),
             ],

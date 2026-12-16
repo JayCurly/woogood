@@ -325,9 +325,14 @@ class _NavSlide extends StatelessWidget {
             detail: '每天 ${config.newsCount} 篇新闻$featureText，可离线查词、看译文',
           ),
           const _MiniRow(
+            icon: Icons.forum_outlined,
+            title: '回声',
+            detail: '纯文字英语论坛，可发帖、评论、AI 翻译和写作建议',
+          ),
+          const _MiniRow(
             icon: Icons.bookmark_border,
             title: '收藏',
-            detail: '单词、句子、文章、题目都存在这里',
+            detail: '在手机右上角的书签进入：单词、句子、文章、整套题目都在这里',
           ),
         ],
       ),
@@ -455,7 +460,8 @@ class _AiSlide extends StatelessWidget {
             title: '免费积分',
             detail: config.maxCredits <= 0
                 ? '免费积分暂时暂停发放，可以在设置里填写自己的 AI Key'
-                : '每天 ${config.dailyBase} 分，用满 15 分钟再 +${config.activeBonus}；'
+                : '电池最多 ${config.batteryCap} 分：每天基础 ${config.dailyBase} 分，'
+                      '用满 15 分钟再 +${config.activeBonus}；发帖和收到互动可继续充电；'
                       '阅读/写作 5 分，补词 1 分/词',
           ),
           const _MiniRow(

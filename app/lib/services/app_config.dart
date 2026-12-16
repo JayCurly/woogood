@@ -9,6 +9,10 @@ class AppConfig {
     this.activeBonus = 10,
     this.globalCap = 300,
     this.feedbackBonus = 5,
+    this.batteryCap = 30,
+    this.firstPostBonus = 10,
+    this.interactionBonus = 5,
+    this.interactionDailyLimit = 3,
   });
 
   final int newsCount;
@@ -18,9 +22,21 @@ class AppConfig {
   final int globalCap;
   final int feedbackBonus;
 
+  /// 单用户电池最大容量：所有渠道拿到的积分都不能让余额超过它。
+  final int batteryCap;
+
+  /// 每天首次发帖奖励积分。
+  final int firstPostBonus;
+
+  /// 帖子被赞/被评论、评论被赞时，内容作者每次获得的积分。
+  final int interactionBonus;
+
+  /// 每位用户每天最多领取几次互动奖励。
+  final int interactionDailyLimit;
+
   static const defaults = AppConfig();
 
-  int get maxCredits => dailyBase + activeBonus;
+  int get maxCredits => batteryCap;
 
   AppConfig copyWith({
     int? newsCount,
@@ -29,6 +45,10 @@ class AppConfig {
     int? activeBonus,
     int? globalCap,
     int? feedbackBonus,
+    int? batteryCap,
+    int? firstPostBonus,
+    int? interactionBonus,
+    int? interactionDailyLimit,
   }) {
     return AppConfig(
       newsCount: newsCount ?? this.newsCount,
@@ -37,6 +57,11 @@ class AppConfig {
       activeBonus: activeBonus ?? this.activeBonus,
       globalCap: globalCap ?? this.globalCap,
       feedbackBonus: feedbackBonus ?? this.feedbackBonus,
+      batteryCap: batteryCap ?? this.batteryCap,
+      firstPostBonus: firstPostBonus ?? this.firstPostBonus,
+      interactionBonus: interactionBonus ?? this.interactionBonus,
+      interactionDailyLimit:
+          interactionDailyLimit ?? this.interactionDailyLimit,
     );
   }
 
@@ -53,6 +78,10 @@ class AppConfig {
       activeBonus: read('active_bonus', 10),
       globalCap: read('global_cap', 300),
       feedbackBonus: read('feedback_bonus', 5),
+      batteryCap: read('battery_cap', 30),
+      firstPostBonus: read('first_post_bonus', 10),
+      interactionBonus: read('interaction_bonus', 5),
+      interactionDailyLimit: read('interaction_daily_limit', 3),
     );
   }
 
@@ -63,6 +92,10 @@ class AppConfig {
     'active_bonus': activeBonus,
     'global_cap': globalCap,
     'feedback_bonus': feedbackBonus,
+    'battery_cap': batteryCap,
+    'first_post_bonus': firstPostBonus,
+    'interaction_bonus': interactionBonus,
+    'interaction_daily_limit': interactionDailyLimit,
   };
 
   static Future<AppConfig> load() async {

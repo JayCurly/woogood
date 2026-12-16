@@ -25,6 +25,10 @@ class _PublisherAdminPageState extends State<PublisherAdminPage> {
   final _activeBonus = TextEditingController();
   final _globalCap = TextEditingController();
   final _feedbackBonus = TextEditingController();
+  final _batteryCap = TextEditingController();
+  final _firstPostBonus = TextEditingController();
+  final _interactionBonus = TextEditingController();
+  final _interactionDailyLimit = TextEditingController();
   var _loaded = false;
   var _saving = false;
 
@@ -54,6 +58,10 @@ class _PublisherAdminPageState extends State<PublisherAdminPage> {
     _activeBonus.text = '${config.activeBonus}';
     _globalCap.text = '${config.globalCap}';
     _feedbackBonus.text = '${config.feedbackBonus}';
+    _batteryCap.text = '${config.batteryCap}';
+    _firstPostBonus.text = '${config.firstPostBonus}';
+    _interactionBonus.text = '${config.interactionBonus}';
+    _interactionDailyLimit.text = '${config.interactionDailyLimit}';
   }
 
   @override
@@ -64,6 +72,10 @@ class _PublisherAdminPageState extends State<PublisherAdminPage> {
     _activeBonus.dispose();
     _globalCap.dispose();
     _feedbackBonus.dispose();
+    _batteryCap.dispose();
+    _firstPostBonus.dispose();
+    _interactionBonus.dispose();
+    _interactionDailyLimit.dispose();
     super.dispose();
   }
 
@@ -80,6 +92,10 @@ class _PublisherAdminPageState extends State<PublisherAdminPage> {
       activeBonus: _read(_activeBonus, 10).clamp(0, 100),
       globalCap: _read(_globalCap, 300).clamp(0, 5000),
       feedbackBonus: _read(_feedbackBonus, 5).clamp(0, 100),
+      batteryCap: _read(_batteryCap, 30).clamp(0, 500),
+      firstPostBonus: _read(_firstPostBonus, 10).clamp(0, 100),
+      interactionBonus: _read(_interactionBonus, 5).clamp(0, 100),
+      interactionDailyLimit: _read(_interactionDailyLimit, 3).clamp(0, 20),
     );
     setState(() => _saving = true);
     try {
@@ -303,13 +319,21 @@ class _PublisherAdminPageState extends State<PublisherAdminPage> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('免费积分参数', style: theme.textTheme.titleLarge),
+                          Text('免费积分与电池', style: theme.textTheme.titleLarge),
                           const SizedBox(height: 4),
                           Text(
-                            '改完当天立即生效：已发放的额度按新值调整，已用的不追回；如果新值低于已用，余额显示 0；活跃奖励和全局上限按新值发放/扣分。',
+                            '改完当天立即生效：电池容量是单用户余额上限，容量设 0 关闭免费积分。'
+                            '每日基础积分和活跃奖励是启动充电；反馈、首次发帖和收到互动是额外充电，'
+                            '电池满时不会溢出，花掉积分后有空位可以继续充到容量。'
+                            '已用的积分不追回；全局每日上限是所有用户当天合计最多消耗的数量。',
                             style: theme.textTheme.bodySmall,
                           ),
                           const SizedBox(height: 12),
+                          _NumberField(
+                            controller: _batteryCap,
+                            label: '每日积分电池容量（0–500，0 关闭免费积分）',
+                          ),
+                          const SizedBox(height: 10),
                           _NumberField(
                             controller: _dailyBase,
                             label: '每日基础积分（0–200）',
@@ -321,13 +345,28 @@ class _PublisherAdminPageState extends State<PublisherAdminPage> {
                           ),
                           const SizedBox(height: 10),
                           _NumberField(
-                            controller: _globalCap,
-                            label: '全局每日上限（0–5000）',
+                            controller: _feedbackBonus,
+                            label: '反馈奖励积分（0–100，每天最多 1 次）',
                           ),
                           const SizedBox(height: 10),
                           _NumberField(
-                            controller: _feedbackBonus,
-                            label: '反馈奖励积分（0–100，每天最多 1 次）',
+                            controller: _firstPostBonus,
+                            label: '每日首次发帖奖励（0–100，0 关闭）',
+                          ),
+                          const SizedBox(height: 10),
+                          _NumberField(
+                            controller: _interactionBonus,
+                            label: '收到互动奖励（0–100，帖子被赞/被评论、评论被赞）',
+                          ),
+                          const SizedBox(height: 10),
+                          _NumberField(
+                            controller: _interactionDailyLimit,
+                            label: '每人每天最多领取互动奖励次数（0–20）',
+                          ),
+                          const SizedBox(height: 10),
+                          _NumberField(
+                            controller: _globalCap,
+                            label: '全局每日消耗上限（0–5000）',
                           ),
                         ],
                       ),

@@ -18,19 +18,29 @@ const DAILY_ACTIVE = 10;
 const ACTIVE_SECONDS = 15 * 60;
 const GLOBAL_DAILY_CAP = 300;
 const FEEDBACK_BONUS = 5;
+const BATTERY_CAP = 30;
+const FIRST_POST_BONUS = 10;
+const INTERACTION_BONUS = 5;
+const INTERACTION_DAILY_LIMIT = 3;
 
 type CreditConfig = {
   dailyBase: number;
   activeBonus: number;
   globalCap: number;
   feedbackBonus: number;
+  batteryCap: number;
+  firstPostBonus: number;
+  interactionBonus: number;
+  interactionDailyLimit: number;
 };
 
 async function loadCreditConfig(admin: any): Promise<CreditConfig> {
   try {
     const { data } = await admin
       .from("app_config")
-      .select("daily_base, active_bonus, global_cap, feedback_bonus")
+      .select(
+        "daily_base, active_bonus, global_cap, feedback_bonus, battery_cap, first_post_bonus, interaction_bonus, interaction_daily_limit",
+      )
       .eq("id", "main")
       .maybeSingle();
     const num = (v: unknown, fallback: number) => {
@@ -42,6 +52,13 @@ async function loadCreditConfig(admin: any): Promise<CreditConfig> {
       activeBonus: num(data?.active_bonus, DAILY_ACTIVE),
       globalCap: num(data?.global_cap, GLOBAL_DAILY_CAP),
       feedbackBonus: num(data?.feedback_bonus, FEEDBACK_BONUS),
+      batteryCap: num(data?.battery_cap, BATTERY_CAP),
+      firstPostBonus: num(data?.first_post_bonus, FIRST_POST_BONUS),
+      interactionBonus: num(data?.interaction_bonus, INTERACTION_BONUS),
+      interactionDailyLimit: num(
+        data?.interaction_daily_limit,
+        INTERACTION_DAILY_LIMIT,
+      ),
     };
   } catch (_) {
     return {
@@ -49,6 +66,10 @@ async function loadCreditConfig(admin: any): Promise<CreditConfig> {
       activeBonus: DAILY_ACTIVE,
       globalCap: GLOBAL_DAILY_CAP,
       feedbackBonus: FEEDBACK_BONUS,
+      batteryCap: BATTERY_CAP,
+      firstPostBonus: FIRST_POST_BONUS,
+      interactionBonus: INTERACTION_BONUS,
+      interactionDailyLimit: INTERACTION_DAILY_LIMIT,
     };
   }
 }
@@ -117,12 +138,16 @@ Deno.serve(async (req) => {
   const action = String(body.action ?? "generate");
   const isPublisher = user.id === OWNER_UID;
   const creditConfig = await loadCreditConfig(admin);
-  const maxCredits = creditConfig.dailyBase + creditConfig.activeBonus;
+  const maxCredits = creditConfig.batteryCap;
   const cfgFields = {
     dailyBase: creditConfig.dailyBase,
     activeBonus: creditConfig.activeBonus,
     globalCap: creditConfig.globalCap,
     feedbackBonus: creditConfig.feedbackBonus,
+    batteryCap: creditConfig.batteryCap,
+    firstPostBonus: creditConfig.firstPostBonus,
+    interactionBonus: creditConfig.interactionBonus,
+    interactionDailyLimit: creditConfig.interactionDailyLimit,
   };
 
   async function ensureDay() {
@@ -133,15 +158,21 @@ Deno.serve(async (req) => {
       .eq("day", day)
       .maybeSingle();
     let row = data;
+    const cap = Math.max(0, creditConfig.batteryCap);
     if (!row) {
+      const base = Math.min(Math.max(0, creditConfig.dailyBase), cap);
       await admin.from("free_credits").upsert(
         {
           user_id: user!.id,
           day,
-          granted: creditConfig.dailyBase,
+          granted: base,
           used: 0,
           active_seconds: 0,
           active_granted: false,
+          bonus: 0,
+          opened: true,
+          base_granted: base,
+          active_amount: 0,
         },
         { onConflict: "user_id,day", ignoreDuplicates: true },
       );
@@ -154,19 +185,91 @@ Deno.serve(async (req) => {
       row = created;
     }
     if (row) {
-      // 发布者改了基础积分/活跃奖励时，当天立即按新值调整已发放额度；
-      // 反馈奖励单独记在 bonus 里，不会被这里重置掉。
-      const desired =
-        creditConfig.dailyBase +
-        (row.active_granted ? creditConfig.activeBonus : 0) +
-        (Number(row.bonus) || 0);
-      if (Number(row.granted) !== desired) {
+      const num = (v: unknown) => {
+        const n = Number(v);
+        return Number.isFinite(n) ? Math.floor(n) : 0;
+      };
+      let base = num(row.base_granted);
+      let activeAmount = num(row.active_amount);
+      let bonus = num(row.bonus);
+      const used = num(row.used);
+      const activeGranted = row.active_granted === true;
+      let opened = row.opened !== false;
+
+      // 兼容迁移前的旧数据：保证 granted = base + active + bonus。
+      if (base + activeAmount + bonus !== num(row.granted)) {
+        if (base === 0 && activeAmount === 0 && bonus === 0) {
+          base = num(row.granted);
+        } else if (base === 0) {
+          base = Math.max(num(row.granted) - bonus - activeAmount, 0);
+        } else {
+          bonus = Math.max(num(row.granted) - base - activeAmount, 0);
+        }
+      }
+
+      const targetBase =
+        cap <= 0 ? 0 : Math.min(Math.max(0, creditConfig.dailyBase), cap);
+      const targetActive = activeGranted
+        ? cap <= 0
+          ? 0
+          : Math.min(
+              Math.max(0, creditConfig.activeBonus),
+              Math.max(cap - targetBase, 0),
+            )
+        : 0;
+
+      // 发布者调整配置或调低容量时，已用的不追回，余额不超过容量。
+      if (base > targetBase) base = targetBase;
+      if (activeAmount > targetActive) activeAmount = targetActive;
+      let balance = base + activeAmount + bonus - used;
+      if (balance > cap) {
+        let excess = balance - cap;
+        const cutBonus = Math.min(bonus, excess);
+        bonus -= cutBonus;
+        excess -= cutBonus;
+        const cutActive = Math.min(activeAmount, excess);
+        activeAmount -= cutActive;
+        excess -= cutActive;
+        const cutBase = Math.min(base, excess);
+        base -= cutBase;
+      }
+
+      let room = Math.max(
+        cap - Math.max(base + activeAmount + bonus - used, 0),
+        0,
+      );
+      if (targetBase > base) {
+        const add = Math.min(targetBase - base, room);
+        base += add;
+        room -= add;
+      }
+      if (targetActive > activeAmount) {
+        const add = Math.min(targetActive - activeAmount, room);
+        activeAmount += add;
+        room -= add;
+      }
+      const granted = base + activeAmount + bonus;
+      const changed =
+        !opened ||
+        base !== num(row.base_granted) ||
+        activeAmount !== num(row.active_amount) ||
+        bonus !== num(row.bonus) ||
+        granted !== num(row.granted);
+      if (changed) {
+        const update = {
+          granted,
+          bonus,
+          base_granted: base,
+          active_amount: activeAmount,
+          opened: true,
+          updated_at: new Date().toISOString(),
+        };
         await admin
           .from("free_credits")
-          .update({ granted: desired, updated_at: new Date().toISOString() })
+          .update(update)
           .eq("user_id", user!.id)
           .eq("day", day);
-        row = { ...row, granted: desired };
+        row = { ...row, ...update };
       }
     }
     return row;
@@ -177,10 +280,12 @@ Deno.serve(async (req) => {
     if (isPublisher) {
       return reply({ credits: -1, granted: -1, used: 0, unlimited: true, max: maxCredits, ...cfgFields });
     }
+    const rowGranted = Number(row?.granted) || 0;
+    const rowUsed = Number(row?.used) || 0;
     return reply({
-      credits: Math.max((row?.granted ?? creditConfig.dailyBase) - (row?.used ?? 0), 0),
-      granted: row?.granted ?? creditConfig.dailyBase,
-      used: row?.used ?? 0,
+      credits: Math.max(Math.min(rowGranted - rowUsed, maxCredits), 0),
+      granted: rowGranted,
+      used: rowUsed,
       activeGranted: row?.active_granted ?? false,
       max: maxCredits,
       ...cfgFields,
@@ -194,7 +299,8 @@ Deno.serve(async (req) => {
     const { count, error } = await admin
       .from("free_credits")
       .select("user_id", { count: "exact", head: true })
-      .eq("day", day);
+      .eq("day", day)
+      .eq("opened", true);
     if (error) return reply({ error: error.message, code: "internal" }, 500);
     return reply({ count: Number(count) || 0, day });
   }
@@ -219,10 +325,16 @@ Deno.serve(async (req) => {
       .eq("user_id", user.id)
       .eq("day", day)
       .maybeSingle();
+    const updatedGranted = Number(updated?.granted ?? row.granted) || 0;
+    const updatedUsed = Number(updated?.used ?? row.used) || 0;
     return reply({
-      credits: Math.max(Number(credits) || 0, 0),
-      granted: updated?.granted ?? row.granted,
-      used: updated?.used ?? row.used,
+      credits: Math.max(
+        Math.min(Number(credits) || updatedGranted - updatedUsed, maxCredits),
+        0,
+      ),
+      granted: updatedGranted,
+      used: updatedUsed,
+      activeGranted: true,
       max: maxCredits,
       ...cfgFields,
     });
@@ -280,15 +392,20 @@ Deno.serve(async (req) => {
       } else {
         const row = await ensureDay();
         if (row) {
-          const { error: rewardError } = await admin.rpc("free_credits_reward", {
-            p_user: user.id,
-            p_day: day,
-            p_amount: bonus,
-          });
+          const { data: added, error: rewardError } = await admin.rpc(
+            "free_credits_reward",
+            {
+              p_user: user.id,
+              p_day: day,
+              p_amount: bonus,
+            },
+          );
           if (rewardError) {
             console.error(`发放反馈奖励失败：${rewardError.message}`);
           } else {
-            rewarded = bonus;
+            // free_credits_reward 返回实际充入电池的分数（电池满时可能为 0），
+            // 但反馈每天只奖励一次，所以无论是否溢出都标记这次奖励已处理。
+            rewarded = Math.max(Number(added) || 0, 0);
             await admin
               .from("user_feedback")
               .update({ rewarded: bonus })

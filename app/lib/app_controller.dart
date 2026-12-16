@@ -371,8 +371,62 @@ class AppController extends ChangeNotifier {
       ),
     );
     await _refreshFavorites();
+    await refreshFreeCredits();
     notifyListeners();
     return post;
+  }
+
+  Future<ForumPost> updateForumPost({
+    required ForumPost post,
+    required String title,
+    required String body,
+  }) async {
+    if (!signedIn) throw GenerationException('登录后才能编辑帖子。');
+    final uid = accountUserId;
+    if (uid == null || uid != post.userId) {
+      throw GenerationException('只能编辑自己的帖子。');
+    }
+    final t = title.trim();
+    final b = body.trim();
+    if (t.isEmpty) throw GenerationException('标题不能为空。');
+    if (t.length > 60) throw GenerationException('标题控制在 60 字以内。');
+    if (b.isEmpty) throw GenerationException('正文不能为空。');
+    if (b.length > 1000) throw GenerationException('正文控制在 1000 字以内。');
+    await CloudConfig.initializeClient();
+    final result = await CloudConfig.client.rpc(
+      'forum_update_post',
+      params: {'p_post_id': post.id, 'p_title': t, 'p_body': b},
+    );
+    final updatedAt =
+        DateTime.tryParse((result ?? '').toString())?.toLocal() ??
+        DateTime.now();
+    final updated = post.copyWith(
+      title: t,
+      body: b,
+      translation: '',
+      updatedAt: updatedAt,
+    );
+    // 作者自己的收藏快照跟着更新；旧译文和旧写作建议已失效。
+    if (isFavorite(FavoriteKind.article, 'forum:${post.id}')) {
+      await _favoritesRepo.add(
+        FavoriteDraft(
+          kind: FavoriteKind.article,
+          refId: 'forum:${post.id}',
+          title: updated.title,
+          subtitle: '回声 · ${updated.nickname}',
+          content: updated.body,
+          extra: {
+            'source': 'forum',
+            'postId': updated.id,
+            'month': updated.month,
+            'nickname': updated.nickname,
+          },
+        ),
+      );
+      await _refreshFavorites();
+    }
+    notifyListeners();
+    return updated;
   }
 
   Future<void> deleteForumPost(String id) async {
@@ -387,9 +441,31 @@ class AppController extends ChangeNotifier {
         .select()
         .eq('post_id', postId)
         .order('created_at', ascending: true);
+    final rows = (response as List).cast<Map<String, dynamic>>();
+    if (rows.isEmpty) return const [];
+    final ids = {for (final row in rows) (row['id'] ?? '').toString()};
+    final likeCounts = <String, int>{};
+    final likedByMe = <String>{};
+    final uid = accountUserId;
+    try {
+      final likesRes = await CloudConfig.client
+          .from('forum_comment_likes')
+          .select('comment_id, user_id');
+      for (final like in (likesRes as List).cast<Map<String, dynamic>>()) {
+        final cid = (like['comment_id'] ?? '').toString();
+        if (!ids.contains(cid)) continue;
+        likeCounts[cid] = (likeCounts[cid] ?? 0) + 1;
+        if (uid != null && like['user_id'] == uid) likedByMe.add(cid);
+      }
+    } catch (error) {
+      debugPrint('读取评论点赞失败：$error');
+    }
     return [
-      for (final row in (response as List).cast<Map<String, dynamic>>())
-        ForumComment.fromMap(row),
+      for (final row in rows)
+        ForumComment.fromMap(row).copyWith(
+          likeCount: likeCounts[row['id']] ?? 0,
+          likedByMe: likedByMe.contains(row['id']),
+        ),
     ];
   }
 
@@ -454,6 +530,42 @@ class AppController extends ChangeNotifier {
         .from('forum_likes')
         .select('post_id, user_id')
         .eq('post_id', postId);
+    final list = (rows as List).cast<Map<String, dynamic>>();
+    return (
+      count: list.length,
+      liked: list.any((row) => row['user_id'] == uid),
+    );
+  }
+
+  Future<({int count, bool liked})> toggleForumCommentLike(
+    String commentId,
+  ) async {
+    if (!signedIn) throw GenerationException('登录后才能点赞。');
+    final uid = accountUserId;
+    if (uid == null) throw GenerationException('登录状态失效，请重新登录。');
+    await CloudConfig.initializeClient();
+    final existing = await CloudConfig.client
+        .from('forum_comment_likes')
+        .select('comment_id')
+        .eq('comment_id', commentId)
+        .eq('user_id', uid)
+        .maybeSingle();
+    if (existing == null) {
+      await CloudConfig.client.from('forum_comment_likes').insert({
+        'comment_id': commentId,
+        'user_id': uid,
+      });
+    } else {
+      await CloudConfig.client
+          .from('forum_comment_likes')
+          .delete()
+          .eq('comment_id', commentId)
+          .eq('user_id', uid);
+    }
+    final rows = await CloudConfig.client
+        .from('forum_comment_likes')
+        .select('comment_id, user_id')
+        .eq('comment_id', commentId);
     final list = (rows as List).cast<Map<String, dynamic>>();
     return (
       count: list.length,
@@ -1286,10 +1398,18 @@ class AppController extends ChangeNotifier {
     final activeBonus = data['activeBonus'];
     final globalCap = data['globalCap'];
     final feedbackBonus = data['feedbackBonus'];
+    final batteryCap = data['batteryCap'];
+    final firstPostBonus = data['firstPostBonus'];
+    final interactionBonus = data['interactionBonus'];
+    final interactionDailyLimit = data['interactionDailyLimit'];
     if (dailyBase is! num &&
         activeBonus is! num &&
         globalCap is! num &&
-        feedbackBonus is! num) {
+        feedbackBonus is! num &&
+        batteryCap is! num &&
+        firstPostBonus is! num &&
+        interactionBonus is! num &&
+        interactionDailyLimit is! num) {
       return;
     }
     _appConfig = _appConfig.copyWith(
@@ -1297,6 +1417,12 @@ class AppController extends ChangeNotifier {
       activeBonus: activeBonus is num ? activeBonus.toInt() : null,
       globalCap: globalCap is num ? globalCap.toInt() : null,
       feedbackBonus: feedbackBonus is num ? feedbackBonus.toInt() : null,
+      batteryCap: batteryCap is num ? batteryCap.toInt() : null,
+      firstPostBonus: firstPostBonus is num ? firstPostBonus.toInt() : null,
+      interactionBonus: interactionBonus is num ? interactionBonus.toInt() : null,
+      interactionDailyLimit: interactionDailyLimit is num
+          ? interactionDailyLimit.toInt()
+          : null,
     );
   }
 

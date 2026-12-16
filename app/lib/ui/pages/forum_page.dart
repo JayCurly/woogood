@@ -4,6 +4,8 @@ import '../../app_controller.dart';
 import '../../data/favorites_repository.dart';
 import '../../services/forum_models.dart';
 import '../theme/app_spacing.dart';
+import 'favorite_reader_page.dart';
+import 'forum_editor_page.dart';
 
 String _formatTime(DateTime value) {
   String two(int v) => v.toString().padLeft(2, '0');
@@ -38,6 +40,8 @@ FavoriteDraft _forumFavoriteDraft(ForumPost post, {String feedback = ''}) {
   );
 }
 
+enum _ForumFilter { latest, featured, favorites }
+
 /// 回声 · Echo 论坛列表页。
 class ForumPage extends StatefulWidget {
   const ForumPage({super.key, required this.controller});
@@ -49,7 +53,7 @@ class ForumPage extends StatefulWidget {
 }
 
 class _ForumPageState extends State<ForumPage> {
-  var _featuredOnly = false;
+  _ForumFilter _filter = _ForumFilter.latest;
   var _loading = true;
   String? _error;
   List<ForumPost> _posts = const [];
@@ -74,9 +78,18 @@ class _ForumPageState extends State<ForumPage> {
         _error = null;
       });
     }
+    if (_filter == _ForumFilter.favorites) {
+      if (mounted) {
+        setState(() {
+          _posts = const [];
+          _loading = false;
+        });
+      }
+      return;
+    }
     try {
       final posts = await widget.controller.loadForumPosts(
-        featuredOnly: _featuredOnly,
+        featuredOnly: _filter == _ForumFilter.featured,
       );
       if (!mounted) return;
       setState(() {
@@ -89,6 +102,24 @@ class _ForumPageState extends State<ForumPage> {
         _loading = false;
         _error = '$error';
       });
+    }
+  }
+
+  void _selectFilter(_ForumFilter filter) {
+    if (filter == _filter) return;
+    if (filter == _ForumFilter.favorites && !widget.controller.signedIn) {
+      _loginHint(context, '查看收藏的帖子');
+      return;
+    }
+    setState(() => _filter = filter);
+    if (filter == _ForumFilter.favorites) {
+      setState(() {
+        _posts = const [];
+        _loading = false;
+        _error = null;
+      });
+    } else {
+      _load();
     }
   }
 
@@ -167,111 +198,16 @@ class _ForumPageState extends State<ForumPage> {
       ).showSnackBar(const SnackBar(content: Text('读取昵称失败，请检查网络后再试。')));
       return;
     }
-    final title = TextEditingController();
-    final body = TextEditingController();
-    String? error;
-    var sending = false;
-    ForumPost? createdPost;
-    final created = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (dialogContext, setDialogState) => AlertDialog(
-          title: const Text('发新帖'),
-          content: SizedBox(
-            width: 520,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                TextField(
-                  controller: title,
-                  maxLength: 60,
-                  decoration: const InputDecoration(
-                    labelText: '标题',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: body,
-                  minLines: 5,
-                  maxLines: 8,
-                  maxLength: 1000,
-                  decoration: const InputDecoration(
-                    labelText: '正文（Try in English）',
-                    border: OutlineInputBorder(),
-                    alignLabelWithHint: true,
-                  ),
-                ),
-                Text(
-                  '用 ${controller.forumNickname ?? nickname} 发布；发布后会自动保存到「收藏 → 文章」，月度清零也不会丢。',
-                  style: Theme.of(dialogContext).textTheme.bodySmall,
-                ),
-                if (error != null) ...[
-                  const SizedBox(height: 6),
-                  Text(
-                    error!,
-                    style: TextStyle(
-                      color: Theme.of(dialogContext).colorScheme.error,
-                      fontSize: 12,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: sending ? null : () => Navigator.of(dialogContext).pop(),
-              child: const Text('取消'),
-            ),
-            FilledButton(
-              onPressed: sending
-                  ? null
-                  : () async {
-                      if (title.text.trim().isEmpty ||
-                          body.text.trim().isEmpty) {
-                        setDialogState(() => error = '标题和正文都要写一点');
-                        return;
-                      }
-                      setDialogState(() {
-                        sending = true;
-                        error = null;
-                      });
-                      try {
-                        createdPost = await controller.createForumPost(
-                          title: title.text,
-                          body: body.text,
-                        );
-                        if (dialogContext.mounted) {
-                          Navigator.of(dialogContext).pop(true);
-                        }
-                      } catch (e) {
-                        if (dialogContext.mounted) {
-                          setDialogState(() {
-                            sending = false;
-                            error = '$e';
-                          });
-                        }
-                      }
-                    },
-              child: Text(sending ? '发布中…' : '发布'),
-            ),
-          ],
-        ),
+    final created = await Navigator.of(context).push<ForumPost>(
+      MaterialPageRoute<ForumPost>(
+        builder: (_) => ForumPostEditorPage(controller: controller),
       ),
     );
-    title.dispose();
-    body.dispose();
-    if (created == true && mounted) {
+    if (created != null && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('已发布，并自动保存到「收藏 → 文章」')),
       );
-      if (createdPost != null) {
-        _openPost(createdPost!);
-      } else {
-        await _load();
-      }
+      _openPost(created);
     }
   }
 
@@ -357,28 +293,29 @@ class _ForumPageState extends State<ForumPage> {
                     children: [
                       ChoiceChip(
                         label: const Text('最新'),
-                        selected: !_featuredOnly,
-                        onSelected: (_) {
-                          if (_featuredOnly) {
-                            setState(() => _featuredOnly = false);
-                            _load();
-                          }
-                        },
+                        selected: _filter == _ForumFilter.latest,
+                        onSelected: (_) =>
+                            _selectFilter(_ForumFilter.latest),
                       ),
                       const SizedBox(width: 8),
                       ChoiceChip(
                         label: const Text('精华'),
-                        selected: _featuredOnly,
-                        onSelected: (_) {
-                          if (!_featuredOnly) {
-                            setState(() => _featuredOnly = true);
-                            _load();
-                          }
-                        },
+                        selected: _filter == _ForumFilter.featured,
+                        onSelected: (_) =>
+                            _selectFilter(_ForumFilter.featured),
+                      ),
+                      const SizedBox(width: 8),
+                      ChoiceChip(
+                        label: const Text('收藏'),
+                        selected: _filter == _ForumFilter.favorites,
+                        onSelected: (_) =>
+                            _selectFilter(_ForumFilter.favorites),
                       ),
                       const Spacer(),
                       Text(
-                        _featuredOnly
+                        _filter == _ForumFilter.favorites
+                            ? '我的收藏'
+                            : _filter == _ForumFilter.featured
                             ? '永久保留'
                             : '本月 ${controller.forumCurrentMonth}',
                         style: theme.textTheme.bodySmall,
@@ -391,7 +328,9 @@ class _ForumPageState extends State<ForumPage> {
             Expanded(
               child: RefreshIndicator(
                 onRefresh: _load,
-                child: _loading
+                child: _filter == _ForumFilter.favorites
+                    ? _buildFavoritePosts(controller, theme)
+                    : _loading
                     ? const Center(child: CircularProgressIndicator())
                     : _error != null
                     ? ListView(
@@ -422,7 +361,7 @@ class _ForumPageState extends State<ForumPage> {
                           Padding(
                             padding: const EdgeInsets.symmetric(vertical: 60),
                             child: Text(
-                              _featuredOnly
+                              _filter == _ForumFilter.featured
                                   ? '还没有精华帖。'
                                   : '这个月还没有人发帖，来写第一条吧。',
                               textAlign: TextAlign.center,
@@ -452,6 +391,109 @@ class _ForumPageState extends State<ForumPage> {
               ),
             ),
           ],
+        );
+      },
+    );
+  }
+
+  Widget _buildFavoritePosts(AppController controller, ThemeData theme) {
+    final items = controller.favorites
+        .where(
+          (item) =>
+              item.kind == FavoriteKind.article &&
+              (item.extra['source'] ?? '').toString() == 'forum',
+        )
+        .toList();
+    if (items.isEmpty) {
+      return ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 60),
+            child: Text(
+              '还没有收藏帖子。去「最新」或「精华」里点开帖子收藏吧。',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyMedium,
+            ),
+          ),
+        ],
+      );
+    }
+    final scheme = theme.colorScheme;
+    final marker = '\n\n${AppController.forumFeedbackHeader}\n';
+    return ListView.separated(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.page,
+        8,
+        AppSpacing.page,
+        AppSpacing.page,
+      ),
+      itemCount: items.length,
+      separatorBuilder: (_, _) => const SizedBox(height: 10),
+      itemBuilder: (context, index) {
+        final item = items[index];
+        final body = item.content.contains(marker)
+            ? item.content.substring(0, item.content.indexOf(marker))
+            : item.content;
+        return Card(
+          margin: EdgeInsets.zero,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => FavoriteReaderPage(
+                  controller: controller,
+                  item: item,
+                ),
+              ),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.card),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          item.title,
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Icon(
+                        Icons.bookmark,
+                        size: 17,
+                        color: scheme.primary,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '${item.subtitle.isNotEmpty ? item.subtitle : '回声帖子'} · 收藏快照',
+                    style: theme.textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    body,
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodyMedium?.copyWith(height: 1.5),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    '点击查看全文',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: scheme.primary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
         );
       },
     );
@@ -521,7 +563,8 @@ class _ForumPostCard extends StatelessWidget {
               ),
               const SizedBox(height: 4),
               Text(
-                '${post.nickname} · ${_formatTime(post.createdAt)}',
+                '${post.nickname} · ${_formatTime(post.createdAt)}'
+                '${post.edited ? ' · 已编辑' : ''}',
                 style: theme.textTheme.bodySmall,
               ),
               const SizedBox(height: 8),
@@ -607,6 +650,8 @@ class _ForumPostDetailPageState extends State<ForumPostDetailPage> {
   String? _myFeedback;
   var _loadingFeedback = false;
   var _requestingFeedback = false;
+  var _feedbackExpanded = true;
+  final Set<String> _likingComments = <String>{};
 
   bool get _isOwner =>
       widget.controller.signedIn &&
@@ -764,6 +809,60 @@ class _ForumPostDetailPageState extends State<ForumPostDetailPage> {
       ).showSnackBar(SnackBar(content: Text('翻译失败：$error')));
     } finally {
       if (mounted) setState(() => _translatingPost = false);
+    }
+  }
+
+  Future<void> _openEdit() async {
+    final feedback = _myFeedback;
+    final updated = await Navigator.of(context).push<ForumPost>(
+      MaterialPageRoute<ForumPost>(
+        builder: (_) => ForumPostEditorPage(
+          controller: widget.controller,
+          post: _post,
+          initialFeedback: feedback,
+        ),
+      ),
+    );
+    if (updated == null || !mounted) return;
+    setState(() {
+      _post = updated;
+      _myFeedback = null;
+      _showPostTranslation = false;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('已保存；旧译文和 AI 写作建议已清空，可以重新生成')),
+    );
+  }
+
+  Future<void> _toggleCommentLike(ForumComment comment) async {
+    if (!widget.controller.signedIn) {
+      _loginHint(context, '点赞');
+      return;
+    }
+    if (_likingComments.contains(comment.id)) return;
+    setState(() => _likingComments.add(comment.id));
+    try {
+      final result = await widget.controller.toggleForumCommentLike(comment.id);
+      if (!mounted) return;
+      setState(() {
+        _comments = [
+          for (final item in _comments)
+            if (item.id == comment.id)
+              item.copyWith(
+                likeCount: result.count,
+                likedByMe: result.liked,
+              )
+            else
+              item,
+        ];
+      });
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('点赞失败：$error')));
+    } finally {
+      if (mounted) setState(() => _likingComments.remove(comment.id));
     }
   }
 
@@ -938,10 +1037,13 @@ class _ForumPostDetailPageState extends State<ForumPostDetailPage> {
             PopupMenuButton<String>(
               tooltip: '管理帖子',
               onSelected: (value) {
+                if (value == 'edit') _openEdit();
                 if (value == 'featured') _toggleFeatured();
                 if (value == 'delete') _deletePost();
               },
               itemBuilder: (context) => [
+                if (_isOwnPost)
+                  const PopupMenuItem(value: 'edit', child: Text('编辑帖子')),
                 if (_isOwner)
                   PopupMenuItem(
                     value: 'featured',
@@ -998,7 +1100,8 @@ class _ForumPostDetailPageState extends State<ForumPostDetailPage> {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    '${_post.nickname} · ${_formatTime(_post.createdAt)}',
+                    '${_post.nickname} · ${_formatTime(_post.createdAt)}'
+                    '${_post.edited ? ' · 已编辑' : ''}',
                     style: theme.textTheme.bodySmall,
                   ),
                   const SizedBox(height: 16),
@@ -1048,77 +1151,6 @@ class _ForumPostDetailPageState extends State<ForumPostDetailPage> {
                       ),
                     ],
                   ),
-                  if (_isOwnPost) ...[
-                    const SizedBox(height: 4),
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: scheme.secondaryContainer.withValues(alpha: 0.35),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Icon(
-                                Icons.auto_awesome_outlined,
-                                size: 18,
-                                color: scheme.primary,
-                              ),
-                              const SizedBox(width: 6),
-                              Expanded(
-                                child: Text(
-                                  'AI 写作建议（仅自己可见）',
-                                  style: theme.textTheme.titleSmall?.copyWith(
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ),
-                              if (_myFeedback == null)
-                                FilledButton.tonal(
-                                  onPressed: _requestingFeedback
-                                      ? null
-                                      : _requestFeedback,
-                                  style: FilledButton.styleFrom(
-                                    visualDensity: VisualDensity.compact,
-                                  ),
-                                  child: Text(
-                                    _requestingFeedback ? '分析中…' : '生成建议',
-                                  ),
-                                ),
-                            ],
-                          ),
-                          if (_loadingFeedback)
-                            const Padding(
-                              padding: EdgeInsets.only(top: 10),
-                              child: LinearProgressIndicator(minHeight: 2),
-                            )
-                          else if (_myFeedback == null)
-                            Padding(
-                              padding: const EdgeInsets.only(top: 6),
-                              child: Text(
-                                '让 AI 检查语法、用词和表达，给出更好的写法；首次生成消耗 2 积分，只有你自己能看到。',
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  height: 1.45,
-                                ),
-                              ),
-                            )
-                          else
-                            Padding(
-                              padding: const EdgeInsets.only(top: 8),
-                              child: SelectableText(
-                                _myFeedback!,
-                                style: theme.textTheme.bodyMedium?.copyWith(
-                                  height: 1.55,
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ],
                   if (_post.translation.isNotEmpty && _showPostTranslation)
                     Container(
                       margin: const EdgeInsets.only(top: 4, bottom: 8),
@@ -1147,6 +1179,91 @@ class _ForumPostDetailPageState extends State<ForumPostDetailPage> {
                         ],
                       ),
                     ),
+                  if (_isOwnPost) ...[
+                    const SizedBox(height: 4),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: scheme.secondaryContainer.withValues(alpha: 0.35),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(
+                                Icons.auto_awesome_outlined,
+                                size: 18,
+                                color: scheme.primary,
+                              ),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  'AI 写作建议（仅自己可见）',
+                                  style: theme.textTheme.titleSmall?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                              if (_feedbackExpanded && _myFeedback == null)
+                                FilledButton.tonal(
+                                  onPressed: _requestingFeedback
+                                      ? null
+                                      : _requestFeedback,
+                                  style: FilledButton.styleFrom(
+                                    visualDensity: VisualDensity.compact,
+                                  ),
+                                  child: Text(
+                                    _requestingFeedback ? '分析中…' : '生成建议',
+                                  ),
+                                ),
+                              IconButton(
+                                tooltip: _feedbackExpanded ? '收起' : '展开',
+                                visualDensity: VisualDensity.compact,
+                                onPressed: () => setState(
+                                  () => _feedbackExpanded = !_feedbackExpanded,
+                                ),
+                                icon: Icon(
+                                  _feedbackExpanded
+                                      ? Icons.expand_less
+                                      : Icons.expand_more,
+                                ),
+                              ),
+                            ],
+                          ),
+                          if (_feedbackExpanded) ...[
+                            if (_loadingFeedback)
+                              const Padding(
+                                padding: EdgeInsets.only(top: 10),
+                                child: LinearProgressIndicator(minHeight: 2),
+                              )
+                            else if (_myFeedback == null)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 6),
+                                child: Text(
+                                  '让 AI 检查语法、用词和表达，给出更好的写法；首次生成消耗 2 积分，只有你自己能看到。',
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    height: 1.45,
+                                  ),
+                                ),
+                              )
+                            else
+                              Padding(
+                                padding: const EdgeInsets.only(top: 8),
+                                child: SelectableText(
+                                  _myFeedback!,
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    height: 1.55,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
                   const Divider(height: 28),
                   Text(
                     '评论 ${_comments.length}',
@@ -1176,6 +1293,8 @@ class _ForumPostDetailPageState extends State<ForumPostDetailPage> {
                         translating: _translatingComments.contains(
                           comment.id,
                         ),
+                        liking: _likingComments.contains(comment.id),
+                        onLike: () => _toggleCommentLike(comment),
                         onTranslate: () => _translateComment(comment),
                         onDelete: () => _deleteComment(comment),
                       ),
@@ -1224,6 +1343,8 @@ class _CommentCard extends StatelessWidget {
     required this.comment,
     required this.canDelete,
     required this.translating,
+    required this.liking,
+    required this.onLike,
     required this.onTranslate,
     required this.onDelete,
   });
@@ -1231,6 +1352,8 @@ class _CommentCard extends StatelessWidget {
   final ForumComment comment;
   final bool canDelete;
   final bool translating;
+  final bool liking;
+  final VoidCallback onLike;
   final VoidCallback onTranslate;
   final VoidCallback onDelete;
 
@@ -1248,39 +1371,9 @@ class _CommentCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  '${comment.nickname} · ${_formatTime(comment.createdAt)}',
-                  style: theme.textTheme.bodySmall,
-                ),
-              ),
-              if (comment.translation.isEmpty)
-                TextButton(
-                  onPressed: translating ? null : onTranslate,
-                  style: TextButton.styleFrom(
-                    visualDensity: VisualDensity.compact,
-                    minimumSize: const Size(0, 26),
-                    padding: const EdgeInsets.symmetric(horizontal: 6),
-                  ),
-                  child: Text(
-                    translating ? '翻译中…' : '译',
-                    style: const TextStyle(fontSize: 12),
-                  ),
-                ),
-              if (canDelete)
-                IconButton(
-                  tooltip: '删除评论',
-                  visualDensity: VisualDensity.compact,
-                  onPressed: onDelete,
-                  icon: Icon(
-                    Icons.delete_outline,
-                    size: 16,
-                    color: scheme.error,
-                  ),
-                ),
-            ],
+          Text(
+            '${comment.nickname} · ${_formatTime(comment.createdAt)}',
+            style: theme.textTheme.bodySmall,
           ),
           const SizedBox(height: 4),
           SelectableText(
@@ -1302,6 +1395,53 @@ class _CommentCard extends StatelessWidget {
               ),
             ),
           ],
+          const SizedBox(height: 2),
+          Row(
+            children: [
+              TextButton.icon(
+                onPressed: liking ? null : onLike,
+                style: TextButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  minimumSize: const Size(0, 28),
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                ),
+                icon: Icon(
+                  comment.likedByMe ? Icons.favorite : Icons.favorite_border,
+                  size: 15,
+                  color: comment.likedByMe ? scheme.error : null,
+                ),
+                label: Text(
+                  '赞 ${comment.likeCount}',
+                  style: const TextStyle(fontSize: 12),
+                ),
+              ),
+              const Spacer(),
+              if (comment.translation.isEmpty)
+                TextButton(
+                  onPressed: translating ? null : onTranslate,
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    minimumSize: const Size(0, 28),
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                  ),
+                  child: Text(
+                    translating ? '翻译中…' : '译',
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                ),
+              if (canDelete)
+                IconButton(
+                  tooltip: '删除评论',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: onDelete,
+                  icon: Icon(
+                    Icons.delete_outline,
+                    size: 16,
+                    color: scheme.error,
+                  ),
+                ),
+            ],
+          ),
         ],
       ),
     );

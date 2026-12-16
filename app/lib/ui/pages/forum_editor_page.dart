@@ -1,0 +1,267 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../app_controller.dart';
+import '../../services/forum_models.dart';
+import '../theme/app_spacing.dart';
+
+/// 发帖 / 编辑帖子完整页面，不再挤在弹窗里。
+class ForumPostEditorPage extends StatefulWidget {
+  const ForumPostEditorPage({
+    super.key,
+    required this.controller,
+    this.post,
+    this.initialFeedback,
+  });
+
+  final AppController controller;
+
+  /// 为空表示发新帖；不为空表示编辑自己的帖子。
+  final ForumPost? post;
+
+  /// 编辑时可先参考上次的 AI 写作建议；保存后旧建议会失效。
+  final String? initialFeedback;
+
+  @override
+  State<ForumPostEditorPage> createState() => _ForumPostEditorPageState();
+}
+
+class _ForumPostEditorPageState extends State<ForumPostEditorPage> {
+  late final TextEditingController _title;
+  late final TextEditingController _body;
+  var _saving = false;
+  String? _error;
+  var _feedbackExpanded = true;
+
+  bool get _editing => widget.post != null;
+
+  @override
+  void initState() {
+    super.initState();
+    _title = TextEditingController(text: widget.post?.title ?? '');
+    _body = TextEditingController(text: widget.post?.body ?? '');
+    if (widget.controller.signedIn && widget.controller.forumNickname == null) {
+      widget.controller.loadForumNickname();
+    }
+  }
+
+  @override
+  void dispose() {
+    _title.dispose();
+    _body.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (_saving) return;
+    final title = _title.text.trim();
+    final body = _body.text.trim();
+    if (title.isEmpty || body.isEmpty) {
+      setState(() => _error = '标题和正文都要写一点');
+      return;
+    }
+    if (title.length > 60) {
+      setState(() => _error = '标题控制在 60 字以内');
+      return;
+    }
+    if (body.length > 1000) {
+      setState(() => _error = '正文控制在 1000 字以内');
+      return;
+    }
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      final ForumPost result;
+      if (_editing) {
+        result = await widget.controller.updateForumPost(
+          post: widget.post!,
+          title: title,
+          body: body,
+        );
+      } else {
+        result = await widget.controller.createForumPost(
+          title: title,
+          body: body,
+        );
+      }
+      if (!mounted) return;
+      Navigator.of(context).pop(result);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _error = '$error';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final nickname = widget.controller.forumNickname ?? '你的昵称';
+    final feedback = widget.initialFeedback?.trim() ?? '';
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(_editing ? '编辑帖子' : '发新帖'),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: FilledButton.icon(
+              onPressed: _saving ? null : _submit,
+              icon: _saving
+                  ? const SizedBox(
+                      width: 14,
+                      height: 14,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : Icon(_editing ? Icons.save_outlined : Icons.send, size: 17),
+              label: Text(
+                _saving ? '保存中…' : (_editing ? '保存' : '发布'),
+              ),
+            ),
+          ),
+        ],
+      ),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 820),
+          child: ListView(
+            padding: const EdgeInsets.all(AppSpacing.page),
+            children: [
+              TextField(
+                controller: _title,
+                maxLength: 60,
+                textInputAction: TextInputAction.next,
+                decoration: const InputDecoration(
+                  labelText: '标题',
+                  hintText: '一句话说清楚你想聊什么',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _body,
+                minLines: 12,
+                maxLines: 24,
+                maxLength: 1000,
+                keyboardType: TextInputType.multiline,
+                decoration: const InputDecoration(
+                  labelText: '正文（Try in English）',
+                  hintText: '写下你的想法，发布后还可以随时回来编辑。',
+                  border: OutlineInputBorder(),
+                  alignLabelWithHint: true,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                _editing
+                    ? '保存后所有译文和旧 AI 写作建议会失效，可以重新生成；你自己的收藏快照会同步成新正文。'
+                    : '用 $nickname 发布；发布后会自动保存到「收藏 → 文章」，月度清零也不会丢。'
+                          '发布后还能随时重新编辑。',
+                style: theme.textTheme.bodySmall?.copyWith(height: 1.5),
+              ),
+              if (_editing && feedback.isNotEmpty) ...[
+                const SizedBox(height: 14),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: scheme.secondaryContainer.withValues(alpha: 0.35),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.auto_awesome_outlined,
+                            size: 18,
+                            color: scheme.primary,
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              '上次的 AI 写作建议（仅自己可见）',
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: _feedbackExpanded ? '收起' : '展开',
+                            visualDensity: VisualDensity.compact,
+                            onPressed: () => setState(
+                              () => _feedbackExpanded = !_feedbackExpanded,
+                            ),
+                            icon: Icon(
+                              _feedbackExpanded
+                                  ? Icons.expand_less
+                                  : Icons.expand_more,
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (_feedbackExpanded) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          '这是基于旧正文的建议，可以参考着修改；保存后旧建议会清空，可重新生成。',
+                          style: theme.textTheme.bodySmall,
+                        ),
+                        const SizedBox(height: 8),
+                        SelectableText(
+                          feedback,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            height: 1.55,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+              if (_error != null) ...[
+                const SizedBox(height: 12),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: scheme.errorContainer.withValues(alpha: 0.45),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    _error!,
+                    style: TextStyle(color: scheme.onErrorContainer),
+                  ),
+                ),
+              ],
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  OutlinedButton(
+                    onPressed: _saving
+                        ? null
+                        : () => Navigator.of(context).pop(),
+                    child: const Text('取消'),
+                  ),
+                  const SizedBox(width: 12),
+                  FilledButton.icon(
+                    onPressed: _saving ? null : _submit,
+                    icon: Icon(
+                      _editing ? Icons.save_outlined : Icons.send,
+                      size: 18,
+                    ),
+                    label: Text(
+                      _saving ? '保存中…' : (_editing ? '保存修改' : '发布'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

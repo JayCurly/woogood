@@ -26,7 +26,7 @@ enum NavSection {
   practice(
     id: 'practice',
     label: '练习',
-    title: '阅读与写作',
+    title: '练习',
     icon: Icons.menu_book_outlined,
     selectedIcon: Icons.menu_book,
   ),
@@ -40,7 +40,7 @@ enum NavSection {
   forum(
     id: 'forum',
     label: '回声',
-    title: '回声 · Echo',
+    title: '回声',
     icon: Icons.forum_outlined,
     selectedIcon: Icons.forum,
   ),

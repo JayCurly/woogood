@@ -5,6 +5,7 @@ import '../../app_controller.dart';
 import '../../data/favorites_repository.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_theme.dart';
+import 'favorite_reader_page.dart';
 
 /// 收藏夹：单词、好词好句、文章、题目统一入口。
 class FavoritesPage extends StatefulWidget {
@@ -123,7 +124,7 @@ class _FavoritesPageState extends State<FavoritesPage> {
 
         return Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 900),
+            constraints: const BoxConstraints(maxWidth: 820),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -265,11 +266,21 @@ class _FavoritesPageState extends State<FavoritesPage> {
   Future<void> _showDetail(FavoriteItem item) async {
     await showDialog<void>(
       context: context,
-      builder: (context) => _FavoriteDetailDialog(
+      builder: (dialogContext) => _FavoriteDetailDialog(
         item: item,
-        controller: widget.controller,
+        onOpenFull: () {
+          Navigator.of(dialogContext).push(
+            MaterialPageRoute<void>(
+              builder: (_) => FavoriteReaderPage(
+                controller: widget.controller,
+                item: item,
+                onEditNote: () => _editNote(item),
+              ),
+            ),
+          );
+        },
         onEditNote: () {
-          Navigator.of(context).pop();
+          Navigator.of(dialogContext).pop();
           _editNote(item);
         },
       ),
@@ -591,13 +602,13 @@ class _EmptyFavorites extends StatelessWidget {
 class _FavoriteDetailDialog extends StatelessWidget {
   const _FavoriteDetailDialog({
     required this.item,
-    required this.controller,
     required this.onEditNote,
+    required this.onOpenFull,
   });
 
   final FavoriteItem item;
-  final AppController controller;
   final VoidCallback onEditNote;
+  final VoidCallback onOpenFull;
 
   @override
   Widget build(BuildContext context) {
@@ -621,30 +632,7 @@ class _FavoriteDetailDialog extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              SelectableText(
-                item.title,
-                style: Theme.of(context).textTheme.titleLarge
-                    ?.copyWith(height: 1.4),
-              ),
-              if (item.subtitle.isNotEmpty) ...[
-                const SizedBox(height: 4),
-                Text(
-                  item.subtitle,
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-              ],
-              if (item.content.isNotEmpty) ...[
-                const Divider(height: 24),
-                SelectableText(
-                  item.content,
-                  style: TextStyle(
-                    fontSize: item.kind == FavoriteKind.article ? 15 : 14,
-                    height: item.kind == FavoriteKind.article ? 1.8 : 1.6,
-                  ),
-                ),
-              ],
-              if (item.kind == FavoriteKind.question && item.extra.isNotEmpty)
-                ..._questionDetail(context),
+              FavoriteSnapshotView(item: item),
               if (item.note.isNotEmpty) ...[
                 const Divider(height: 24),
                 Text('我的笔记', style: Theme.of(context).textTheme.titleSmall),
@@ -658,7 +646,7 @@ class _FavoriteDetailDialog extends StatelessWidget {
       actions: [
         TextButton.icon(
           onPressed: () {
-            Clipboard.setData(ClipboardData(text: _copyText()));
+            Clipboard.setData(ClipboardData(text: favoritePlainText(item)));
             ScaffoldMessenger.of(context)
                 .showSnackBar(const SnackBar(content: Text('已复制到剪贴板')));
           },
@@ -670,45 +658,16 @@ class _FavoriteDetailDialog extends StatelessWidget {
           icon: const Icon(Icons.edit_note, size: 18),
           label: const Text('笔记'),
         ),
+        TextButton.icon(
+          onPressed: onOpenFull,
+          icon: const Icon(Icons.open_in_full, size: 16),
+          label: const Text('展开全文'),
+        ),
         FilledButton(
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('关闭'),
         ),
       ],
     );
-  }
-
-  List<Widget> _questionDetail(BuildContext context) {
-    final answer = (item.extra['answer'] ?? '').toString();
-    final evidence = (item.extra['evidence'] ?? '').toString();
-    final explanation = (item.extra['explanation'] ?? '').toString();
-    return [
-      const Divider(height: 24),
-      Text('答案：$answer', style: const TextStyle(fontWeight: FontWeight.w600)),
-      if (evidence.isNotEmpty) ...[
-        const SizedBox(height: 8),
-        Text('原文依据', style: Theme.of(context).textTheme.titleSmall),
-        const SizedBox(height: 4),
-        SelectableText(
-          evidence,
-          style: Theme.of(context).textTheme.bodySmall
-              ?.copyWith(fontStyle: FontStyle.italic, height: 1.6),
-        ),
-      ],
-      if (explanation.isNotEmpty) ...[
-        const SizedBox(height: 8),
-        Text('解析', style: Theme.of(context).textTheme.titleSmall),
-        const SizedBox(height: 4),
-        SelectableText(explanation, style: const TextStyle(height: 1.6)),
-      ],
-    ];
-  }
-
-  String _copyText() {
-    final buffer = StringBuffer(item.title);
-    if (item.subtitle.isNotEmpty) buffer.write('\n${item.subtitle}');
-    if (item.content.isNotEmpty) buffer.write('\n\n${item.content}');
-    if (item.note.isNotEmpty) buffer.write('\n\n笔记：${item.note}');
-    return buffer.toString();
   }
 }

@@ -244,17 +244,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                 actions: [
                   IconButton(
                     tooltip: '收藏',
-                    onPressed: () => _select(NavSection.favorites),
-                    icon: Icon(
-                      _selected == NavSection.favorites && !_showSettings
-                          ? Icons.bookmark
-                          : Icons.bookmark_border,
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: '刷新',
-                    onPressed: controller.refresh,
-                    icon: const Icon(Icons.refresh),
+                    onPressed: () => _openFavorites(context),
+                    icon: const Icon(Icons.bookmark_border),
                   ),
                   IconButton(
                     tooltip: '学习统计',
@@ -365,6 +356,17 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     if (section == NavSection.stats) {
       unawaited(widget.controller.refreshUsage());
     }
+  }
+
+  void _openFavorites(BuildContext context) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (context) => Scaffold(
+          appBar: AppBar(title: const Text('收藏')),
+          body: FavoritesPage(controller: widget.controller),
+        ),
+      ),
+    );
   }
 
   void _openStats(BuildContext context) {

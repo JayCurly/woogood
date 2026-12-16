@@ -46,6 +46,8 @@ class _FeedbackPageState extends State<FeedbackPage> {
           ? '反馈已发送，奖励 +${result.rewarded} 分（当天有效）'
           : result.alreadyRewardedToday
           ? '反馈已发送；今天已经领过反馈奖励了'
+          : widget.controller.appConfig.feedbackBonus > 0
+          ? '反馈已发送；积分电池已满，这次奖励没有存入'
           : '反馈已发送，谢谢！';
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(

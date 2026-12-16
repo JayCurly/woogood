@@ -142,7 +142,7 @@ class FreeCreditsCard extends StatelessWidget {
                         !signedIn
                             ? (noFreeCredits
                                   ? '暂时没有免费积分'
-                                  : '登录后每天有 ${appConfig.dailyBase} 分')
+                                  : '登录后电池容量 $maxCredits 分')
                             : unlimited
                             ? '不限次数'
                             : state == null
@@ -192,9 +192,9 @@ class FreeCreditsCard extends StatelessWidget {
                 ] else if (!signedIn) ...[
                   Text(
                     appConfig.dailyBase <= 0
-                        ? '当天用满 15 分钟再 +${appConfig.activeBonus} 分；'
+                        ? '电池容量 ${appConfig.batteryCap} 分；当天用满 15 分钟再 +${appConfig.activeBonus} 分；'
                               '阅读/写作 5 分，补词 1 分/词，每天 0 点重置。'
-                        : '登录后每天首次打开送 ${appConfig.dailyBase} 分，'
+                        : '登录后每天首次打开送 ${appConfig.dailyBase} 分，电池最多 ${appConfig.batteryCap} 分；'
                               '当天用满 15 分钟再 +${appConfig.activeBonus}；'
                               '阅读/写作 5 分，补词 1 分/词，每天 0 点重置。',
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
@@ -216,9 +216,10 @@ class FreeCreditsCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    '当天使用满 15 分钟再 +${appConfig.activeBonus}；'
-                    '先用免费积分，不够再用自己的 Key；'
-                    '每天 0 点恢复，所有用户当天合计最多 ${appConfig.globalCap} 分。',
+                    '电池容量 $maxCredits 分；当天使用满 15 分钟再 +${appConfig.activeBonus}；'
+                    '发帖、收到点赞/评论和反馈可以继续充电，花掉后有空位就能再涨；'
+                    '先用免费积分，不够再用自己的 Key；每天 0 点恢复，'
+                    '所有用户当天合计最多消耗 ${appConfig.globalCap} 分。',
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       height: 1.45,
                     ),
