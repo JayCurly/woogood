@@ -770,7 +770,7 @@ Deno.serve(async (req) => {
             },
           ],
           temperature: 0.9,
-          max_tokens: 80,
+          max_tokens: 600,
         }),
         signal: controller.signal,
       });
