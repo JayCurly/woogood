@@ -176,9 +176,12 @@ class _SplashLayer extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = AppPalette.byId(paletteId);
     final themeLabel = faceLabelForPalette(paletteId);
+    // 浅色主题统一压暗 22% 保证对比度；故的砖红只压暗 8%，
+    // 避免和温的琥珀色一样显得偏棕红，同时仍保持与嘴部同色系。
+    final lightAccentDarken = palette.id == 'wengu' ? 0.08 : 0.22;
     final accentTextColor = palette.brightness == Brightness.dark
         ? palette.accent
-        : Color.lerp(palette.accent, Colors.black, 0.22)!;
+        : Color.lerp(palette.accent, Colors.black, lightAccentDarken)!;
     final badgeBackground = palette.accent.withValues(
       alpha: palette.brightness == Brightness.dark ? 0.18 : 0.12,
     );

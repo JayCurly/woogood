@@ -72,4 +72,47 @@ void main() {
     expect(find.text('温故 · WooGood'), findsNothing);
     expect(find.text('主界面'), findsOneWidget);
   });
+
+  testWidgets('浅色主题胶囊：故保持砖红并与温的琥珀色区分', (tester) async {
+    Future<Color?> pillColor(
+      String paletteId,
+      String label,
+      Color background,
+      Color ink,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SplashGate(
+            key: UniqueKey(),
+            paletteId: paletteId,
+            background: background,
+            ink: ink,
+            quote: const SplashQuote('温故而知新', 'Practice makes perfect.'),
+            child: const SizedBox.expand(),
+          ),
+        ),
+      );
+      await tester.pump();
+      return tester.widget<Text>(find.text(label)).style?.color;
+    }
+
+    expect(
+      await pillColor(
+        'wen',
+        '温',
+        const Color(0xFFFBF6E8),
+        const Color(0xFF2B2116),
+      ),
+      Color.lerp(const Color(0xFFBF7420), Colors.black, 0.22),
+    );
+    expect(
+      await pillColor(
+        'wengu',
+        '故',
+        const Color(0xFFFAF7F1),
+        const Color(0xFF232A26),
+      ),
+      Color.lerp(const Color(0xFFB4453A), Colors.black, 0.08),
+    );
+  });
 }
