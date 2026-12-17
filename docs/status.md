@@ -5,15 +5,15 @@
 
 ## 当前版本
 
-- 源码版本：`1.5.1+45`（正式版：补全缺少篇目、外刊多源世界头条与去重、固定每日计划/FSRS 模式、完成感知提醒、每日话题中文翻译、回声月份显示）
+- 源码版本：`1.5.2-beta.1+46`（测试版：帖子草稿自动保存、回声 App 内消息通知、我的帖子与评论、评论回复、长帖 AI 建议优化）
 - 当前最新（Latest）：<https://github.com/JayCurly/woogood/releases/tag/v1.5.1>
   （正式版，arm64 25.71 MB / armeabi-v7a 23.79 MB，versionCode 2045 / 1045）
-- 当前测试版：<https://github.com/JayCurly/woogood/releases/tag/v1.5.1-beta.13>
-  （Pre-release，arm64 25.71 MB / armeabi-v7a 23.79 MB，versionCode 2044 / 1044）
-- 上一正式版：`v1.5.0`；上一测试版：`1.5.1-beta.12+43`
-- Windows：已构建 `app/build/windows/x64/runner/Release/Wengu.exe`（1.5.1）
-- Edge Function：`free-generate` v19、`news-feed` v8、`forum-topic-auto` v3
-- 云端迁移：13 `admin-config`、14 `feedback`、15 `vocab`、16 `forum`、17 `forum-v2`、18 `nickname-unique`、19 `forum-topic`、20 `forum-topics-rewards`、21 `external-dedupe-topic-translations` 已执行；本地 schemaVersion 19
+- 当前测试版：<https://github.com/JayCurly/woogood/releases/tag/v1.5.2-beta.1>
+  （Pre-release，arm64 25.77 MB / armeabi-v7a 23.85 MB，versionCode 2046 / 1046）
+- 上一正式版：`v1.5.1`；上一测试版：`1.5.1-beta.13+44`
+- Windows：已构建 `app/build/windows/x64/runner/Release/Wengu.exe`（1.5.2-beta.1）
+- Edge Function：`free-generate` v20、`news-feed` v8、`forum-topic-auto` v3
+- 云端迁移：13 `admin-config`、14 `feedback`、15 `vocab`、16 `forum`、17 `forum-v2`、18 `nickname-unique`、19 `forum-topic`、20 `forum-topics-rewards`、21 `external-dedupe-topic-translations`、22 `forum-notifications-replies` 已执行；本地 schemaVersion 19
 - 签名：发布密钥 `CN=Wengu, OU=Personal, O=Wengu, L=Beijing, ST=Beijing, C=CN`
 - GitHub 仓库：<https://github.com/JayCurly/woogood>（已推送，`main` 跟踪 `origin/main`）
 
@@ -60,6 +60,7 @@
 21. [ ] 真机验证 beta.11：词典标签导入、今日话题在回声列表第一项/主页卡片、发布者管理话题编辑/生成/删除/自动开关与 `forum-topic-auto` 定时任务、发帖带今日话题标签与收藏文末展示、给别人帖子点赞/评论双向互动奖励、外刊补充维基百科栏目。
 22. [ ] 真机验证 beta.12：写作建议结合今日话题标签判断扣题、轻松话题提示词生成的今日话题、外刊栏目完整摘要与 Smithsonian 等备用源、发布者补栏目、精读每段最多 4 个生词与 5 个重点词、主页外刊卡片按当天实际新闻/栏目数量显示、设置论坛昵称单独成行完整显示。
 23. [ ] 真机验证 beta.13：发布者管理「补全缺少篇目」自动识别缺新闻/栏目并补齐；外刊多源世界头条与来源分散、重新生成不再重复；设置「固定每日计划 / FSRS 动态复习」切换及问号说明、固定计划完成后刷新不再出现且次日恢复、目标保持率通用；任务完成后提醒跳过/系统通知改排明天；每日话题中文翻译在主页/回声/帖子/收藏与发布者编辑中显示；回声右上角只显示 `2026-12`。
+24. [ ] 真机验证 1.5.2-beta.1：帖子编辑退出/重开自动恢复草稿与清空草稿；点赞/评论/回复/评论点赞在回声铃铛与消息列表显示未读红点和 App 内消息（含全部已读、点击跳转）；「我的」查看自己的帖子与评论并删除；评论点赞/回复/翻译/删除及回复 @昵称、原评论删除后回复保留；长帖 AI 写作建议（120 秒上限、3000 tokens）生成正常。
 
 ## 已知问题与限制
 
@@ -76,6 +77,20 @@
 - **多设备同步冲突（暂缓）**：同步是「先推后拉、后写覆盖」，且只在启动/切回前台/每 10 分钟同步；多设备交叉复习同一批词可能互相覆盖进度，手机 61 / 电脑 52 的情况已复现，用户决定先不管；以后改为拉取优先、按 `updated_at` 合并并进入练习页同步。
 
 ## 最近会话记录
+
+### 2026-12-17（1.5.2-beta.1：帖子草稿、消息通知、我的帖子/评论、评论回复、长帖建议优化）
+
+- 帖子草稿：新增 `forum_draft_store.dart` 按账号（新建/编辑帖子分开）把标题、正文、是否带今日话题保存在本地 SharedPreferences；编辑页输入 350ms 防抖保存、退出/切后台时保存，再次进入自动恢复并提示；发布/保存成功清空草稿；底部增加「清空草稿」按钮（编辑时恢复原帖内容，新建时清空）。
+- 回声 App 内消息：
+  - 迁移 22 新增 `forum_notifications` 表与触发器：点赞帖子（`post_like`）、评论帖子（`post_comment`）、回复评论（`comment_reply`）、点赞评论（`comment_like`）；自己操作自己不通知；回复同时通知被回复者和帖子作者（同一人只发一条）；取消点赞/删除评论自动清理对应通知；月度清理保留 90 天消息；注销账号清理相关消息；RLS 只允许收件人读取/标记已读。
+  - 客户端新增 `ForumNotification` 模型、`loadForumNotifications`/标记已读/全部已读/未读数；回声页顶部新增铃铛和未读红点，点开新增 `forum_notifications_page.dart` 显示消息列表，点击标为已读并打开对应帖子；主页 Shell 初始化/回前台/每分钟定时静默刷新；仅做 App 内消息，不接系统推送。
+- 「我的」入口：回声顶部筛选项在「收藏」右侧新增「我的」，显示「我的帖子 / 我的评论」分段；帖子列表可删除自己的帖子，评论列表显示所属帖子、回复对象、正文与时间，点击打开原帖，可删除自己的评论；保留原「评论跟随帖子月度清理」规则。
+- 评论回复：
+  - 迁移 22 给 `forum_comments` 增加 `reply_to_id`（`on delete set null`）和 `reply_to_nickname` 快照字段；`ForumComment` 模型/插入/加载支持回复字段。
+  - 详情页每条评论新增「回复」按钮：输入框上方显示「回复 @昵称 ×」，发送后评论显示「回复 @被回复人」；原评论删除后保留昵称并标注「原评论已删除」；收藏快照/全文与复制文本同步带上回复对象。
+- 长帖 AI 写作建议：保留原来的四部分建议格式，提示词补充「长帖不要逐句分析，只挑 3–6 处、约 600 字以内」；服务端等待从 90s 放宽到 120s，`max_tokens` 从 1800 提到 3000；客户端仍按原流程请求。
+- 验证：`flutter analyze` 通过；`flutter test -j 1` 60 项全过（新增 `forum_features_test.dart` 2 项：草稿存取清空、通知/回复字段解析）；APK split arm64 27,021,175 bytes（25.77 MB，versionCode 2046）/ armeabi-v7a 25,012,665 bytes（23.85 MB，versionCode 1046）；Windows release 构建完成。
+- 云端部署与实测：迁移 22 已执行；`free-generate` v20 已部署；SQL 验证评论/回复/回复通知生成 3 条并在删帖后级联清 0；点赞帖子/评论通知生成 2 条并级联清 0；用临时长帖（1094 字符，测试后删除）实测 `forum_review` 200，13 秒返回完整四部分建议。
 
 ### 2026-12-17（v1.5.1 正式版：beta.13 晋升稳定版）
 
