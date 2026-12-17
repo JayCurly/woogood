@@ -5,13 +5,13 @@
 
 ## 当前版本
 
-- 源码版本：`1.5.2-beta.2+47`（测试版：温主题 B4 新形象、开屏品牌字标、评论排序、AI 按建议生成修改稿）
+- 源码版本：`1.5.2-beta.3+48`（测试版：收藏帖子话题置顶与可折叠译文/建议、开屏底部品牌字标与主题胶囊）
 - 当前最新（Latest）：<https://github.com/JayCurly/woogood/releases/tag/v1.5.1>
   （正式版，arm64 25.71 MB / armeabi-v7a 23.79 MB，versionCode 2045 / 1045）
-- 当前测试版：<https://github.com/JayCurly/woogood/releases/tag/v1.5.2-beta.2>
-  （Pre-release，arm64 25.77 MB / armeabi-v7a 23.85 MB，versionCode 2047 / 1047）
-- 上一正式版：`v1.5.1`；上一测试版：`1.5.2-beta.1+46`
-- Windows：已构建 `app/build/windows/x64/runner/Release/Wengu.exe`（1.5.2-beta.2）
+- 当前测试版：<https://github.com/JayCurly/woogood/releases/tag/v1.5.2-beta.3>
+  （Pre-release，arm64 25.77 MB / armeabi-v7a 23.85 MB，versionCode 2048 / 1048）
+- 上一正式版：`v1.5.1`；上一测试版：`1.5.2-beta.2+47`
+- Windows：已构建 `app/build/windows/x64/runner/Release/Wengu.exe`（1.5.2-beta.3）
 - Edge Function：`free-generate` v21、`news-feed` v8、`forum-topic-auto` v3
 - 云端迁移：13 `admin-config`、14 `feedback`、15 `vocab`、16 `forum`、17 `forum-v2`、18 `nickname-unique`、19 `forum-topic`、20 `forum-topics-rewards`、21 `external-dedupe-topic-translations`、22 `forum-notifications-replies` 已执行；本地 schemaVersion 19
 - 签名：发布密钥 `CN=Wengu, OU=Personal, O=Wengu, L=Beijing, ST=Beijing, C=CN`
@@ -27,7 +27,7 @@
 - 写作素材（话题、范文、好词好句），范文可隐藏自测。
 - 收藏（单词/好词好句/文章/题目）与批注（高亮/下划线）。
 - 云同步（Supabase，增量推送/拉取，离线可用）。
-- 外观：主题、字体缩放、导航顺序；开屏动画按当前主题显示对应的脸与品牌字标 `温故 · WooGood`。
+- 外观：主题、字体缩放、导航顺序；开屏动画中部显示主题脸、主题名胶囊与每日名言，底部显示品牌字标 `温故 · WooGood`。
 - **应用内更新**：检查 GitHub 最新 Release → 按 ABI 下载 APK → 校验 → 调起系统安装器。
 - 文档体系：`README.md`、`docs/*`、`CONTRIBUTING.md`、`SECURITY.md`、`AGENTS.md`。
 - MIT `LICENSE` 已添加。
@@ -62,6 +62,7 @@
 23. [ ] 真机验证 beta.13：发布者管理「补全缺少篇目」自动识别缺新闻/栏目并补齐；外刊多源世界头条与来源分散、重新生成不再重复；设置「固定每日计划 / FSRS 动态复习」切换及问号说明、固定计划完成后刷新不再出现且次日恢复、目标保持率通用；任务完成后提醒跳过/系统通知改排明天；每日话题中文翻译在主页/回声/帖子/收藏与发布者编辑中显示；回声右上角只显示 `2026-12`。
 24. [ ] 真机验证 1.5.2-beta.1：帖子编辑退出/重开自动恢复草稿与清空草稿；点赞/评论/回复/评论点赞在回声铃铛与消息列表显示未读红点和 App 内消息（含全部已读、点击跳转）；「我的」查看自己的帖子与评论并删除；评论点赞/回复/翻译/删除及回复 @昵称、原评论删除后回复保留；长帖 AI 写作建议（120 秒上限、3000 tokens）生成正常。
 25. [ ] 真机验证 1.5.2-beta.2：温主题 B4 新形象（向下弯眼线 + 腮红 + w 微笑）在开屏与复习完成页显示；开屏脸下方品牌字标 `温故 · WooGood` 与动画；评论区「最早在前 / 最新在前」切换并记住（默认最早在前）；AI 写作建议下方「按建议生成修改稿」（2 积分、失败退回、已有草稿提示替换、编辑页确认保存、取消不改原帖）。
+26. [ ] 真机验证 1.5.2-beta.3：收藏帖子「今日话题」在标题下方、AI 译文和 AI 写作建议可点击折叠/展开且默认展开、复制文本顺序同步；开屏中部「主题脸 + 主题强调色胶囊 + 每日名言」、底部品牌签名 `温故 · WooGood` 布局与出现动画，四套主题颜色与深色背景可读性。
 
 ## 已知问题与限制
 
@@ -78,6 +79,21 @@
 - **多设备同步冲突（暂缓）**：同步是「先推后拉、后写覆盖」，且只在启动/切回前台/每 10 分钟同步；多设备交叉复习同一批词可能互相覆盖进度，手机 61 / 电脑 52 的情况已复现，用户决定先不管；以后改为拉取优先、按 `updated_at` 合并并进入练习页同步。
 
 ## 最近会话记录
+
+### 2026-12-17（1.5.2-beta.3：收藏帖话题置顶与折叠、开屏底部品牌与主题胶囊）
+
+- 收藏帖子全文页（`favorite_reader_page.dart`）：
+  - `_ForumFavoriteView` 改为 StatefulWidget；今日话题（英文 + 中文翻译）移到标题/副标题下方、正文上方，使用与帖子详情一致的浅底圆角卡片。
+  - 「AI 译文」和「AI 写作建议（仅自己可见）」改为 `_CollapsibleFavoriteCard`，标题栏右侧带展开/收起箭头，点击标题栏切换；默认展开，页面内记忆，不需要持久化。
+  - 复制文本 `_forumPlainText` 顺序同步改为：今日话题（含中文翻译）→ 正文 → AI 译文 → AI 写作建议 → 评论。
+  - `favorite_snapshot_test.dart` 更新论坛收藏用例：验证话题位于正文上方、译文和建议可折叠切换、复制文本各段顺序。
+- 开屏（`splash_screen.dart`）：
+  - 中间区域改为「主题脸 → 主题名小胶囊 → 每日名言」，上下居中；底部 `SafeArea` 内固定品牌落款 `温故 · WooGood`。
+  - 主题胶囊文字使用 `faceLabelForPalette`（温/故/Woo/Good）：背景为主题强调色浅底（浅色主题 12%、深色主题 18%），文字浅色主题用加深 22% 的强调色、深色主题用强调色，保证对比度；18% 起淡入上移。
+  - 底部品牌单行等重等大：温故与 WooGood 均 18px `w600`（字距 2.4 / 0.8），颜色为当前主题 ink 的 86%，中间点为主题强调色；46%–68% 淡入并轻微上移，最后整体淡出。
+  - `splash_test.dart` 同步验证主题胶囊 `Woo` 与底部品牌字标均显示并在结束后消失。
+- 验证：`flutter analyze` 通过；`flutter test -j 1` 62 项全过；APK split arm64 27,021,275 bytes（25.77 MB，versionCode 2048）/ armeabi-v7a 25,012,765 bytes（23.85 MB，versionCode 1048）；Windows release 构建完成；本次无云端函数/数据库变更。
+- 发布 Pre-release `v1.5.2-beta.3`（Latest 仍为 `v1.5.1`）。
 
 ### 2026-12-17（1.5.2-beta.2：温主题 B4 新形象、开屏品牌字标、评论排序、AI 按建议生成修改稿）
 
