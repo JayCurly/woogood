@@ -5,13 +5,13 @@
 
 ## 当前版本
 
-- 源码版本：`1.5.2-beta.3+48`（测试版：收藏帖子话题置顶与可折叠译文/建议、开屏底部品牌字标与主题胶囊）
-- 当前最新（Latest）：<https://github.com/JayCurly/woogood/releases/tag/v1.5.1>
-  （正式版，arm64 25.71 MB / armeabi-v7a 23.79 MB，versionCode 2045 / 1045）
+- 源码版本：`1.5.2+49`（正式版：包含 1.5.2 全部测试版功能，另微调「故」主题胶囊颜色）
+- 当前最新（Latest）：<https://github.com/JayCurly/woogood/releases/tag/v1.5.2>
+  （正式版，arm64 25.77 MB / armeabi-v7a 23.85 MB，versionCode 2049 / 1049）
 - 当前测试版：<https://github.com/JayCurly/woogood/releases/tag/v1.5.2-beta.3>
   （Pre-release，arm64 25.77 MB / armeabi-v7a 23.85 MB，versionCode 2048 / 1048）
-- 上一正式版：`v1.5.1`；上一测试版：`1.5.2-beta.2+47`
-- Windows：已构建 `app/build/windows/x64/runner/Release/Wengu.exe`（1.5.2-beta.3）
+- 上一正式版：`v1.5.1`；上一测试版：`1.5.2-beta.3+48`
+- Windows：已构建 `app/build/windows/x64/runner/Release/Wengu.exe`（1.5.2）
 - Edge Function：`free-generate` v21、`news-feed` v8、`forum-topic-auto` v3
 - 云端迁移：13 `admin-config`、14 `feedback`、15 `vocab`、16 `forum`、17 `forum-v2`、18 `nickname-unique`、19 `forum-topic`、20 `forum-topics-rewards`、21 `external-dedupe-topic-translations`、22 `forum-notifications-replies` 已执行；本地 schemaVersion 19
 - 签名：发布密钥 `CN=Wengu, OU=Personal, O=Wengu, L=Beijing, ST=Beijing, C=CN`
@@ -63,6 +63,7 @@
 24. [ ] 真机验证 1.5.2-beta.1：帖子编辑退出/重开自动恢复草稿与清空草稿；点赞/评论/回复/评论点赞在回声铃铛与消息列表显示未读红点和 App 内消息（含全部已读、点击跳转）；「我的」查看自己的帖子与评论并删除；评论点赞/回复/翻译/删除及回复 @昵称、原评论删除后回复保留；长帖 AI 写作建议（120 秒上限、3000 tokens）生成正常。
 25. [ ] 真机验证 1.5.2-beta.2：温主题 B4 新形象（向下弯眼线 + 腮红 + w 微笑）在开屏与复习完成页显示；开屏脸下方品牌字标 `温故 · WooGood` 与动画；评论区「最早在前 / 最新在前」切换并记住（默认最早在前）；AI 写作建议下方「按建议生成修改稿」（2 积分、失败退回、已有草稿提示替换、编辑页确认保存、取消不改原帖）。
 26. [ ] 真机验证 1.5.2-beta.3：收藏帖子「今日话题」在标题下方、AI 译文和 AI 写作建议可点击折叠/展开且默认展开、复制文本顺序同步；开屏中部「主题脸 + 主题强调色胶囊 + 每日名言」、底部品牌签名 `温故 · WooGood` 布局与出现动画，四套主题颜色与深色背景可读性。
+27. [ ] 真机验证 1.5.2 正式版：确认「故」主题胶囊与底部署名中间点改用更亮的砖红（`#A63F35`，与嘴部 `#B4453A` 同色系），温仍为琥珀色；检查应用内更新从 `v1.5.1` / `1.5.2-beta.3` 升到 `1.5.2` 正常。
 
 ## 已知问题与限制
 
@@ -79,6 +80,13 @@
 - **多设备同步冲突（暂缓）**：同步是「先推后拉、后写覆盖」，且只在启动/切回前台/每 10 分钟同步；多设备交叉复习同一批词可能互相覆盖进度，手机 61 / 电脑 52 的情况已复现，用户决定先不管；以后改为拉取优先、按 `updated_at` 合并并进入练习页同步。
 
 ## 最近会话记录
+
+### 2026-12-17（v1.5.2 正式版：beta.3 晋升稳定版 + 故主题胶囊颜色微调）
+
+- 版本号 `1.5.2+49`，包含 1.5.2-beta.1 ~ beta.3 全部功能：帖子草稿自动保存、回声 App 内消息通知、我的帖子/评论、评论回复、长帖 AI 建议优化、温主题 B4 新形象、开屏底部品牌字标与主题胶囊、收藏帖话题置顶与译文/建议折叠、评论最早/最新排序、AI 按建议生成修改稿。
+- 「故」主题胶囊微调：浅色主题仍按嘴部强调色派生主题名颜色；「故」的砖红 `#B4453A` 由统一压暗 22% 改为只压暗 8%（约 `#A63F35`），保留与嘴部的同色系并和「温」的琥珀色拉开；底部品牌中间点同步；「温」保持原样，Woo / Good 深色主题不变。`splash_test.dart` 新增断言验证温/故胶囊颜色。
+- 验证：`flutter analyze` 通过；`flutter test -j 1` 63 项全过；APK split arm64 27,021,267 bytes（25.77 MB，versionCode 2049）/ armeabi-v7a 25,012,761 bytes（23.85 MB，versionCode 1049）；Windows release 构建完成；无云端函数/数据库变更（`free-generate` v21、`news-feed` v8、`forum-topic-auto` v3 保持）。
+- 发布 GitHub Release `v1.5.2`（非 draft、非 Pre-release、设为 Latest），上传固定文件名 `app-arm64-v8a-release.apk` 与 `app-armeabi-v7a-release.apk`；Latest 由 `v1.5.1` 更新为 `v1.5.2`。
 
 ### 2026-12-17（1.5.2-beta.3：收藏帖话题置顶与折叠、开屏底部品牌与主题胶囊）
 
