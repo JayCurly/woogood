@@ -840,7 +840,7 @@ Deno.serve(async (req) => {
       return reply({ error: "AI 写作建议还没有配置好，请稍后再试。", code: "not_configured" }, 503);
     }
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 90_000);
+    const timer = setTimeout(() => controller.abort(), 120_000);
     try {
       const response = await fetch(chatUrl(secret.base_url), {
         method: "POST",
@@ -862,6 +862,7 @@ Deno.serve(async (req) => {
                 "2. 用词与表达：指出不自然或可以更地道的词句；\n" +
                 "3. 更好的写法：给出 1–2 个自然、地道的改写版本或关键句优化；\n" +
                 "4. 总评：一句话鼓励。\n" +
+                "如果帖子较长，不要逐句分析或重写全文，只挑最值得修改的 3–6 处，保持以上四部分格式，整体回答尽量精炼（约 600 字以内）。\n" +
                 "如果帖子带有「今日话题」标签，请先判断内容是否扣题，并在建议中提醒如何更贴合该话题，不要忽略话题标签。\n" +
                 "如果原帖是中文，就建议如何用自然英文表达。不要翻译全文，不要寒暄。",
             },
@@ -875,7 +876,7 @@ Deno.serve(async (req) => {
             },
           ],
           temperature: 0.3,
-          max_tokens: 1800,
+          max_tokens: 3000,
         }),
         signal: controller.signal,
       });

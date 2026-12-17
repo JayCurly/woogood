@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../app_controller.dart';
+import '../../services/forum_draft_store.dart';
 import '../../services/forum_models.dart';
 import '../theme/app_spacing.dart';
 
@@ -34,24 +37,118 @@ class _ForumPostEditorPageState extends State<ForumPostEditorPage> {
   String? _error;
   var _feedbackExpanded = true;
   late bool _includeTopic;
+  Timer? _draftTimer;
+  late final String _draftUid;
+  var _draftLoaded = false;
+  var _suppressDraft = false;
+  var _submitted = false;
+  var _restoredDraft = false;
 
   bool get _editing => widget.post != null;
 
   @override
   void initState() {
     super.initState();
+    _draftUid = widget.controller.accountUserId ?? '';
     _title = TextEditingController(text: widget.post?.title ?? '');
     _body = TextEditingController(text: widget.post?.body ?? '');
     _includeTopic =
         widget.initialIncludeTopic &&
         widget.controller.forumTopicForToday.isNotEmpty;
+    _title.addListener(_scheduleDraftSave);
+    _body.addListener(_scheduleDraftSave);
+    unawaited(_loadDraft());
     if (widget.controller.signedIn && widget.controller.forumNickname == null) {
       widget.controller.loadForumNickname();
     }
   }
 
+  Future<void> _loadDraft() async {
+    final draft = await ForumDraftStore.load(
+      uid: _draftUid,
+      postId: widget.post?.id,
+    );
+    if (!mounted) return;
+    if (draft != null && !draft.isEmpty) {
+      _suppressDraft = true;
+      _title.text = draft.title;
+      _body.text = draft.body;
+      if (!_editing) {
+        _includeTopic =
+            draft.includeTopic &&
+            widget.controller.forumTopicForToday.isNotEmpty;
+      }
+      _suppressDraft = false;
+      setState(() {
+        _draftLoaded = true;
+        _restoredDraft = true;
+      });
+    } else {
+      setState(() => _draftLoaded = true);
+    }
+  }
+
+  void _scheduleDraftSave() {
+    if (!_draftLoaded || _suppressDraft || _submitted) return;
+    _draftTimer?.cancel();
+    _draftTimer = Timer(const Duration(milliseconds: 350), () {
+      unawaited(_saveDraftNow());
+    });
+  }
+
+  Future<void> _saveDraftNow() async {
+    if (_submitted) return;
+    final title = _title.text;
+    final body = _body.text;
+    final original = widget.post;
+    final unchanged =
+        original != null &&
+        title == original.title &&
+        body == original.body;
+    if ((title.isEmpty && body.isEmpty) || unchanged) {
+      await ForumDraftStore.clear(uid: _draftUid, postId: widget.post?.id);
+      return;
+    }
+    await ForumDraftStore.save(
+      uid: _draftUid,
+      postId: widget.post?.id,
+      draft: ForumDraft(
+        title: title,
+        body: body,
+        includeTopic: _editing ? false : _includeTopic,
+      ),
+    );
+  }
+
+  Future<void> _clearDraft() async {
+    if (_saving) return;
+    _draftTimer?.cancel();
+    await ForumDraftStore.clear(uid: _draftUid, postId: widget.post?.id);
+    if (!mounted) return;
+    _suppressDraft = true;
+    _title.text = widget.post?.title ?? '';
+    _body.text = widget.post?.body ?? '';
+    _includeTopic =
+        widget.initialIncludeTopic &&
+        widget.controller.forumTopicForToday.isNotEmpty;
+    _suppressDraft = false;
+    setState(() {
+      _restoredDraft = false;
+      _error = null;
+    });
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('草稿已清空')));
+  }
+
   @override
   void dispose() {
+    _draftTimer?.cancel();
+    if (_draftLoaded && !_submitted) {
+      unawaited(_saveDraftNow());
+    }
+    _title.removeListener(_scheduleDraftSave);
+    _body.removeListener(_scheduleDraftSave);
     _title.dispose();
     _body.dispose();
     super.dispose();
@@ -93,6 +190,10 @@ class _ForumPostEditorPageState extends State<ForumPostEditorPage> {
           topicZh: _includeTopic ? widget.controller.forumTopicZhForToday : '',
         );
       }
+      if (!mounted) return;
+      _submitted = true;
+      _draftTimer?.cancel();
+      await ForumDraftStore.clear(uid: _draftUid, postId: widget.post?.id);
       if (!mounted) return;
       Navigator.of(context).pop(result);
     } catch (error) {
@@ -208,12 +309,43 @@ class _ForumPostEditorPageState extends State<ForumPostEditorPage> {
                   ),
                 ),
               ],
+              if (_restoredDraft) ...[
+                const SizedBox(height: 8),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: scheme.primary.withValues(alpha: 0.07),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.restore_outlined,
+                        size: 16,
+                        color: scheme.primary,
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          '已恢复上次草稿；退出会自动保存当前内容',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: scheme.primary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
               const SizedBox(height: 6),
               Text(
                 _editing
-                    ? '保存后所有译文和旧 AI 写作建议会失效，可以重新生成；你自己的收藏快照会同步成新正文。'
-                    : '用 $nickname 发布；发布后会自动保存到「收藏 → 文章」，月度清零也不会丢。'
-                          '发布后还能随时重新编辑。',
+                    ? '保存后所有译文和旧 AI 写作建议会失效，可以重新生成；退出编辑会自动保存草稿。'
+                    : '用 $nickname 发布；发布后会自动保存到「收藏 → 文章」，退出编辑会自动保存草稿。',
                 style: theme.textTheme.bodySmall?.copyWith(height: 1.5),
               ),
               if (_editing && feedback.isNotEmpty) ...[
@@ -291,7 +423,10 @@ class _ForumPostEditorPageState extends State<ForumPostEditorPage> {
                 ),
               ],
               const SizedBox(height: 16),
-              Row(
+              Wrap(
+                spacing: 12,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   OutlinedButton(
                     onPressed: _saving
@@ -299,7 +434,6 @@ class _ForumPostEditorPageState extends State<ForumPostEditorPage> {
                         : () => Navigator.of(context).pop(),
                     child: const Text('取消'),
                   ),
-                  const SizedBox(width: 12),
                   FilledButton.icon(
                     onPressed: _saving ? null : _submit,
                     icon: Icon(
@@ -309,6 +443,10 @@ class _ForumPostEditorPageState extends State<ForumPostEditorPage> {
                     label: Text(
                       _saving ? '保存中…' : (_editing ? '保存修改' : '发布'),
                     ),
+                  ),
+                  TextButton(
+                    onPressed: _saving ? null : _clearDraft,
+                    child: const Text('清空草稿'),
                   ),
                 ],
               ),

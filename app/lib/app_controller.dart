@@ -517,23 +517,9 @@ class AppController extends ChangeNotifier {
     }
   }
 
-  Future<List<ForumPost>> loadForumPosts({bool featuredOnly = false}) async {
-    await CloudConfig.initializeClient();
-    try {
-      await CloudConfig.client.rpc('forum_cleanup');
-    } catch (_) {}
-    final month = _forumMonth();
-    final response = await CloudConfig.client
-        .from('forum_posts')
-        .select()
-        .order('created_at', ascending: false)
-        .limit(200);
-    final rows = (response as List).cast<Map<String, dynamic>>();
-    final selected = rows.where((row) {
-      final featured = row['featured'] == true;
-      if (featuredOnly) return featured;
-      return (row['month'] ?? '').toString() == month;
-    }).toList();
+  Future<List<ForumPost>> _enrichForumPosts(
+    List<Map<String, dynamic>> selected,
+  ) async {
     final ids = {for (final row in selected) (row['id'] ?? '').toString()};
     final likeCounts = <String, int>{};
     final likedByMe = <String>{};
@@ -566,6 +552,182 @@ class AppController extends ChangeNotifier {
           likedByMe: likedByMe.contains(row['id']),
         ),
     ];
+  }
+
+  Future<List<ForumPost>> loadForumPosts({bool featuredOnly = false}) async {
+    await CloudConfig.initializeClient();
+    try {
+      await CloudConfig.client.rpc('forum_cleanup');
+    } catch (_) {}
+    final month = _forumMonth();
+    final response = await CloudConfig.client
+        .from('forum_posts')
+        .select()
+        .order('created_at', ascending: false)
+        .limit(200);
+    final rows = (response as List).cast<Map<String, dynamic>>();
+    final selected = rows.where((row) {
+      final featured = row['featured'] == true;
+      if (featuredOnly) return featured;
+      return (row['month'] ?? '').toString() == month;
+    }).toList();
+    return _enrichForumPosts(selected);
+  }
+
+  /// 「我的」：当前仍在论坛里的自己发的帖子（本月帖 + 自己成为精华的旧帖）。
+  Future<List<ForumPost>> loadMyForumPosts() async {
+    if (!signedIn) return const [];
+    final uid = accountUserId;
+    if (uid == null) return const [];
+    await CloudConfig.initializeClient();
+    final response = await CloudConfig.client
+        .from('forum_posts')
+        .select()
+        .eq('user_id', uid)
+        .order('created_at', ascending: false)
+        .limit(200);
+    final rows = (response as List).cast<Map<String, dynamic>>();
+    return _enrichForumPosts(rows);
+  }
+
+  /// 「我的」：自己发过的评论（随原帖存在，原帖被清零时一起消失）。
+  Future<List<MyForumComment>> loadMyForumComments() async {
+    if (!signedIn) return const [];
+    final uid = accountUserId;
+    if (uid == null) return const [];
+    await CloudConfig.initializeClient();
+    final response = await CloudConfig.client
+        .from('forum_comments')
+        .select()
+        .eq('user_id', uid)
+        .order('created_at', ascending: false)
+        .limit(200);
+    final rows = (response as List).cast<Map<String, dynamic>>();
+    if (rows.isEmpty) return const [];
+    final postIds = {
+      for (final row in rows)
+        if ((row['post_id'] ?? '').toString().isNotEmpty)
+          (row['post_id'] ?? '').toString(),
+    }.toList();
+    final titles = <String, String>{};
+    if (postIds.isNotEmpty) {
+      final postsRes = await CloudConfig.client
+          .from('forum_posts')
+          .select('id, title')
+          .inFilter('id', postIds);
+      for (final post in (postsRes as List).cast<Map<String, dynamic>>()) {
+        titles[(post['id'] ?? '').toString()] =
+            (post['title'] ?? '').toString();
+      }
+    }
+    return [
+      for (final row in rows)
+        MyForumComment(
+          comment: ForumComment.fromMap(row),
+          postTitle: titles[(row['post_id'] ?? '').toString()] ?? '原帖已删除',
+        ),
+    ];
+  }
+
+  Future<ForumPost?> loadForumPostById(String postId) async {
+    if (postId.isEmpty) return null;
+    await CloudConfig.initializeClient();
+    final row = await CloudConfig.client
+        .from('forum_posts')
+        .select()
+        .eq('id', postId)
+        .maybeSingle();
+    if (row == null) return null;
+    final list = await _enrichForumPosts([
+      Map<String, dynamic>.from(row as Map),
+    ]);
+    return list.isEmpty ? null : list.first;
+  }
+
+  List<ForumNotification> _forumNotifications = const [];
+  int _forumUnreadCount = 0;
+  bool _forumNotificationsLoading = false;
+
+  List<ForumNotification> get forumNotifications => _forumNotifications;
+  int get forumUnreadCount => _forumUnreadCount;
+  bool get forumNotificationsLoading => _forumNotificationsLoading;
+
+  Future<void> loadForumNotifications({bool silent = false}) async {
+    if (!signedIn) {
+      _forumNotifications = const [];
+      _forumUnreadCount = 0;
+      return;
+    }
+    if (_forumNotificationsLoading) return;
+    final uid = accountUserId;
+    if (uid == null) return;
+    _forumNotificationsLoading = true;
+    if (!silent) notifyListeners();
+    try {
+      await CloudConfig.initializeClient();
+      final response = await CloudConfig.client
+          .from('forum_notifications')
+          .select()
+          .eq('user_id', uid)
+          .order('created_at', ascending: false)
+          .limit(100);
+      final rows = (response as List).cast<Map<String, dynamic>>();
+      _forumNotifications = [
+        for (final row in rows) ForumNotification.fromMap(row),
+      ];
+      _forumUnreadCount = _forumNotifications
+          .where((item) => !item.isRead)
+          .length;
+    } catch (error) {
+      debugPrint('读取回声消息失败：$error');
+    } finally {
+      _forumNotificationsLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> markForumNotificationRead(ForumNotification item) async {
+    if (item.isRead) return;
+    final uid = accountUserId;
+    if (uid == null) return;
+    await CloudConfig.initializeClient();
+    final now = DateTime.now().toUtc();
+    await CloudConfig.client
+        .from('forum_notifications')
+        .update({'read_at': now.toIso8601String()})
+        .eq('id', item.id)
+        .eq('user_id', uid);
+    _forumNotifications = [
+      for (final current in _forumNotifications)
+        if (current.id == item.id) current.copyWith(readAt: now) else current,
+    ];
+    _forumUnreadCount = _forumNotifications
+        .where((current) => !current.isRead)
+        .length;
+    notifyListeners();
+  }
+
+  Future<void> markAllForumNotificationsRead() async {
+    final uid = accountUserId;
+    if (uid == null) return;
+    final unreadIds = [
+      for (final item in _forumNotifications)
+        if (!item.isRead) item.id,
+    ];
+    if (unreadIds.isEmpty) return;
+    await CloudConfig.initializeClient();
+    final now = DateTime.now().toUtc();
+    await CloudConfig.client
+        .from('forum_notifications')
+        .update({'read_at': now.toIso8601String()})
+        .inFilter('id', unreadIds)
+        .eq('user_id', uid);
+    _forumNotifications = [
+      for (final item in _forumNotifications)
+        if (item.isRead) item else item.copyWith(readAt: now),
+    ];
+    _forumUnreadCount = 0;
+    notifyListeners();
   }
 
   Future<ForumPost> createForumPost({
@@ -648,6 +810,7 @@ class AppController extends ChangeNotifier {
               'createdAt': comment.createdAt.toUtc().toIso8601String(),
               'body': comment.body,
               'translation': comment.translation.trim(),
+              'replyToNickname': comment.replyToNickname.trim(),
               'likeCount': comment.likeCount,
             },
         ],
@@ -782,6 +945,8 @@ class AppController extends ChangeNotifier {
   Future<ForumComment> addForumComment({
     required String postId,
     required String body,
+    String replyToId = '',
+    String replyToNickname = '',
   }) async {
     if (!signedIn) throw GenerationException('登录后才能评论。');
     final text = body.trim();
@@ -794,6 +959,8 @@ class AppController extends ChangeNotifier {
       throw GenerationException('先设置一个昵称再评论。');
     }
     await CloudConfig.initializeClient();
+    final parentId = replyToId.trim();
+    final parentNickname = replyToNickname.trim();
     final row = await CloudConfig.client
         .from('forum_comments')
         .insert({
@@ -802,6 +969,10 @@ class AppController extends ChangeNotifier {
           'nickname': nickname,
           'body': text,
           'month': _forumMonth(),
+          if (parentId.isNotEmpty) ...{
+            'reply_to_id': parentId,
+            'reply_to_nickname': parentNickname,
+          },
         })
         .select()
         .single();

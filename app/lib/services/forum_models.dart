@@ -132,6 +132,8 @@ class ForumComment {
     required this.month,
     required this.createdAt,
     this.translation = '',
+    this.replyToId = '',
+    this.replyToNickname = '',
     this.likeCount = 0,
     this.likedByMe = false,
   });
@@ -143,6 +145,8 @@ class ForumComment {
   final String body;
   final String month;
   final String translation;
+  final String replyToId;
+  final String replyToNickname;
   final DateTime createdAt;
   final int likeCount;
   final bool likedByMe;
@@ -156,6 +160,8 @@ class ForumComment {
       body: (row['body'] ?? '').toString(),
       month: (row['month'] ?? '').toString(),
       translation: (row['translation'] ?? '').toString(),
+      replyToId: (row['reply_to_id'] ?? '').toString().trim(),
+      replyToNickname: (row['reply_to_nickname'] ?? '').toString().trim(),
       createdAt:
           DateTime.tryParse((row['created_at'] ?? '').toString())?.toLocal() ??
           DateTime.now(),
@@ -164,6 +170,8 @@ class ForumComment {
 
   ForumComment copyWith({
     String? translation,
+    String? replyToId,
+    String? replyToNickname,
     int? likeCount,
     bool? likedByMe,
   }) {
@@ -175,9 +183,94 @@ class ForumComment {
       body: body,
       month: month,
       translation: translation ?? this.translation,
+      replyToId: replyToId ?? this.replyToId,
+      replyToNickname: replyToNickname ?? this.replyToNickname,
       createdAt: createdAt,
       likeCount: likeCount ?? this.likeCount,
       likedByMe: likedByMe ?? this.likedByMe,
+    );
+  }
+}
+
+/// 「我的评论」列表项：自己的评论 + 所属帖子标题。
+class MyForumComment {
+  const MyForumComment({required this.comment, required this.postTitle});
+
+  final ForumComment comment;
+  final String postTitle;
+}
+
+/// 回声 App 内消息通知。
+class ForumNotification {
+  const ForumNotification({
+    required this.id,
+    required this.userId,
+    required this.actorId,
+    required this.actorNickname,
+    required this.type,
+    required this.createdAt,
+    this.postId = '',
+    this.commentId = '',
+    this.excerpt = '',
+    this.readAt,
+  });
+
+  final String id;
+  final String userId;
+  final String actorId;
+  final String actorNickname;
+
+  /// post_like / comment_like / post_comment / comment_reply
+  final String type;
+  final String postId;
+  final String commentId;
+  final String excerpt;
+  final DateTime createdAt;
+  final DateTime? readAt;
+
+  bool get isRead => readAt != null;
+
+  String get actionText => switch (type) {
+    'post_like' => '赞了你的帖子',
+    'comment_like' => '赞了你的评论',
+    'post_comment' => '评论了你的帖子',
+    'comment_reply' => '回复了你的评论',
+    _ => '与你互动了',
+  };
+
+  factory ForumNotification.fromMap(Map<String, dynamic> row) {
+    return ForumNotification(
+      id: (row['id'] ?? '').toString(),
+      userId: (row['user_id'] ?? '').toString(),
+      actorId: (row['actor_id'] ?? '').toString(),
+      actorNickname: (row['actor_nickname'] ?? '').toString().trim().isEmpty
+          ? '同学'
+          : (row['actor_nickname'] ?? '').toString().trim(),
+      type: (row['type'] ?? '').toString(),
+      postId: (row['post_id'] ?? '').toString(),
+      commentId: (row['comment_id'] ?? '').toString(),
+      excerpt: (row['excerpt'] ?? '').toString().trim(),
+      createdAt:
+          DateTime.tryParse((row['created_at'] ?? '').toString())?.toLocal() ??
+          DateTime.now(),
+      readAt: DateTime.tryParse(
+        (row['read_at'] ?? '').toString(),
+      )?.toLocal(),
+    );
+  }
+
+  ForumNotification copyWith({DateTime? readAt}) {
+    return ForumNotification(
+      id: id,
+      userId: userId,
+      actorId: actorId,
+      actorNickname: actorNickname,
+      type: type,
+      postId: postId,
+      commentId: commentId,
+      excerpt: excerpt,
+      createdAt: createdAt,
+      readAt: readAt ?? this.readAt,
     );
   }
 }

@@ -8,6 +8,7 @@ import '../../services/forum_models.dart';
 import '../theme/app_spacing.dart';
 import 'favorite_reader_page.dart';
 import 'forum_editor_page.dart';
+import 'forum_notifications_page.dart';
 
 String _formatTime(DateTime value) {
   String two(int v) => v.toString().padLeft(2, '0');
@@ -21,7 +22,7 @@ void _loginHint(BuildContext context, String action) {
   );
 }
 
-enum _ForumFilter { latest, featured, favorites }
+enum _ForumFilter { latest, featured, favorites, my }
 
 /// 回声 · Echo 论坛列表页。
 class ForumPage extends StatefulWidget {
@@ -38,6 +39,8 @@ class _ForumPageState extends State<ForumPage> {
   var _loading = true;
   String? _error;
   List<ForumPost> _posts = const [];
+  List<MyForumComment> _myComments = const [];
+  var _showMyComments = false;
 
   @override
   void initState() {
@@ -48,6 +51,7 @@ class _ForumPageState extends State<ForumPage> {
   Future<void> _init() async {
     if (widget.controller.signedIn) {
       await widget.controller.loadForumNickname();
+      unawaited(widget.controller.loadForumNotifications(silent: true));
     }
     unawaited(widget.controller.loadForumDailyTopic());
     await _load();
@@ -60,11 +64,35 @@ class _ForumPageState extends State<ForumPage> {
         _error = null;
       });
     }
+    if (widget.controller.signedIn) {
+      unawaited(widget.controller.loadForumNotifications(silent: true));
+    }
     if (_filter == _ForumFilter.favorites) {
       if (mounted) {
         setState(() {
           _posts = const [];
           _loading = false;
+        });
+      }
+      return;
+    }
+    if (_filter == _ForumFilter.my) {
+      try {
+        final results = await Future.wait<Object>([
+          widget.controller.loadMyForumPosts(),
+          widget.controller.loadMyForumComments(),
+        ]);
+        if (!mounted) return;
+        setState(() {
+          _posts = results[0] as List<ForumPost>;
+          _myComments = results[1] as List<MyForumComment>;
+          _loading = false;
+        });
+      } catch (error) {
+        if (!mounted) return;
+        setState(() {
+          _loading = false;
+          _error = '$error';
         });
       }
       return;
@@ -89,11 +117,18 @@ class _ForumPageState extends State<ForumPage> {
 
   void _selectFilter(_ForumFilter filter) {
     if (filter == _filter) return;
-    if (filter == _ForumFilter.favorites && !widget.controller.signedIn) {
-      _loginHint(context, '查看收藏的帖子');
+    if ((filter == _ForumFilter.favorites || filter == _ForumFilter.my) &&
+        !widget.controller.signedIn) {
+      _loginHint(
+        context,
+        filter == _ForumFilter.favorites ? '查看收藏的帖子' : '查看我的帖子和评论',
+      );
       return;
     }
-    setState(() => _filter = filter);
+    setState(() {
+      _filter = filter;
+      if (filter == _ForumFilter.my) _showMyComments = false;
+    });
     if (filter == _ForumFilter.favorites) {
       setState(() {
         _posts = const [];
@@ -102,6 +137,122 @@ class _ForumPageState extends State<ForumPage> {
       });
     } else {
       _load();
+    }
+  }
+
+  Future<void> _openNotifications() async {
+    if (!widget.controller.signedIn) {
+      _loginHint(context, '查看消息');
+      return;
+    }
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => ForumNotificationsPage(controller: widget.controller),
+      ),
+    );
+    if (!mounted) return;
+    await widget.controller.loadForumNotifications(silent: true);
+  }
+
+  Future<void> _openPostById(String postId) async {
+    try {
+      final post = await widget.controller.loadForumPostById(postId);
+      if (!mounted) return;
+      if (post == null) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('原帖已删除或清理。')));
+        return;
+      }
+      _openPost(post);
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('打开帖子失败：$error')));
+    }
+  }
+
+  Future<void> _deleteMyPost(ForumPost post) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('删除帖子'),
+        content: const Text('帖子及其评论会从论坛删除；之前保存的收藏快照仍会保留。'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(context).colorScheme.error,
+            ),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('删除'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      await widget.controller.deleteForumPost(post.id);
+      if (!mounted) return;
+      setState(() {
+        _posts = _posts.where((item) => item.id != post.id).toList();
+        _myComments = _myComments
+            .where((item) => item.comment.postId != post.id)
+            .toList();
+      });
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('帖子已删除')));
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('删除失败：$error')));
+    }
+  }
+
+  Future<void> _deleteMyComment(MyForumComment item) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('删除这条评论'),
+        content: const Text('删除后无法恢复；回复这条评论的内容仍会保留。'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(context).colorScheme.error,
+            ),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('删除'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      await widget.controller.deleteForumComment(item.comment.id);
+      if (!mounted) return;
+      setState(() {
+        _myComments = _myComments
+            .where((current) => current.comment.id != item.comment.id)
+            .toList();
+      });
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('评论已删除')));
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('删除失败：$error')));
     }
   }
 
@@ -181,7 +332,47 @@ class _ForumPageState extends State<ForumPage> {
                           onPressed: () => _loginHint(context, '参与讨论'),
                           child: const Text('登录后参与'),
                         ),
-                      const SizedBox(width: 4),
+                      IconButton(
+                        tooltip: '消息',
+                        visualDensity: VisualDensity.compact,
+                        onPressed: _openNotifications,
+                        icon: Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            const Icon(Icons.notifications_none, size: 22),
+                            if (controller.forumUnreadCount > 0)
+                              Positioned(
+                                right: -6,
+                                top: -4,
+                                child: Container(
+                                  constraints: const BoxConstraints(
+                                    minWidth: 16,
+                                    minHeight: 16,
+                                  ),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 3,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: theme.colorScheme.error,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  alignment: Alignment.center,
+                                  child: Text(
+                                    controller.forumUnreadCount > 99
+                                        ? '99+'
+                                        : '${controller.forumUnreadCount}',
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 9,
+                                      height: 1,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
                       FilledButton.icon(
                         onPressed: () => _compose(),
                         style: FilledButton.styleFrom(
@@ -214,24 +405,32 @@ class _ForumPageState extends State<ForumPage> {
                         onSelected: (_) =>
                             _selectFilter(_ForumFilter.latest),
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: 6),
                       ChoiceChip(
                         label: const Text('精华'),
                         selected: _filter == _ForumFilter.featured,
                         onSelected: (_) =>
                             _selectFilter(_ForumFilter.featured),
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: 6),
                       ChoiceChip(
                         label: const Text('收藏'),
                         selected: _filter == _ForumFilter.favorites,
                         onSelected: (_) =>
                             _selectFilter(_ForumFilter.favorites),
                       ),
+                      const SizedBox(width: 6),
+                      ChoiceChip(
+                        label: const Text('我的'),
+                        selected: _filter == _ForumFilter.my,
+                        onSelected: (_) => _selectFilter(_ForumFilter.my),
+                      ),
                       const Spacer(),
                       Text(
                         _filter == _ForumFilter.favorites
                             ? '我的收藏'
+                            : _filter == _ForumFilter.my
+                            ? (_showMyComments ? '我的评论' : '我的帖子')
                             : _filter == _ForumFilter.featured
                             ? '永久保留'
                             : controller.forumCurrentMonth,
@@ -271,6 +470,8 @@ class _ForumPageState extends State<ForumPage> {
                           ),
                         ],
                       )
+                    : _filter == _ForumFilter.my
+                    ? _buildMyView(controller, theme)
                     : ListView(
                         physics: const AlwaysScrollableScrollPhysics(),
                         padding: const EdgeInsets.fromLTRB(
@@ -315,6 +516,86 @@ class _ForumPageState extends State<ForumPage> {
           ],
         );
       },
+    );
+  }
+
+  Widget _buildMyView(AppController controller, ThemeData theme) {
+    final scheme = theme.colorScheme;
+    final children = <Widget>[
+      SegmentedButton<bool>(
+        segments: [
+          ButtonSegment(value: false, label: Text('我的帖子 ${_posts.length}')),
+          ButtonSegment(
+            value: true,
+            label: Text('我的评论 ${_myComments.length}'),
+          ),
+        ],
+        selected: {_showMyComments},
+        onSelectionChanged: (selection) =>
+            setState(() => _showMyComments = selection.first),
+      ),
+      const SizedBox(height: 12),
+    ];
+    if (!_showMyComments) {
+      if (_posts.isEmpty) {
+        children.add(
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 48),
+            child: Text(
+              '还没有发过帖子。去「最新」里写一帖吧。',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyMedium,
+            ),
+          ),
+        );
+      } else {
+        for (var index = 0; index < _posts.length; index++) {
+          if (index > 0) children.add(const SizedBox(height: 10));
+          final post = _posts[index];
+          children.add(
+            _ForumPostCard(
+              post: post,
+              controller: controller,
+              onTap: () => _openPost(post),
+              onDelete: () => _deleteMyPost(post),
+            ),
+          );
+        }
+      }
+    } else if (_myComments.isEmpty) {
+      children.add(
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 48),
+          child: Text(
+            '还没有发过评论。',
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodyMedium,
+          ),
+        ),
+      );
+    } else {
+      for (var index = 0; index < _myComments.length; index++) {
+        if (index > 0) children.add(const SizedBox(height: 8));
+        final item = _myComments[index];
+        children.add(
+          _MyCommentCard(
+            item: item,
+            accent: scheme.primary,
+            onTap: () => _openPostById(item.comment.postId),
+            onDelete: () => _deleteMyComment(item),
+          ),
+        );
+      }
+    }
+    return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.page,
+        8,
+        AppSpacing.page,
+        AppSpacing.page,
+      ),
+      children: children,
     );
   }
 
@@ -502,11 +783,13 @@ class _ForumPostCard extends StatelessWidget {
     required this.post,
     required this.controller,
     required this.onTap,
+    this.onDelete,
   });
 
   final ForumPost post;
   final AppController controller;
   final VoidCallback onTap;
+  final VoidCallback? onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -554,6 +837,22 @@ class _ForumPostCard extends StatelessWidget {
                           color: scheme.primary,
                           fontWeight: FontWeight.w700,
                         ),
+                      ),
+                    ),
+                  if (onDelete != null)
+                    IconButton(
+                      tooltip: '删除帖子',
+                      visualDensity: VisualDensity.compact,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(
+                        minWidth: 32,
+                        minHeight: 32,
+                      ),
+                      onPressed: onDelete,
+                      icon: Icon(
+                        Icons.delete_outline,
+                        size: 18,
+                        color: scheme.error,
                       ),
                     ),
                 ],
@@ -638,6 +937,87 @@ class _ForumPostCard extends StatelessWidget {
   }
 }
 
+class _MyCommentCard extends StatelessWidget {
+  const _MyCommentCard({
+    required this.item,
+    required this.accent,
+    required this.onTap,
+    required this.onDelete,
+  });
+
+  final MyForumComment item;
+  final Color accent;
+  final VoidCallback onTap;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final comment = item.comment;
+    return Card(
+      margin: EdgeInsets.zero,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 10, 6, 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '评论于：${item.postTitle}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: accent,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: '删除评论',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: onDelete,
+                    icon: Icon(
+                      Icons.delete_outline,
+                      size: 18,
+                      color: scheme.error,
+                    ),
+                  ),
+                ],
+              ),
+              if (comment.replyToNickname.isNotEmpty) ...[
+                const SizedBox(height: 2),
+                Text(
+                  '回复 @${comment.replyToNickname}'
+                  '${comment.replyToId.isEmpty ? '（原评论已删除）' : ''}',
+                  style: theme.textTheme.bodySmall?.copyWith(color: accent),
+                ),
+              ],
+              const SizedBox(height: 4),
+              Text(
+                comment.body,
+                maxLines: 4,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodyMedium?.copyWith(height: 1.5),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                '${comment.nickname} · ${_formatTime(comment.createdAt)}',
+                style: theme.textTheme.bodySmall,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// 帖子详情页：正文、点赞、收藏、AI 翻译、评论。
 class ForumPostDetailPage extends StatefulWidget {
   const ForumPostDetailPage({
@@ -655,8 +1035,10 @@ class ForumPostDetailPage extends StatefulWidget {
 
 class _ForumPostDetailPageState extends State<ForumPostDetailPage> {
   final _commentInput = TextEditingController();
+  final _commentFocus = FocusNode();
   late ForumPost _post;
   List<ForumComment> _comments = const [];
+  ForumComment? _replyTarget;
   var _loadingComments = true;
   var _liking = false;
   var _favoriting = false;
@@ -727,6 +1109,7 @@ class _ForumPostDetailPageState extends State<ForumPostDetailPage> {
   @override
   void dispose() {
     _commentInput.dispose();
+    _commentFocus.dispose();
     super.dispose();
   }
 
@@ -957,6 +1340,17 @@ class _ForumPostDetailPageState extends State<ForumPostDetailPage> {
     }
   }
 
+  void _startReply(ForumComment comment) {
+    if (!widget.controller.signedIn) {
+      _loginHint(context, '回复评论');
+      return;
+    }
+    setState(() => _replyTarget = comment);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _commentFocus.requestFocus();
+    });
+  }
+
   Future<void> _sendComment() async {
     if (!widget.controller.signedIn) {
       _loginHint(context, '评论');
@@ -965,16 +1359,20 @@ class _ForumPostDetailPageState extends State<ForumPostDetailPage> {
     final text = _commentInput.text.trim();
     if (text.isEmpty) return;
     if (_sendingComment) return;
+    final replyTarget = _replyTarget;
     setState(() => _sendingComment = true);
     try {
       final comment = await widget.controller.addForumComment(
         postId: _post.id,
         body: text,
+        replyToId: replyTarget?.id ?? '',
+        replyToNickname: replyTarget?.nickname ?? '',
       );
       if (!mounted) return;
       _commentInput.clear();
       setState(() {
         _comments = [..._comments, comment];
+        _replyTarget = null;
         _post = _post.copyWith(commentCount: _comments.length);
       });
     } catch (error) {
@@ -1013,7 +1411,14 @@ class _ForumPostDetailPageState extends State<ForumPostDetailPage> {
       await widget.controller.deleteForumComment(comment.id);
       if (!mounted) return;
       setState(() {
-        _comments = _comments.where((item) => item.id != comment.id).toList();
+        _comments = [
+          for (final item in _comments)
+            if (item.id != comment.id)
+              item.replyToId == comment.id
+                  ? item.copyWith(replyToId: '')
+                  : item,
+        ];
+        if (_replyTarget?.id == comment.id) _replyTarget = null;
         _post = _post.copyWith(commentCount: _comments.length);
       });
     } catch (error) {
@@ -1397,6 +1802,7 @@ class _ForumPostDetailPageState extends State<ForumPostDetailPage> {
                         ),
                         liking: _likingComments.contains(comment.id),
                         onLike: () => _toggleCommentLike(comment),
+                        onReply: () => _startReply(comment),
                         onTranslate: () => _translateComment(comment),
                         onDelete: () => _deleteComment(comment),
                       ),
@@ -1406,19 +1812,60 @@ class _ForumPostDetailPageState extends State<ForumPostDetailPage> {
                       '登录后才能评论（设置 → 同步与账号）。',
                       style: theme.textTheme.bodySmall,
                     )
-                  else
+                  else ...[
+                    if (_replyTarget != null) ...[
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: scheme.primary.withValues(alpha: 0.07),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                '回复 @${_replyTarget!.nickname}',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: scheme.primary,
+                                ),
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: '取消回复',
+                              visualDensity: VisualDensity.compact,
+                              padding: EdgeInsets.zero,
+                              constraints: const BoxConstraints(
+                                minWidth: 28,
+                                minHeight: 28,
+                              ),
+                              onPressed: () =>
+                                  setState(() => _replyTarget = null),
+                              icon: const Icon(Icons.close, size: 16),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                    ],
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
                         Expanded(
                           child: TextField(
                             controller: _commentInput,
+                            focusNode: _commentFocus,
                             minLines: 1,
                             maxLines: 4,
                             maxLength: 500,
-                            decoration: const InputDecoration(
-                              hintText: '写评论…',
-                              border: OutlineInputBorder(),
+                            decoration: InputDecoration(
+                              hintText: _replyTarget == null
+                                  ? '写评论…'
+                                  : '回复 @${_replyTarget!.nickname}…',
+                              border: const OutlineInputBorder(),
                               isDense: true,
                             ),
                           ),
@@ -1430,6 +1877,7 @@ class _ForumPostDetailPageState extends State<ForumPostDetailPage> {
                         ),
                       ],
                     ),
+                  ],
                 ],
               );
             },
@@ -1447,6 +1895,7 @@ class _CommentCard extends StatelessWidget {
     required this.translating,
     required this.liking,
     required this.onLike,
+    required this.onReply,
     required this.onTranslate,
     required this.onDelete,
   });
@@ -1456,6 +1905,7 @@ class _CommentCard extends StatelessWidget {
   final bool translating;
   final bool liking;
   final VoidCallback onLike;
+  final VoidCallback onReply;
   final VoidCallback onTranslate;
   final VoidCallback onDelete;
 
@@ -1477,6 +1927,16 @@ class _CommentCard extends StatelessWidget {
             '${comment.nickname} · ${_formatTime(comment.createdAt)}',
             style: theme.textTheme.bodySmall,
           ),
+          if (comment.replyToNickname.isNotEmpty) ...[
+            const SizedBox(height: 2),
+            Text(
+              '回复 @${comment.replyToNickname}'
+              '${comment.replyToId.isEmpty ? '（原评论已删除）' : ''}',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: scheme.primary,
+              ),
+            ),
+          ],
           const SizedBox(height: 4),
           SelectableText(
             comment.body,
@@ -1516,6 +1976,16 @@ class _CommentCard extends StatelessWidget {
                   '赞 ${comment.likeCount}',
                   style: const TextStyle(fontSize: 12),
                 ),
+              ),
+              TextButton.icon(
+                onPressed: onReply,
+                style: TextButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  minimumSize: const Size(0, 28),
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                ),
+                icon: const Icon(Icons.reply, size: 15),
+                label: const Text('回复', style: TextStyle(fontSize: 12)),
               ),
               const Spacer(),
               if (comment.translation.isEmpty)

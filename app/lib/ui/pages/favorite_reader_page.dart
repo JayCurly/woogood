@@ -482,6 +482,7 @@ class _ForumSnapshotComment {
     required this.translation,
     required this.likeCount,
     required this.createdAt,
+    this.replyToNickname = '',
   });
 
   final String nickname;
@@ -489,6 +490,7 @@ class _ForumSnapshotComment {
   final String translation;
   final int likeCount;
   final DateTime? createdAt;
+  final String replyToNickname;
 }
 
 class _ForumSnapshotData {
@@ -540,6 +542,9 @@ class _ForumSnapshotData {
             createdAt: DateTime.tryParse(
               (raw['createdAt'] ?? '').toString(),
             )?.toLocal(),
+            replyToNickname: (raw['replyToNickname'] ?? '')
+                .toString()
+                .trim(),
           ),
         );
       }
@@ -598,6 +603,15 @@ class _FavoriteCommentCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 4),
+          if (comment.replyToNickname.isNotEmpty) ...[
+            Text(
+              '回复 @${comment.replyToNickname}',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: scheme.primary,
+              ),
+            ),
+            const SizedBox(height: 2),
+          ],
           SelectableText(
             comment.body,
             style: theme.textTheme.bodyMedium?.copyWith(height: 1.5),
@@ -635,7 +649,10 @@ String _forumPlainText(FavoriteItem item) {
   if (data.comments.isNotEmpty) {
     buffer.write('\n\n评论 ${data.comments.length}：');
     for (final comment in data.comments) {
-      buffer.write('\n\n${comment.nickname}：${comment.body}');
+      final replyPrefix = comment.replyToNickname.isEmpty
+          ? ''
+          : '回复 @${comment.replyToNickname}：';
+      buffer.write('\n\n${comment.nickname}：$replyPrefix${comment.body}');
       if (comment.translation.isNotEmpty) {
         buffer.write('\n译文：${comment.translation}');
       }

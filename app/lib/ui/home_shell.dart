@@ -43,6 +43,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       widget.controller.checkDailyPush();
       unawaited(widget.controller.loadForumDailyTopic());
+      unawaited(widget.controller.loadForumNotifications(silent: true));
       if (!OnboardingStore.done && mounted) {
         Navigator.of(context).push(
           MaterialPageRoute<void>(
@@ -54,6 +55,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     });
     _pushTimer = Timer.periodic(const Duration(minutes: 1), (_) {
       widget.controller.checkDailyPush();
+      unawaited(widget.controller.loadForumNotifications(silent: true));
     });
   }
 
@@ -64,6 +66,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     if (resumed) {
       unawaited(widget.controller.autoSync());
       unawaited(widget.controller.maybeFetchShanbayOnResume());
+      unawaited(widget.controller.loadForumNotifications(silent: true));
     }
   }
 
