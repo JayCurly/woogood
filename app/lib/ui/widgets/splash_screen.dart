@@ -160,8 +160,6 @@ class _SplashLayer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final label = faceLabelForPalette(paletteId);
-
     return AnimatedBuilder(
       animation: animation,
       builder: (context, _) {
@@ -196,14 +194,37 @@ class _SplashLayer extends StatelessWidget {
                         opacity: _nameOpacity.value,
                         child: Transform.translate(
                           offset: Offset(0, _nameShift.value),
-                          child: Text(
-                            label,
-                            style: TextStyle(
-                              color: ink,
-                              fontSize: 20,
-                              fontWeight: FontWeight.w600,
-                              letterSpacing: label.length > 1 ? 3 : 2,
+                          child: Text.rich(
+                            TextSpan(
+                              style: TextStyle(color: ink, height: 1.1),
+                              children: [
+                                const TextSpan(
+                                  text: '温故',
+                                  style: TextStyle(
+                                    fontSize: 26,
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: 3,
+                                  ),
+                                ),
+                                TextSpan(
+                                  text: ' · ',
+                                  style: TextStyle(
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.w600,
+                                    color: ink.withValues(alpha: 0.55),
+                                  ),
+                                ),
+                                const TextSpan(
+                                  text: 'WooGood',
+                                  style: TextStyle(
+                                    fontSize: 19,
+                                    fontWeight: FontWeight.w600,
+                                    letterSpacing: 1.2,
+                                  ),
+                                ),
+                              ],
                             ),
+                            textAlign: TextAlign.center,
                           ),
                         ),
                       ),

@@ -1165,6 +1165,38 @@ class AppController extends ChangeNotifier {
     throw GenerationException('AI 写作建议没生成出来，稍后再试？');
   }
 
+  Future<ForumRevision> requestForumRevision(ForumPost post) async {
+    if (!signedIn) throw GenerationException('登录后才能生成 AI 修改稿。');
+    await CloudConfig.initializeClient();
+    late final FunctionResponse response;
+    try {
+      response = await CloudConfig.client.functions.invoke(
+        'free-generate',
+        body: {'action': 'forum_revise', 'postId': post.id},
+      );
+    } on FunctionException catch (error) {
+      final details = error.details;
+      if (details is Map && details['error'] != null) {
+        throw GenerationException(details['error'].toString());
+      }
+      if (error.status == 0) {
+        throw GenerationException('网络好像断了一下，再试一次？');
+      }
+      throw GenerationException('AI 修改稿没成功（${error.status}），稍后再试？');
+    }
+    final data = response.data;
+    if (data is Map) {
+      final error = data['error'];
+      if (error != null) throw GenerationException(error.toString());
+      final revision = ForumRevision.fromMap(Map<String, dynamic>.from(data));
+      if (!revision.isEmpty) {
+        await refreshFreeCredits();
+        return revision;
+      }
+    }
+    throw GenerationException('AI 修改稿没生成出来，稍后再试？');
+  }
+
   /// 单词发音服务，页面可直接调用；没有用到发音时不创建音频播放器。
   PronunciationService? _pronunciation;
   PronunciationService get pronunciation =>

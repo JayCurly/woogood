@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kaoyan_english_app/services/forum_comment_sort.dart';
 import 'package:kaoyan_english_app/services/forum_draft_store.dart';
 import 'package:kaoyan_english_app/services/forum_models.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -72,5 +73,53 @@ void main() {
     expect(comment.replyToNickname, 'Jay');
     expect(comment.copyWith(replyToId: '').replyToId, isEmpty);
     expect(comment.copyWith(replyToId: '').replyToNickname, 'Jay');
+  });
+
+  test('评论排序默认最早在前，可切换并记住最新在前', () async {
+    final older = ForumComment(
+      id: 'c1',
+      postId: 'p1',
+      userId: 'u1',
+      nickname: 'A',
+      body: 'old',
+      month: '2026-12',
+      createdAt: DateTime(2026, 12, 17, 10),
+    );
+    final newer = ForumComment(
+      id: 'c2',
+      postId: 'p1',
+      userId: 'u2',
+      nickname: 'B',
+      body: 'new',
+      month: '2026-12',
+      createdAt: DateTime(2026, 12, 17, 11),
+    );
+    expect(await ForumCommentSortStore.load(), ForumCommentOrder.oldestFirst);
+    expect(
+      sortForumComments([newer, older], ForumCommentOrder.oldestFirst)
+          .map((item) => item.id),
+      ['c1', 'c2'],
+    );
+    expect(
+      sortForumComments([older, newer], ForumCommentOrder.newestFirst)
+          .map((item) => item.id),
+      ['c2', 'c1'],
+    );
+    await ForumCommentSortStore.save(ForumCommentOrder.newestFirst);
+    expect(await ForumCommentSortStore.load(), ForumCommentOrder.newestFirst);
+  });
+
+  test('AI 修改稿可以解析标题和正文', () {
+    final revision = ForumRevision.fromMap({
+      'title': ' Better title ',
+      'body': ' Better body ',
+    });
+    expect(revision.title, 'Better title');
+    expect(revision.body, 'Better body');
+    expect(revision.isEmpty, isFalse);
+    expect(
+      ForumRevision.fromMap({'title': '', 'body': 'body'}).isEmpty,
+      isTrue,
+    );
   });
 }

@@ -35,7 +35,7 @@ void main() {
     }
   });
 
-  testWidgets('开屏显示当前主题的名字，结束后让出主界面', (tester) async {
+  testWidgets('开屏显示软件名和每日名言，结束后让出主界面', (tester) async {
     const quote = SplashQuote('温故而知新', 'Practice makes perfect.');
     await tester.pumpWidget(
       MaterialApp(
@@ -50,7 +50,7 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.text('Woo'), findsOneWidget);
+    expect(find.text('温故 · WooGood'), findsOneWidget);
     expect(find.text('温故而知新'), findsOneWidget);
     expect(find.text('Practice makes perfect.'), findsOneWidget);
     // 开屏在 Navigator 之上，必须自带 Material，否则文字会掉进兜底样式（黄下划线）
@@ -67,7 +67,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 2600));
     await tester.pump();
 
-    expect(find.text('Woo'), findsNothing);
+    expect(find.text('温故 · WooGood'), findsNothing);
     expect(find.text('主界面'), findsOneWidget);
   });
 }

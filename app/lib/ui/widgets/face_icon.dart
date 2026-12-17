@@ -37,8 +37,8 @@ class FaceIcon extends StatelessWidget {
 
 const _wenBg = Color(0xFFFBF5E8);
 const _wenHair = Color(0xFF9E5228);
-const _wenEye = Color(0xFFE0CBA8);
-const _wenPupil = Color(0xFF2B2116);
+const _wenArc = Color(0xFF6B3E22);
+const _wenBlush = Color(0xFFEFA58B);
 const _wenMouth = Color(0xFFBF7420);
 
 const _guBg = Color(0xFFFAF7F1);
@@ -81,12 +81,38 @@ class _FacePainter extends CustomPainter {
 
     switch (iconId) {
       case 'wen':
+        // 温：向下弯眼线 + 两颊腮红 + 小 w 形微笑
         _hair(canvas, _wenHair);
-        _disc(canvas, 64, 58, 15.5, _wenEye);
-        _disc(canvas, 66, 60, 5.7, _wenPupil);
-        _disc(canvas, 31, 60, 10, _wenEye);
-        _disc(canvas, 31, 62, 3.7, _wenPupil);
-        _quad(canvas, 44, 77, 49, 82, 54, 77, _wenMouth, 5.2);
+        _quad(canvas, 48.5, 54, 64, 65.5, 79.5, 54, _wenArc, 5.4);
+        _quad(canvas, 22, 56.5, 31, 64, 40, 56.5, _wenArc, 4.6);
+        canvas.drawOval(
+          Rect.fromCenter(
+            center: const Offset(20.5, 72),
+            width: 11.2,
+            height: 6.6,
+          ),
+          Paint()..color = _wenBlush.withValues(alpha: 0.78),
+        );
+        canvas.drawOval(
+          Rect.fromCenter(
+            center: const Offset(83, 69.5),
+            width: 11.2,
+            height: 6.6,
+          ),
+          Paint()..color = _wenBlush.withValues(alpha: 0.78),
+        );
+        canvas.drawPath(
+          Path()
+            ..moveTo(44, 79)
+            ..quadraticBezierTo(47, 83.8, 50, 80)
+            ..quadraticBezierTo(53, 83.8, 56, 79),
+          Paint()
+            ..color = _wenMouth
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 3.8
+            ..strokeCap = StrokeCap.round
+            ..strokeJoin = StrokeJoin.round,
+        );
       case 'woo':
         _hair(canvas, _wooHair);
         _quad(canvas, 50, 61, 64, 47, 78, 61, _wooEye, 6.5);

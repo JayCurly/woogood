@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app_controller.dart';
 import '../../data/favorites_repository.dart';
+import '../../services/forum_comment_sort.dart';
+import '../../services/forum_draft_store.dart';
 import '../../services/forum_models.dart';
 import '../theme/app_spacing.dart';
 import 'favorite_reader_page.dart';
@@ -1049,9 +1051,14 @@ class _ForumPostDetailPageState extends State<ForumPostDetailPage> {
   String? _myFeedback;
   var _loadingFeedback = false;
   var _requestingFeedback = false;
+  var _requestingRevision = false;
   var _feedbackExpanded = true;
   var _refreshingSnapshot = false;
   final Set<String> _likingComments = <String>{};
+  ForumCommentOrder _commentOrder = ForumCommentOrder.oldestFirst;
+
+  List<ForumComment> get _sortedComments =>
+      sortForumComments(_comments, _commentOrder);
 
   bool get _isOwner =>
       widget.controller.signedIn &&
@@ -1067,7 +1074,22 @@ class _ForumPostDetailPageState extends State<ForumPostDetailPage> {
     _post = widget.post;
     _showPostTranslation = _post.translation.isNotEmpty;
     _loadComments();
+    _loadCommentOrder();
     if (_isOwnPost) _loadMyFeedback();
+  }
+
+  Future<void> _loadCommentOrder() async {
+    final order = await ForumCommentSortStore.load();
+    if (!mounted) return;
+    setState(() => _commentOrder = order);
+  }
+
+  Future<void> _toggleCommentOrder() async {
+    final next = _commentOrder == ForumCommentOrder.oldestFirst
+        ? ForumCommentOrder.newestFirst
+        : ForumCommentOrder.oldestFirst;
+    setState(() => _commentOrder = next);
+    await ForumCommentSortStore.save(next);
   }
 
   Future<void> _loadMyFeedback() async {
@@ -1223,7 +1245,9 @@ class _ForumPostDetailPageState extends State<ForumPostDetailPage> {
     }
   }
 
-  Future<void> _openEdit() async {
+  Future<void> _openEdit() => _openEditor();
+
+  Future<void> _openEditor({String? initialTitle, String? initialBody}) async {
     final feedback = _myFeedback;
     final updated = await Navigator.of(context).push<ForumPost>(
       MaterialPageRoute<ForumPost>(
@@ -1231,6 +1255,8 @@ class _ForumPostDetailPageState extends State<ForumPostDetailPage> {
           controller: widget.controller,
           post: _post,
           initialFeedback: feedback,
+          initialTitle: initialTitle,
+          initialBody: initialBody,
         ),
       ),
     );
@@ -1248,6 +1274,55 @@ class _ForumPostDetailPageState extends State<ForumPostDetailPage> {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('已保存；旧译文和 AI 写作建议已清空，可以重新生成')),
     );
+  }
+
+  Future<void> _generateRevision() async {
+    if (!widget.controller.signedIn) {
+      _loginHint(context, '生成 AI 修改稿');
+      return;
+    }
+    if (_requestingRevision || _requestingFeedback) return;
+    final uid = widget.controller.accountUserId ?? '';
+    final draft = await ForumDraftStore.load(uid: uid, postId: _post.id);
+    if (!mounted) return;
+    if (draft != null && !draft.isEmpty) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('已有未提交草稿'),
+          content: const Text(
+            '按建议生成修改稿并进入编辑页后，会替换这份草稿；原帖在你点保存前不会改变。',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('取消'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('继续生成'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted) return;
+    }
+    setState(() => _requestingRevision = true);
+    try {
+      final revision = await widget.controller.requestForumRevision(_post);
+      if (!mounted) return;
+      setState(() => _requestingRevision = false);
+      await _openEditor(initialTitle: revision.title, initialBody: revision.body);
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('生成修改稿失败：$error')));
+    } finally {
+      if (mounted && _requestingRevision) {
+        setState(() => _requestingRevision = false);
+      }
+    }
   }
 
   Future<void> _refreshFavoriteSnapshot() async {
@@ -1759,11 +1834,49 @@ class _ForumPostDetailPageState extends State<ForumPostDetailPage> {
                             else
                               Padding(
                                 padding: const EdgeInsets.only(top: 8),
-                                child: SelectableText(
-                                  _myFeedback!,
-                                  style: theme.textTheme.bodyMedium?.copyWith(
-                                    height: 1.55,
-                                  ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    SelectableText(
+                                      _myFeedback!,
+                                      style: theme.textTheme.bodyMedium
+                                          ?.copyWith(height: 1.55),
+                                    ),
+                                    const SizedBox(height: 10),
+                                    FilledButton.tonalIcon(
+                                      onPressed:
+                                          _requestingFeedback ||
+                                              _requestingRevision
+                                          ? null
+                                          : _generateRevision,
+                                      style: FilledButton.styleFrom(
+                                        visualDensity: VisualDensity.compact,
+                                      ),
+                                      icon: _requestingRevision
+                                          ? const SizedBox(
+                                              width: 14,
+                                              height: 14,
+                                              child: CircularProgressIndicator(
+                                                strokeWidth: 2,
+                                              ),
+                                            )
+                                          : const Icon(
+                                              Icons.auto_fix_high_outlined,
+                                              size: 17,
+                                            ),
+                                      label: Text(
+                                        _requestingRevision
+                                            ? '生成修改稿中…'
+                                            : '按建议生成修改稿',
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      '会再消耗 2 积分；生成后先进编辑页，点保存才会更新原帖。',
+                                      style: theme.textTheme.bodySmall
+                                          ?.copyWith(height: 1.4),
+                                    ),
+                                  ],
                                 ),
                               ),
                           ],
@@ -1772,9 +1885,24 @@ class _ForumPostDetailPageState extends State<ForumPostDetailPage> {
                     ),
                   ],
                   const Divider(height: 28),
-                  Text(
-                    '评论 ${_comments.length}',
-                    style: theme.textTheme.titleMedium,
+                  Row(
+                    children: [
+                      Text(
+                        '评论 ${_comments.length}',
+                        style: theme.textTheme.titleMedium,
+                      ),
+                      const Spacer(),
+                      if (_comments.length > 1)
+                        TextButton.icon(
+                          onPressed: _toggleCommentOrder,
+                          style: TextButton.styleFrom(
+                            visualDensity: VisualDensity.compact,
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                          ),
+                          icon: const Icon(Icons.swap_vert, size: 18),
+                          label: Text(_commentOrder.label),
+                        ),
+                    ],
                   ),
                   const SizedBox(height: 8),
                   if (_loadingComments)
@@ -1791,7 +1919,7 @@ class _ForumPostDetailPageState extends State<ForumPostDetailPage> {
                       ),
                     )
                   else
-                    for (final comment in _comments)
+                    for (final comment in _sortedComments)
                       _CommentCard(
                         comment: comment,
                         canDelete:

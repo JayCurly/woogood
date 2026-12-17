@@ -933,6 +933,196 @@ Deno.serve(async (req) => {
     }
   }
 
+  if (action === "forum_revise") {
+    const postId = String(body.postId ?? "").trim();
+    if (!postId) {
+      return reply({ error: "参数不正确。", code: "bad_request" }, 400);
+    }
+    const { data: postRow, error: postError } = await admin
+      .from("forum_posts")
+      .select("id, user_id, title, body, topic_text")
+      .eq("id", postId)
+      .maybeSingle();
+    if (postError || !postRow) return reply({ error: "帖子不存在了。" }, 404);
+    if (String(postRow.user_id) !== user.id) {
+      return reply({ error: "只能修改自己帖子的内容。" }, 403);
+    }
+    const { data: feedbackRow, error: feedbackError } = await admin
+      .from("forum_feedback")
+      .select("feedback")
+      .eq("post_id", postId)
+      .maybeSingle();
+    if (feedbackError) {
+      return reply({ error: "读取写作建议失败，稍后再试？", code: "internal" }, 500);
+    }
+    const feedback = String(feedbackRow?.feedback ?? "").trim();
+    if (!feedback) {
+      return reply({
+        error: "先生成 AI 写作建议，再按建议生成修改稿。",
+        code: "no_feedback",
+      }, 400);
+    }
+
+    let charged = 0;
+    if (!isPublisher) {
+      const dayRow = await ensureDay();
+      if (!dayRow) {
+        return reply({ error: "积分记录初始化失败，稍后重试？", code: "internal" }, 500);
+      }
+      const { data: balance, error: consumeError } = await admin.rpc(
+        "free_credits_consume",
+        {
+          p_user: user.id,
+          p_day: day,
+          p_cost: 2,
+          p_cap: creditConfig.globalCap,
+        },
+      );
+      if (consumeError) {
+        return reply({ error: consumeError.message, code: "internal" }, 500);
+      }
+      const value = Number(balance);
+      if (value === -1) {
+        return reply({
+          error: "今天的免费积分已经被大家用完了，明天再来，或在设置里填自己的 AI Key。",
+          code: "daily_cap",
+        });
+      }
+      if (value === -2) {
+        return reply({
+          error:
+            maxCredits <= 0
+              ? "免费积分暂时暂停发放，可以在设置里填写自己的 AI Key。"
+              : "今天的免费积分用完了（AI 修改稿每次 2 分，每天 0 点恢复）。",
+          code: "credits_exhausted",
+        });
+      }
+      charged = 2;
+    }
+
+    const refund = async () => {
+      if (charged > 0) {
+        await admin.rpc("free_credits_refund", {
+          p_user: user.id,
+          p_day: day,
+          p_cost: charged,
+        });
+      }
+    };
+
+    const { data: secret, error: secretError } = await admin
+      .from("app_secrets")
+      .select("base_url, api_key, model")
+      .eq("id", "ai")
+      .maybeSingle();
+    if (secretError || !secret?.api_key || !secret?.base_url || !secret?.model) {
+      await refund();
+      return reply({
+        error: "AI 修改稿还没有配置好，请稍后再试。",
+        code: "not_configured",
+      }, 503);
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 120_000);
+    try {
+      const response = await fetch(chatUrl(secret.base_url), {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${secret.api_key}`,
+          "Content-Type": "application/json",
+          "x-opencode-session": crypto.randomUUID(),
+          "User-Agent": "Wengu/1.0",
+        },
+        body: JSON.stringify({
+          model: secret.model,
+          messages: [
+            {
+              role: "system",
+              content:
+                "你是英语写作老师。请根据原帖和已有的 AI 写作建议，替作者改出一版可以直接发布的修改稿。\n" +
+                "要求：\n" +
+                "1. 严格保留原帖的观点、事实、语气、人称和段落大意，不凭空增加新内容，不改变立场；\n" +
+                "2. 只修正语法、拼写、标点、用词和不自然表达，让英文更自然；如果原帖是中文，改写成自然英文；\n" +
+                "3. 如果帖子带「今日话题」标签，修改稿要更贴合该话题；\n" +
+                "4. 标题不超过 60 字，正文不超过 1000 字，保留自然分段；\n" +
+                "5. 只输出 JSON：{\"title\":\"修改后的标题\",\"body\":\"修改后的正文\"}，不要 markdown 代码块或解释。",
+            },
+            {
+              role: "user",
+              content:
+                (String(postRow.topic_text ?? "").trim()
+                  ? `今日话题：${String(postRow.topic_text).trim()}\n\n`
+                  : "") +
+                `原帖标题：${String(postRow.title ?? "")}\n\n` +
+                `原帖正文：\n${String(postRow.body ?? "")}\n\n` +
+                `AI 写作建议：\n${feedback}`,
+            },
+          ],
+          temperature: 0.2,
+          max_tokens: 3000,
+        }),
+        signal: controller.signal,
+      });
+      const text = await response.text();
+      if (!response.ok) {
+        await refund();
+        console.error(`论坛修改稿上游返回 ${response.status}: ${text.slice(0, 500)}`);
+        return reply({
+          error: `AI 修改稿暂时不可用（${response.status}），稍后再试？`,
+          code: "upstream",
+        });
+      }
+      let content = "";
+      try {
+        const parsed = JSON.parse(text);
+        content = parsed?.choices?.[0]?.message?.content?.toString()?.trim() ?? "";
+      } catch (_) {
+        content = "";
+      }
+      if (!content) {
+        await refund();
+        return reply({ error: "这次没生成出修改稿，再试一次？", code: "empty" });
+      }
+      let revisedTitle = "";
+      let revisedBody = "";
+      try {
+        let jsonText = content.trim();
+        const fenced = /^```(?:json)?\s*([\s\S]*?)```$/i.exec(jsonText);
+        if (fenced) jsonText = fenced[1].trim();
+        const start = jsonText.indexOf("{");
+        const end = jsonText.lastIndexOf("}");
+        if (start >= 0 && end > start) {
+          const parsedRevision = JSON.parse(jsonText.slice(start, end + 1));
+          revisedTitle = String(parsedRevision?.title ?? "").trim();
+          revisedBody = String(parsedRevision?.body ?? "").trim();
+        }
+      } catch (_) {
+        revisedTitle = "";
+        revisedBody = "";
+      }
+      if (!revisedTitle || !revisedBody) {
+        await refund();
+        return reply({ error: "修改稿格式没生成好，再试一次？", code: "bad_output" });
+      }
+      if (revisedTitle.length > 60) {
+        revisedTitle = revisedTitle.slice(0, 60).trim();
+      }
+      if (revisedBody.length > 1000) {
+        revisedBody = revisedBody.slice(0, 1000).trim();
+      }
+      if (!revisedTitle || !revisedBody) {
+        await refund();
+        return reply({ error: "修改稿没生成完整，再试一次？", code: "bad_output" });
+      }
+      return reply({ title: revisedTitle, body: revisedBody });
+    } catch (_) {
+      await refund();
+      return reply({ error: "AI 修改稿超时或网络断了一下，再试一次？", code: "timeout" });
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   if (action === "forum_daily_topic") {
     const { data: topicRow } = await admin
       .from("forum_daily_topics")

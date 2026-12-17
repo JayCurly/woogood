@@ -15,6 +15,8 @@ class ForumPostEditorPage extends StatefulWidget {
     this.post,
     this.initialFeedback,
     this.initialIncludeTopic = false,
+    this.initialTitle,
+    this.initialBody,
   });
 
   final AppController controller;
@@ -25,6 +27,10 @@ class ForumPostEditorPage extends StatefulWidget {
 
   /// 编辑时可先参考上次的 AI 写作建议；保存后旧建议会失效。
   final String? initialFeedback;
+
+  /// 按 AI 建议生成的修改稿；只在进入编辑页时预填，不会直接覆盖原帖。
+  final String? initialTitle;
+  final String? initialBody;
 
   @override
   State<ForumPostEditorPage> createState() => _ForumPostEditorPageState();
@@ -43,6 +49,7 @@ class _ForumPostEditorPageState extends State<ForumPostEditorPage> {
   var _suppressDraft = false;
   var _submitted = false;
   var _restoredDraft = false;
+  var _showRevisionNotice = false;
 
   bool get _editing => widget.post != null;
 
@@ -50,14 +57,26 @@ class _ForumPostEditorPageState extends State<ForumPostEditorPage> {
   void initState() {
     super.initState();
     _draftUid = widget.controller.accountUserId ?? '';
-    _title = TextEditingController(text: widget.post?.title ?? '');
-    _body = TextEditingController(text: widget.post?.body ?? '');
+    final hasRevision =
+        widget.initialTitle != null && widget.initialBody != null;
+    _showRevisionNotice = hasRevision;
+    _title = TextEditingController(
+      text: hasRevision ? widget.initialTitle! : (widget.post?.title ?? ''),
+    );
+    _body = TextEditingController(
+      text: hasRevision ? widget.initialBody! : (widget.post?.body ?? ''),
+    );
     _includeTopic =
         widget.initialIncludeTopic &&
         widget.controller.forumTopicForToday.isNotEmpty;
     _title.addListener(_scheduleDraftSave);
     _body.addListener(_scheduleDraftSave);
-    unawaited(_loadDraft());
+    if (hasRevision) {
+      _draftLoaded = true;
+      unawaited(_saveDraftNow());
+    } else {
+      unawaited(_loadDraft());
+    }
     if (widget.controller.signedIn && widget.controller.forumNickname == null) {
       widget.controller.loadForumNickname();
     }
@@ -134,6 +153,7 @@ class _ForumPostEditorPageState extends State<ForumPostEditorPage> {
     _suppressDraft = false;
     setState(() {
       _restoredDraft = false;
+      _showRevisionNotice = false;
       _error = null;
     });
     ScaffoldMessenger.of(
@@ -306,6 +326,40 @@ class _ForumPostEditorPageState extends State<ForumPostEditorPage> {
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: scheme.primary,
+                  ),
+                ),
+              ],
+              if (_showRevisionNotice) ...[
+                const SizedBox(height: 8),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: scheme.primary.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        Icons.auto_fix_high_outlined,
+                        size: 17,
+                        color: scheme.primary,
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          '这是 AI 修改稿，确认后再点「保存」；取消则原帖不变。',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: scheme.primary,
+                            height: 1.4,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],

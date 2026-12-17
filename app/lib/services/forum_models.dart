@@ -192,6 +192,23 @@ class ForumComment {
   }
 }
 
+/// 论坛 AI 写作建议生成的可编辑修改稿，保存前不会覆盖原帖。
+class ForumRevision {
+  const ForumRevision({required this.title, required this.body});
+
+  final String title;
+  final String body;
+
+  bool get isEmpty => title.trim().isEmpty || body.trim().isEmpty;
+
+  factory ForumRevision.fromMap(Map<String, dynamic> row) {
+    return ForumRevision(
+      title: (row['title'] ?? '').toString().trim(),
+      body: (row['body'] ?? '').toString().trim(),
+    );
+  }
+}
+
 /// 「我的评论」列表项：自己的评论 + 所属帖子标题。
 class MyForumComment {
   const MyForumComment({required this.comment, required this.postTitle});
