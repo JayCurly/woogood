@@ -353,13 +353,22 @@ class _ArticleFavoriteViewState extends State<_ArticleFavoriteView> {
   }
 }
 
-class _ForumFavoriteView extends StatelessWidget {
+class _ForumFavoriteView extends StatefulWidget {
   const _ForumFavoriteView({required this.item});
 
   final FavoriteItem item;
 
   @override
+  State<_ForumFavoriteView> createState() => _ForumFavoriteViewState();
+}
+
+class _ForumFavoriteViewState extends State<_ForumFavoriteView> {
+  var _translationExpanded = true;
+  var _feedbackExpanded = true;
+
+  @override
   Widget build(BuildContext context) {
+    final item = widget.item;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final data = _ForumSnapshotData.fromItem(item);
@@ -374,6 +383,25 @@ class _ForumFavoriteView extends StatelessWidget {
           const SizedBox(height: 6),
           Text(item.subtitle, style: theme.textTheme.bodySmall),
         ],
+        if (data.topic.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+            decoration: BoxDecoration(
+              color: scheme.primary.withValues(alpha: 0.07),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: SelectableText(
+              '今日话题：${data.topic}'
+              '${data.topicTranslation.isNotEmpty ? '\n${data.topicTranslation}' : ''}',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: scheme.primary,
+                height: 1.4,
+              ),
+            ),
+          ),
+        ],
         const SizedBox(height: 16),
         SelectableText(
           data.body,
@@ -381,57 +409,38 @@ class _ForumFavoriteView extends StatelessWidget {
         ),
         if (data.postTranslation.isNotEmpty) ...[
           const SizedBox(height: 12),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: scheme.primary.withValues(alpha: 0.06),
-              borderRadius: BorderRadius.circular(10),
+          _CollapsibleFavoriteCard(
+            title: 'AI 译文',
+            expanded: _translationExpanded,
+            onToggle: () => setState(
+              () => _translationExpanded = !_translationExpanded,
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'AI 译文',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: scheme.primary,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                SelectableText(
-                  data.postTranslation,
-                  style: theme.textTheme.bodyMedium?.copyWith(height: 1.55),
-                ),
-              ],
+            backgroundColor: scheme.primary.withValues(alpha: 0.06),
+            titleStyle: theme.textTheme.bodySmall?.copyWith(
+              color: scheme.primary,
+              fontWeight: FontWeight.w600,
+            ),
+            child: SelectableText(
+              data.postTranslation,
+              style: theme.textTheme.bodyMedium?.copyWith(height: 1.55),
             ),
           ),
         ],
         if (data.feedback.isNotEmpty) ...[
           const SizedBox(height: 16),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: scheme.secondaryContainer.withValues(alpha: 0.35),
-              borderRadius: BorderRadius.circular(10),
+          _CollapsibleFavoriteCard(
+            title: 'AI 写作建议（仅自己可见）',
+            expanded: _feedbackExpanded,
+            onToggle: () =>
+                setState(() => _feedbackExpanded = !_feedbackExpanded),
+            backgroundColor: scheme.secondaryContainer.withValues(alpha: 0.35),
+            titleStyle: theme.textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.w700,
+              color: scheme.primary,
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'AI 写作建议（仅自己可见）',
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: scheme.primary,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                SelectableText(
-                  data.feedback,
-                  style: theme.textTheme.bodyMedium?.copyWith(height: 1.6),
-                ),
-              ],
+            child: SelectableText(
+              data.feedback,
+              style: theme.textTheme.bodyMedium?.copyWith(height: 1.6),
             ),
           ),
         ],
@@ -445,32 +454,64 @@ class _ForumFavoriteView extends StatelessWidget {
           for (final comment in data.comments)
             _FavoriteCommentCard(comment: comment),
         ],
-        if (data.topic.isNotEmpty) ...[
-          const Divider(height: 28),
-          Text(
-            '今日话题',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: scheme.primary,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(height: 4),
-          SelectableText(
-            data.topic,
-            style: theme.textTheme.bodyMedium?.copyWith(height: 1.5),
-          ),
-          if (data.topicTranslation.isNotEmpty) ...[
-            const SizedBox(height: 4),
-            SelectableText(
-              data.topicTranslation,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: scheme.onSurfaceVariant,
-                height: 1.5,
+      ],
+    );
+  }
+}
+
+class _CollapsibleFavoriteCard extends StatelessWidget {
+  const _CollapsibleFavoriteCard({
+    required this.title,
+    required this.expanded,
+    required this.onToggle,
+    required this.backgroundColor,
+    required this.titleStyle,
+    required this.child,
+  });
+
+  final String title;
+  final bool expanded;
+  final VoidCallback onToggle;
+  final Color backgroundColor;
+  final TextStyle? titleStyle;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(12, 8, 8, 12),
+      decoration: BoxDecoration(
+        color: backgroundColor,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          InkWell(
+            onTap: onToggle,
+            borderRadius: BorderRadius.circular(6),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 2),
+              child: Row(
+                children: [
+                  Expanded(child: Text(title, style: titleStyle)),
+                  Icon(
+                    expanded ? Icons.expand_less : Icons.expand_more,
+                    size: 20,
+                    color: scheme.primary,
+                  ),
+                ],
               ),
             ),
+          ),
+          if (expanded) ...[
+            const SizedBox(height: 6),
+            child,
           ],
         ],
-      ],
+      ),
     );
   }
 }
@@ -639,7 +680,15 @@ class _FavoriteCommentCard extends StatelessWidget {
 
 String _forumPlainText(FavoriteItem item) {
   final data = _ForumSnapshotData.fromItem(item);
-  final buffer = StringBuffer(data.body);
+  final buffer = StringBuffer();
+  if (data.topic.isNotEmpty) {
+    buffer.write('今日话题：${data.topic}');
+    if (data.topicTranslation.isNotEmpty) {
+      buffer.write('\n中文翻译：${data.topicTranslation}');
+    }
+    buffer.write('\n\n');
+  }
+  buffer.write(data.body);
   if (data.postTranslation.isNotEmpty) {
     buffer.write('\n\nAI 译文：\n${data.postTranslation}');
   }
@@ -656,12 +705,6 @@ String _forumPlainText(FavoriteItem item) {
       if (comment.translation.isNotEmpty) {
         buffer.write('\n译文：${comment.translation}');
       }
-    }
-  }
-  if (data.topic.isNotEmpty) {
-    buffer.write('\n\n今日话题：${data.topic}');
-    if (data.topicTranslation.isNotEmpty) {
-      buffer.write('\n中文翻译：${data.topicTranslation}');
     }
   }
   return buffer.toString();

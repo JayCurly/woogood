@@ -112,7 +112,7 @@ void main() {
     expect(text, contains('in the long run'));
   });
 
-  testWidgets('论坛收藏展示帖子译文、写作建议和评论译文', (tester) async {
+  testWidgets('论坛收藏话题置顶、译文和建议可折叠并同步复制顺序', (tester) async {
     final item = _item(
       kind: FavoriteKind.article,
       title: 'Practice makes perfect',
@@ -120,6 +120,8 @@ void main() {
       extra: {
         'source': 'forum',
         'postId': 'p1',
+        'topic': 'Should students read news every day?',
+        'topicTranslation': '学生应该每天读新闻吗？',
         'postTranslation': '原帖译文。',
         'feedback': '写作建议内容。',
         'comments': [
@@ -143,6 +145,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    expect(find.textContaining('今日话题：Should students read news'), findsOneWidget);
+    expect(find.textContaining('学生应该每天读新闻吗？'), findsOneWidget);
     expect(find.text('Original post body.'), findsOneWidget);
     expect(find.text('原帖译文。'), findsOneWidget);
     expect(find.text('写作建议内容。'), findsOneWidget);
@@ -150,10 +154,41 @@ void main() {
     expect(find.text('好帖！'), findsOneWidget);
     expect(find.text('赞 2'), findsOneWidget);
 
+    final topicTop = tester.getTopLeft(find.textContaining('今日话题：')).dy;
+    final bodyTop = tester.getTopLeft(find.text('Original post body.')).dy;
+    expect(topicTop, lessThan(bodyTop));
+
+    await tester.tap(find.text('AI 译文'));
+    await tester.pumpAndSettle();
+    expect(find.text('原帖译文。'), findsNothing);
+    expect(find.text('写作建议内容。'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('AI 写作建议（仅自己可见）'));
+    await tester.tap(find.text('AI 写作建议（仅自己可见）'));
+    await tester.pumpAndSettle();
+    expect(find.text('写作建议内容。'), findsNothing);
+    expect(find.text('原帖译文。'), findsNothing);
+
+    await tester.tap(find.text('AI 写作建议（仅自己可见）'));
+    await tester.pumpAndSettle();
+    expect(find.text('写作建议内容。'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('AI 译文'));
+    await tester.tap(find.text('AI 译文'));
+    await tester.pumpAndSettle();
+    expect(find.text('原帖译文。'), findsOneWidget);
+
     final text = favoritePlainText(item);
-    expect(text, contains('原帖译文'));
-    expect(text, contains('Nice post!'));
-    expect(text, contains('好帖！'));
+    final topicIndex = text.indexOf('今日话题：');
+    final bodyIndex = text.indexOf('Original post body.');
+    final translationIndex = text.indexOf('AI 译文：');
+    final feedbackIndex = text.indexOf('AI 写作建议（仅自己可见）：');
+    final commentIndex = text.indexOf('评论 1：');
+    expect(topicIndex, isNonNegative);
+    expect(topicIndex, lessThan(bodyIndex));
+    expect(bodyIndex, lessThan(translationIndex));
+    expect(translationIndex, lessThan(feedbackIndex));
+    expect(feedbackIndex, lessThan(commentIndex));
   });
 
   testWidgets('外刊收藏可以展开中文翻译', (tester) async {

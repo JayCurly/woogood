@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../theme/app_theme.dart';
 import 'face_icon.dart';
 
 /// 开屏上的一句中英对照。
@@ -131,7 +132,7 @@ class _SplashLayer extends StatelessWidget {
         ),
       );
 
-  /// 名字：18% 起，比脸晚一点。
+  /// 主题名胶囊：18% 起，比脸晚一点。
   Animation<double> get _nameOpacity => CurvedAnimation(
     parent: animation,
     curve: const Interval(0.18, 0.48, curve: Curves.easeOut),
@@ -141,6 +142,19 @@ class _SplashLayer extends StatelessWidget {
     CurvedAnimation(
       parent: animation,
       curve: const Interval(0.18, 0.5, curve: Curves.easeOutCubic),
+    ),
+  );
+
+  /// 底部品牌落款：稍晚一点淡入上移。
+  Animation<double> get _brandOpacity => CurvedAnimation(
+    parent: animation,
+    curve: const Interval(0.46, 0.68, curve: Curves.easeOut),
+  );
+
+  Animation<double> get _brandShift => Tween<double>(begin: 8, end: 0).animate(
+    CurvedAnimation(
+      parent: animation,
+      curve: const Interval(0.46, 0.7, curve: Curves.easeOutCubic),
     ),
   );
 
@@ -160,6 +174,16 @@ class _SplashLayer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppPalette.byId(paletteId);
+    final themeLabel = faceLabelForPalette(paletteId);
+    final accentTextColor = palette.brightness == Brightness.dark
+        ? palette.accent
+        : Color.lerp(palette.accent, Colors.black, 0.22)!;
+    final badgeBackground = palette.accent.withValues(
+      alpha: palette.brightness == Brightness.dark ? 0.18 : 0.12,
+    );
+    final brandColor = ink.withValues(alpha: 0.86);
+
     return AnimatedBuilder(
       animation: animation,
       builder: (context, _) {
@@ -170,97 +194,129 @@ class _SplashLayer extends StatelessWidget {
           child: Material(
             color: background,
             child: SafeArea(
-              child: Center(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 24,
-                    vertical: 20,
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Opacity(
-                        opacity: _faceOpacity.value,
-                        child: Transform.scale(
-                          scale: _faceScale.value,
-                          child: FaceIcon(
-                            iconId: faceIdForPalette(paletteId),
-                            size: 116,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 26),
-                      Opacity(
-                        opacity: _nameOpacity.value,
-                        child: Transform.translate(
-                          offset: Offset(0, _nameShift.value),
-                          child: Text.rich(
-                            TextSpan(
-                              style: TextStyle(color: ink, height: 1.1),
-                              children: [
-                                const TextSpan(
-                                  text: '温故',
-                                  style: TextStyle(
-                                    fontSize: 26,
-                                    fontWeight: FontWeight.w700,
-                                    letterSpacing: 3,
-                                  ),
+              child: Column(
+                children: [
+                  Expanded(
+                    child: Center(
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.fromLTRB(24, 20, 24, 12),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Opacity(
+                              opacity: _faceOpacity.value,
+                              child: Transform.scale(
+                                scale: _faceScale.value,
+                                child: FaceIcon(
+                                  iconId: faceIdForPalette(paletteId),
+                                  size: 116,
                                 ),
-                                TextSpan(
-                                  text: ' · ',
-                                  style: TextStyle(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w600,
-                                    color: ink.withValues(alpha: 0.55),
-                                  ),
-                                ),
-                                const TextSpan(
-                                  text: 'WooGood',
-                                  style: TextStyle(
-                                    fontSize: 19,
-                                    fontWeight: FontWeight.w600,
-                                    letterSpacing: 1.2,
-                                  ),
-                                ),
-                              ],
+                              ),
                             ),
-                            textAlign: TextAlign.center,
-                          ),
+                            const SizedBox(height: 16),
+                            Opacity(
+                              opacity: _nameOpacity.value,
+                              child: Transform.translate(
+                                offset: Offset(0, _nameShift.value),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: badgeBackground,
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: Text(
+                                    themeLabel,
+                                    style: TextStyle(
+                                      color: accentTextColor,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      letterSpacing: 2,
+                                      height: 1.2,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 22),
+                            Opacity(
+                              opacity: _quoteOpacity.value,
+                              child: Transform.translate(
+                                offset: Offset(0, _nameShift.value),
+                                child: Column(
+                                  children: [
+                                    Text(
+                                      quote.chinese,
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                        color: ink.withValues(alpha: 0.78),
+                                        fontSize: 13,
+                                        letterSpacing: 2.4,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      quote.english,
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                        color: ink.withValues(alpha: 0.58),
+                                        fontSize: 10.5,
+                                        letterSpacing: 0.2,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                      const SizedBox(height: 22),
-                      Opacity(
-                        opacity: _quoteOpacity.value,
-                        child: Transform.translate(
-                          offset: Offset(0, _nameShift.value),
-                          child: Column(
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+                    child: Opacity(
+                      opacity: _brandOpacity.value,
+                      child: Transform.translate(
+                        offset: Offset(0, _brandShift.value),
+                        child: Text.rich(
+                          TextSpan(
+                            style: TextStyle(color: brandColor, height: 1.1),
                             children: [
-                              Text(
-                                quote.chinese,
-                                textAlign: TextAlign.center,
+                              const TextSpan(
+                                text: '温故',
                                 style: TextStyle(
-                                  color: ink.withValues(alpha: 0.78),
-                                  fontSize: 13,
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w600,
                                   letterSpacing: 2.4,
                                 ),
                               ),
-                              const SizedBox(height: 6),
-                              Text(
-                                quote.english,
-                                textAlign: TextAlign.center,
+                              TextSpan(
+                                text: ' · ',
                                 style: TextStyle(
-                                  color: ink.withValues(alpha: 0.58),
-                                  fontSize: 10.5,
-                                  letterSpacing: 0.2,
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w600,
+                                  color: accentTextColor,
+                                ),
+                              ),
+                              const TextSpan(
+                                text: 'WooGood',
+                                style: TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w600,
+                                  letterSpacing: 0.8,
                                 ),
                               ),
                             ],
                           ),
+                          textAlign: TextAlign.center,
                         ),
                       ),
-                    ],
+                    ),
                   ),
-                ),
+                ],
               ),
             ),
           ),

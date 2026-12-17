@@ -50,6 +50,7 @@ void main() {
     );
     await tester.pump();
 
+    expect(find.text('Woo'), findsOneWidget);
     expect(find.text('温故 · WooGood'), findsOneWidget);
     expect(find.text('温故而知新'), findsOneWidget);
     expect(find.text('Practice makes perfect.'), findsOneWidget);
@@ -67,6 +68,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 2600));
     await tester.pump();
 
+    expect(find.text('Woo'), findsNothing);
     expect(find.text('温故 · WooGood'), findsNothing);
     expect(find.text('主界面'), findsOneWidget);
   });
