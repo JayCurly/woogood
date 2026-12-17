@@ -5,14 +5,14 @@
 
 ## 当前版本
 
-- 源码版本：`1.5.2-beta.1+46`（测试版：帖子草稿自动保存、回声 App 内消息通知、我的帖子与评论、评论回复、长帖 AI 建议优化）
+- 源码版本：`1.5.2-beta.2+47`（测试版：温主题 B4 新形象、开屏品牌字标、评论排序、AI 按建议生成修改稿）
 - 当前最新（Latest）：<https://github.com/JayCurly/woogood/releases/tag/v1.5.1>
   （正式版，arm64 25.71 MB / armeabi-v7a 23.79 MB，versionCode 2045 / 1045）
-- 当前测试版：<https://github.com/JayCurly/woogood/releases/tag/v1.5.2-beta.1>
-  （Pre-release，arm64 25.77 MB / armeabi-v7a 23.85 MB，versionCode 2046 / 1046）
-- 上一正式版：`v1.5.1`；上一测试版：`1.5.1-beta.13+44`
-- Windows：已构建 `app/build/windows/x64/runner/Release/Wengu.exe`（1.5.2-beta.1）
-- Edge Function：`free-generate` v20、`news-feed` v8、`forum-topic-auto` v3
+- 当前测试版：<https://github.com/JayCurly/woogood/releases/tag/v1.5.2-beta.2>
+  （Pre-release，arm64 25.77 MB / armeabi-v7a 23.85 MB，versionCode 2047 / 1047）
+- 上一正式版：`v1.5.1`；上一测试版：`1.5.2-beta.1+46`
+- Windows：已构建 `app/build/windows/x64/runner/Release/Wengu.exe`（1.5.2-beta.2）
+- Edge Function：`free-generate` v21、`news-feed` v8、`forum-topic-auto` v3
 - 云端迁移：13 `admin-config`、14 `feedback`、15 `vocab`、16 `forum`、17 `forum-v2`、18 `nickname-unique`、19 `forum-topic`、20 `forum-topics-rewards`、21 `external-dedupe-topic-translations`、22 `forum-notifications-replies` 已执行；本地 schemaVersion 19
 - 签名：发布密钥 `CN=Wengu, OU=Personal, O=Wengu, L=Beijing, ST=Beijing, C=CN`
 - GitHub 仓库：<https://github.com/JayCurly/woogood>（已推送，`main` 跟踪 `origin/main`）
@@ -27,7 +27,7 @@
 - 写作素材（话题、范文、好词好句），范文可隐藏自测。
 - 收藏（单词/好词好句/文章/题目）与批注（高亮/下划线）。
 - 云同步（Supabase，增量推送/拉取，离线可用）。
-- 外观：主题、字体缩放、导航顺序；开屏动画按当前主题显示对应的脸与名字。
+- 外观：主题、字体缩放、导航顺序；开屏动画按当前主题显示对应的脸与品牌字标 `温故 · WooGood`。
 - **应用内更新**：检查 GitHub 最新 Release → 按 ABI 下载 APK → 校验 → 调起系统安装器。
 - 文档体系：`README.md`、`docs/*`、`CONTRIBUTING.md`、`SECURITY.md`、`AGENTS.md`。
 - MIT `LICENSE` 已添加。
@@ -61,6 +61,7 @@
 22. [ ] 真机验证 beta.12：写作建议结合今日话题标签判断扣题、轻松话题提示词生成的今日话题、外刊栏目完整摘要与 Smithsonian 等备用源、发布者补栏目、精读每段最多 4 个生词与 5 个重点词、主页外刊卡片按当天实际新闻/栏目数量显示、设置论坛昵称单独成行完整显示。
 23. [ ] 真机验证 beta.13：发布者管理「补全缺少篇目」自动识别缺新闻/栏目并补齐；外刊多源世界头条与来源分散、重新生成不再重复；设置「固定每日计划 / FSRS 动态复习」切换及问号说明、固定计划完成后刷新不再出现且次日恢复、目标保持率通用；任务完成后提醒跳过/系统通知改排明天；每日话题中文翻译在主页/回声/帖子/收藏与发布者编辑中显示；回声右上角只显示 `2026-12`。
 24. [ ] 真机验证 1.5.2-beta.1：帖子编辑退出/重开自动恢复草稿与清空草稿；点赞/评论/回复/评论点赞在回声铃铛与消息列表显示未读红点和 App 内消息（含全部已读、点击跳转）；「我的」查看自己的帖子与评论并删除；评论点赞/回复/翻译/删除及回复 @昵称、原评论删除后回复保留；长帖 AI 写作建议（120 秒上限、3000 tokens）生成正常。
+25. [ ] 真机验证 1.5.2-beta.2：温主题 B4 新形象（向下弯眼线 + 腮红 + w 微笑）在开屏与复习完成页显示；开屏脸下方品牌字标 `温故 · WooGood` 与动画；评论区「最早在前 / 最新在前」切换并记住（默认最早在前）；AI 写作建议下方「按建议生成修改稿」（2 积分、失败退回、已有草稿提示替换、编辑页确认保存、取消不改原帖）。
 
 ## 已知问题与限制
 
@@ -77,6 +78,18 @@
 - **多设备同步冲突（暂缓）**：同步是「先推后拉、后写覆盖」，且只在启动/切回前台/每 10 分钟同步；多设备交叉复习同一批词可能互相覆盖进度，手机 61 / 电脑 52 的情况已复现，用户决定先不管；以后改为拉取优先、按 `updated_at` 合并并进入练习页同步。
 
 ## 最近会话记录
+
+### 2026-12-17（1.5.2-beta.2：温主题 B4 新形象、开屏品牌字标、评论排序、AI 按建议生成修改稿）
+
+- 温主题新形象：从 A–H 与 B 变体中选定 B4（细弧 · 重腮红），重画 `face_icon.dart` 的 `wen` 绘制：顶部仍是统一的 W 刘海，中间为右大左小的向下弯眼线（`#6B3E22`，线宽 5.4 / 4.6），两颊腮红（`#EFA58B`，透明度 0.78），底部小 w 形微笑（`#BF7420`，线宽 3.8）；开屏动画与复习完成页共用 `FaceIcon`，同时生效。
+- 开屏品牌字标：原来脸下方单独的「温 / 故 / Woo / Good」主题字替换为品牌字标 `温故 · WooGood`（温故 26 B700 字距 3、中间点 18 B600 透明度 0.55、WooGood 19 B600 字距 1.2，沿用当前主题 ink 色，深色主题一致），位于脸下方、每日名言上方，沿用原淡入上移动画；`splash_test.dart` 同步改为检查软件名。
+- 评论排序：新增 `services/forum_comment_sort.dart`，默认「最早在前」（保持现状），详情页评论标题右侧新增「最早在前 / 最新在前」切换按钮（评论数 > 1 时显示），本地按 `createdAt` 排序并持久化到 SharedPreferences；发送、删除、点赞、翻译评论后按当前排序显示。
+- AI 按建议生成修改稿：
+  - `free-generate` v21 新增 `forum_revise` 动作：只允许作者本人调用、必须已有 `forum_feedback` 建议；读取原帖标题/正文/今日话题与已有建议，提示词要求严格保留原意和语气，只修正语法/拼写/用词/表达并贴合话题；输出 JSON `{title, body}`，标题 ≤60、正文 ≤1000；等待上限 120 秒、`max_tokens` 3000；非发布者扣 2 积分，任何失败路径退回；不直接改数据库帖子。
+  - 客户端新增 `ForumRevision` 模型与 `requestForumRevision`；详情页 AI 建议下方新增「按建议生成修改稿」按钮，生成前若检测到本地未提交草稿会提示「已有未提交草稿」是否替换；生成后进入编辑页预填标题与正文并显示「这是 AI 修改稿，确认后再点保存；取消则原帖不变」，保存后才更新帖子、清空旧译文/旧 AI 建议和收藏快照，取消则原帖不变；编辑页支持 `initialTitle` / `initialBody`，自动把修改稿保存为草稿并覆盖旧草稿，清空草稿可恢复原帖内容。
+- 验证：`flutter analyze` 通过；`flutter test -j 1` 62 项全过（新增 forum_features_test 2 项：评论排序/持久化、AI 修改稿解析）；APK split arm64 27,021,275 bytes（25.77 MB，versionCode 2047）/ armeabi-v7a 25,012,765 bytes（23.85 MB，versionCode 1047）；Windows release 构建完成。
+- 云端部署与实测：`free-generate` v21 已部署；临时帖子实测未生成建议时 `forum_revise` 返回 400 提示先生成建议；`forum_review` 200 后 `forum_revise` 200（约 3.3 秒）返回 JSON 修改稿，标题 23 字、正文 631 字，均在限制内；测试后已删帖并确认 forum_feedback 清理为 0。
+- 发布 Pre-release `v1.5.2-beta.2`（Latest 仍为 `v1.5.1`）；未改数据库 schema，云端迁移保持到 22。
 
 ### 2026-12-17（1.5.2-beta.1：帖子草稿、消息通知、我的帖子/评论、评论回复、长帖建议优化）
 

@@ -122,6 +122,7 @@
 - `free-generate` v19：每日话题生成同时输出英文与中文翻译（`topicZh`），新增 `forum_topic_translate` 动作；`forum-topic-auto` v3 同步生成并保存 `topic_zh`。
 - 迁移 22（`supabase-migration-22-forum-notifications-replies.sql`）：`forum_comments` 增加 `reply_to_id`（`on delete set null`）与 `reply_to_nickname`；新增 `forum_notifications`（收件人只读/标记已读，触发器写入点赞帖子、评论帖子、回复评论、点赞评论通知；取消点赞/删帖删评论级联清理；`forum_cleanup` 清理 90 天前消息；注销账号清理相关消息）。
 - `free-generate` v20：`forum_review` 长帖建议提示词限制挑 3–6 处、输出上限 3000 tokens、等待上限 120 秒（格式不变）。
+- `free-generate` v21：新增 `forum_revise` 动作，按已有 `forum_feedback` 生成 JSON 修改稿 `{title, body}`（不直接改帖子；非发布者 2 积分，失败退回）；客户端在编辑页确认保存后才通过 `forum_update_post()` 更新原帖并清空旧译文/旧建议。
 - 云迁移 9–22：`supabase-migration-9-daily-content.sql`、`-10-credits.sql`、`-11-soft-delete.sql`、`-12-article-level.sql`、`-13-admin-config.sql`、`-14-feedback.sql`、`-15-vocab.sql`、`-16-forum.sql`、`-17-forum-v2.sql`、`-18-nickname-unique.sql`、`-19-forum-topic.sql`、`-20-forum-topics-rewards.sql`、`-21-external-dedupe-topic-translations.sql`、`-22-forum-notifications-replies.sql`。
 - `app_config` 在迁移 14 增加 `feedback_bonus`（默认 5，0 表示关闭反馈奖励）。
 
