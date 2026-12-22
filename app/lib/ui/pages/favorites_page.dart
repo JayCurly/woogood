@@ -368,6 +368,7 @@ class _FavoritesPageState extends State<FavoritesPage> {
       context: context,
       builder: (dialogContext) => _FavoriteDetailDialog(
         item: current,
+        controller: widget.controller,
         onOpenFull: () {
           Navigator.of(dialogContext).push(
             MaterialPageRoute<void>(
@@ -710,11 +711,13 @@ class _EmptyFavorites extends StatelessWidget {
 class _FavoriteDetailDialog extends StatelessWidget {
   const _FavoriteDetailDialog({
     required this.item,
+    required this.controller,
     required this.onEditNote,
     required this.onOpenFull,
   });
 
   final FavoriteItem item;
+  final AppController controller;
   final VoidCallback onEditNote;
   final VoidCallback onOpenFull;
 
@@ -740,7 +743,7 @@ class _FavoriteDetailDialog extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              FavoriteSnapshotView(item: item),
+              FavoriteSnapshotView(item: item, controller: controller),
               if (item.note.isNotEmpty) ...[
                 const Divider(height: 24),
                 Text('我的笔记', style: Theme.of(context).textTheme.titleSmall),

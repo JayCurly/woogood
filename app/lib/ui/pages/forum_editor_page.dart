@@ -7,6 +7,8 @@ import '../../services/forum_draft_store.dart';
 import '../../services/forum_models.dart';
 import '../theme/app_spacing.dart';
 
+enum _EditorTab { original, revision }
+
 /// 发帖 / 编辑帖子完整页面，不再挤在弹窗里。
 class ForumPostEditorPage extends StatefulWidget {
   const ForumPostEditorPage({
@@ -48,89 +50,159 @@ class _ForumPostEditorPageState extends State<ForumPostEditorPage> {
   var _draftLoaded = false;
   var _suppressDraft = false;
   var _submitted = false;
-  var _restoredDraft = false;
-  var _showRevisionNotice = false;
+  var _tab = _EditorTab.original;
+  var _restoredNormalDraft = false;
+  var _revisionDraftExists = false;
+  late String _normalTitle;
+  late String _normalBody;
+  late String _revisionTitle;
+  late String _revisionBody;
 
   bool get _editing => widget.post != null;
+
+  bool get _onRevision => _tab == _EditorTab.revision;
 
   @override
   void initState() {
     super.initState();
     _draftUid = widget.controller.accountUserId ?? '';
-    final hasRevision =
-        widget.initialTitle != null && widget.initialBody != null;
-    _showRevisionNotice = hasRevision;
+    final post = widget.post;
+    final hasInitialRevision =
+        _editing && widget.initialTitle != null && widget.initialBody != null;
+    _normalTitle = post?.title ?? '';
+    _normalBody = post?.body ?? '';
+    _revisionTitle = hasInitialRevision ? widget.initialTitle! : '';
+    _revisionBody = hasInitialRevision ? widget.initialBody! : '';
+    _tab = hasInitialRevision ? _EditorTab.revision : _EditorTab.original;
     _title = TextEditingController(
-      text: hasRevision ? widget.initialTitle! : (widget.post?.title ?? ''),
+      text: _onRevision ? _revisionTitle : _normalTitle,
     );
     _body = TextEditingController(
-      text: hasRevision ? widget.initialBody! : (widget.post?.body ?? ''),
+      text: _onRevision ? _revisionBody : _normalBody,
     );
     _includeTopic =
         widget.initialIncludeTopic &&
         widget.controller.forumTopicForToday.isNotEmpty;
     _title.addListener(_scheduleDraftSave);
     _body.addListener(_scheduleDraftSave);
-    if (hasRevision) {
+    if (hasInitialRevision) {
       _draftLoaded = true;
-      unawaited(_saveDraftNow());
+      _revisionDraftExists = true;
+      unawaited(_saveCurrentDraftNow());
+      unawaited(_loadNormalDraftForSwitch());
     } else {
-      unawaited(_loadDraft());
+      unawaited(_loadDrafts());
     }
     if (widget.controller.signedIn && widget.controller.forumNickname == null) {
       widget.controller.loadForumNickname();
     }
   }
 
-  Future<void> _loadDraft() async {
-    final draft = await ForumDraftStore.load(
-      uid: _draftUid,
-      postId: widget.post?.id,
-    );
+  Future<void> _loadDrafts() async {
+    final post = widget.post;
+    final normal = await ForumDraftStore.load(uid: _draftUid, postId: post?.id);
+    final revision = post == null
+        ? null
+        : await ForumDraftStore.loadRevision(uid: _draftUid, postId: post.id);
     if (!mounted) return;
-    if (draft != null && !draft.isEmpty) {
+    final hasNormal = normal != null && !normal.isEmpty;
+    final hasRevision = revision != null && !revision.isEmpty;
+    _suppressDraft = true;
+    _normalTitle = hasNormal ? normal.title : (post?.title ?? '');
+    _normalBody = hasNormal ? normal.body : (post?.body ?? '');
+    if (post != null && hasRevision) {
+      _revisionTitle = revision.title;
+      _revisionBody = revision.body;
+    }
+    if (!_onRevision) {
+      _title.text = _normalTitle;
+      _body.text = _normalBody;
+    }
+    if (!_editing && hasNormal) {
+      _includeTopic =
+          normal.includeTopic && widget.controller.forumTopicForToday.isNotEmpty;
+    }
+    _suppressDraft = false;
+    setState(() {
+      _revisionDraftExists = post != null && hasRevision;
+      _restoredNormalDraft = hasNormal;
+      _draftLoaded = true;
+    });
+  }
+
+  Future<void> _loadNormalDraftForSwitch() async {
+    final post = widget.post;
+    if (post == null) return;
+    final normal = await ForumDraftStore.load(uid: _draftUid, postId: post.id);
+    if (!mounted) return;
+    final hasNormal = normal != null && !normal.isEmpty;
+    _normalTitle = hasNormal ? normal.title : post.title;
+    _normalBody = hasNormal ? normal.body : post.body;
+    // 极少数情况下用户在读取完成前已经切回原帖并开始输入，此时不覆盖当前输入。
+    if (!_onRevision &&
+        _title.text == post.title &&
+        _body.text == post.body &&
+        hasNormal) {
       _suppressDraft = true;
-      _title.text = draft.title;
-      _body.text = draft.body;
-      if (!_editing) {
-        _includeTopic =
-            draft.includeTopic &&
-            widget.controller.forumTopicForToday.isNotEmpty;
-      }
+      _title.text = _normalTitle;
+      _body.text = _normalBody;
       _suppressDraft = false;
-      setState(() {
-        _draftLoaded = true;
-        _restoredDraft = true;
-      });
+      _restoredNormalDraft = true;
+    }
+    if (mounted) setState(() {});
+  }
+
+  void _syncCurrentToState() {
+    if (_onRevision) {
+      _revisionTitle = _title.text;
+      _revisionBody = _body.text;
     } else {
-      setState(() => _draftLoaded = true);
+      _normalTitle = _title.text;
+      _normalBody = _body.text;
     }
   }
 
   void _scheduleDraftSave() {
+    _syncCurrentToState();
     if (!_draftLoaded || _suppressDraft || _submitted) return;
     _draftTimer?.cancel();
     _draftTimer = Timer(const Duration(milliseconds: 350), () {
-      unawaited(_saveDraftNow());
+      unawaited(_saveCurrentDraftNow());
     });
   }
 
-  Future<void> _saveDraftNow() async {
-    if (_submitted) return;
-    final title = _title.text;
-    final body = _body.text;
-    final original = widget.post;
+  Future<void> _saveCurrentDraftNow() async {
+    if (_submitted || !_draftLoaded) return;
+    _syncCurrentToState();
+    final post = widget.post;
+    if (_onRevision) {
+      final title = _revisionTitle;
+      final body = _revisionBody;
+      if (post == null) return;
+      if (title.isEmpty && body.isEmpty) {
+        await ForumDraftStore.clearRevision(uid: _draftUid, postId: post.id);
+        _revisionDraftExists = false;
+        return;
+      }
+      await ForumDraftStore.saveRevision(
+        uid: _draftUid,
+        postId: post.id,
+        draft: ForumDraft(title: title, body: body),
+      );
+      _revisionDraftExists = true;
+      return;
+    }
+    final title = _normalTitle;
+    final body = _normalBody;
     final unchanged =
-        original != null &&
-        title == original.title &&
-        body == original.body;
+        post != null && title == post.title && body == post.body;
     if ((title.isEmpty && body.isEmpty) || unchanged) {
-      await ForumDraftStore.clear(uid: _draftUid, postId: widget.post?.id);
+      await ForumDraftStore.clear(uid: _draftUid, postId: post?.id);
       return;
     }
     await ForumDraftStore.save(
       uid: _draftUid,
-      postId: widget.post?.id,
+      postId: post?.id,
       draft: ForumDraft(
         title: title,
         body: body,
@@ -139,33 +211,62 @@ class _ForumPostEditorPageState extends State<ForumPostEditorPage> {
     );
   }
 
+  Future<void> _switchTab(_EditorTab next) async {
+    if (_tab == next || _saving) return;
+    _draftTimer?.cancel();
+    await _saveCurrentDraftNow();
+    if (!mounted) return;
+    final nextTitle = next == _EditorTab.revision
+        ? _revisionTitle
+        : _normalTitle;
+    final nextBody = next == _EditorTab.revision ? _revisionBody : _normalBody;
+    _suppressDraft = true;
+    _title.text = nextTitle;
+    _body.text = nextBody;
+    _suppressDraft = false;
+    setState(() {
+      _tab = next;
+      _error = null;
+    });
+  }
+
   Future<void> _clearDraft() async {
     if (_saving) return;
     _draftTimer?.cancel();
-    await ForumDraftStore.clear(uid: _draftUid, postId: widget.post?.id);
+    final post = widget.post;
+    await ForumDraftStore.clear(uid: _draftUid, postId: post?.id);
+    if (post != null) {
+      await ForumDraftStore.clearRevision(uid: _draftUid, postId: post.id);
+    }
     if (!mounted) return;
     _suppressDraft = true;
-    _title.text = widget.post?.title ?? '';
-    _body.text = widget.post?.body ?? '';
+    _normalTitle = post?.title ?? '';
+    _normalBody = post?.body ?? '';
+    _revisionTitle = '';
+    _revisionBody = '';
+    _title.text = _normalTitle;
+    _body.text = _normalBody;
     _includeTopic =
         widget.initialIncludeTopic &&
         widget.controller.forumTopicForToday.isNotEmpty;
     _suppressDraft = false;
     setState(() {
-      _restoredDraft = false;
-      _showRevisionNotice = false;
+      _tab = _EditorTab.original;
+      _revisionDraftExists = false;
+      _restoredNormalDraft = false;
       _error = null;
     });
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('草稿已清空')));
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('草稿已清空，已恢复原帖内容')),
+    );
   }
 
   @override
   void dispose() {
     _draftTimer?.cancel();
     if (_draftLoaded && !_submitted) {
-      unawaited(_saveDraftNow());
+      _syncCurrentToState();
+      unawaited(_saveCurrentDraftNow());
     }
     _title.removeListener(_scheduleDraftSave);
     _body.removeListener(_scheduleDraftSave);
@@ -186,8 +287,8 @@ class _ForumPostEditorPageState extends State<ForumPostEditorPage> {
       setState(() => _error = '标题控制在 60 字以内');
       return;
     }
-    if (body.length > 1000) {
-      setState(() => _error = '正文控制在 1000 字以内');
+    if (body.length > 3000) {
+      setState(() => _error = '正文控制在 3000 字以内');
       return;
     }
     setState(() {
@@ -214,6 +315,12 @@ class _ForumPostEditorPageState extends State<ForumPostEditorPage> {
       _submitted = true;
       _draftTimer?.cancel();
       await ForumDraftStore.clear(uid: _draftUid, postId: widget.post?.id);
+      if (_editing) {
+        await ForumDraftStore.clearRevision(
+          uid: _draftUid,
+          postId: widget.post!.id,
+        );
+      }
       if (!mounted) return;
       Navigator.of(context).pop(result);
     } catch (error) {
@@ -263,6 +370,38 @@ class _ForumPostEditorPageState extends State<ForumPostEditorPage> {
           child: ListView(
             padding: const EdgeInsets.all(AppSpacing.page),
             children: [
+              if (_editing && _revisionDraftExists) ...[
+                SizedBox(
+                  width: double.infinity,
+                  child: SegmentedButton<bool>(
+                    segments: const [
+                      ButtonSegment<bool>(
+                        value: false,
+                        icon: Icon(Icons.article_outlined, size: 16),
+                        label: Text('原帖'),
+                      ),
+                      ButtonSegment<bool>(
+                        value: true,
+                        icon: Icon(Icons.auto_fix_high_outlined, size: 16),
+                        label: Text('AI 修改稿'),
+                      ),
+                    ],
+                    selected: {_onRevision},
+                    onSelectionChanged: _saving
+                        ? null
+                        : (values) => _switchTab(
+                            values.first
+                                ? _EditorTab.revision
+                                : _EditorTab.original,
+                          ),
+                    showSelectedIcon: false,
+                    style: const ButtonStyle(
+                      visualDensity: VisualDensity.compact,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+              ],
               TextField(
                 controller: _title,
                 maxLength: 60,
@@ -278,7 +417,7 @@ class _ForumPostEditorPageState extends State<ForumPostEditorPage> {
                 controller: _body,
                 minLines: 12,
                 maxLines: 24,
-                maxLength: 1000,
+                maxLength: 3000,
                 keyboardType: TextInputType.multiline,
                 decoration: const InputDecoration(
                   labelText: '正文（Try in English）',
@@ -329,70 +468,31 @@ class _ForumPostEditorPageState extends State<ForumPostEditorPage> {
                   ),
                 ),
               ],
-              if (_showRevisionNotice) ...[
+              if (_onRevision) ...[
                 const SizedBox(height: 8),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 8,
-                  ),
-                  decoration: BoxDecoration(
-                    color: scheme.primary.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Icon(
-                        Icons.auto_fix_high_outlined,
-                        size: 17,
-                        color: scheme.primary,
-                      ),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          '这是 AI 修改稿，确认后再点「保存」；取消则原帖不变。',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: scheme.primary,
-                            height: 1.4,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+                _EditorNotice(
+                  icon: Icons.auto_fix_high_outlined,
+                  color: scheme.primary,
+                  background: scheme.primary.withValues(alpha: 0.1),
+                  text: '这是 AI 修改稿，确认后再点「保存」；取消则原帖不变。',
                 ),
-              ],
-              if (_restoredDraft) ...[
+              ] else if (_editing && _revisionDraftExists) ...[
                 const SizedBox(height: 8),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: scheme.primary.withValues(alpha: 0.07),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.restore_outlined,
-                        size: 16,
-                        color: scheme.primary,
-                      ),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          '已恢复上次草稿；退出会自动保存当前内容',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: scheme.primary,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+                _EditorNotice(
+                  icon: Icons.restore_outlined,
+                  color: scheme.primary,
+                  background: scheme.primary.withValues(alpha: 0.07),
+                  text: _restoredNormalDraft
+                      ? '已恢复原帖草稿；还有一份未保存的 AI 修改稿，可切换到「AI 修改稿」查看。'
+                      : '正在基于原帖编辑；还有一份未保存的 AI 修改稿，可切换到「AI 修改稿」查看。',
+                ),
+              ] else if (_restoredNormalDraft) ...[
+                const SizedBox(height: 8),
+                _EditorNotice(
+                  icon: Icons.restore_outlined,
+                  color: scheme.primary,
+                  background: scheme.primary.withValues(alpha: 0.07),
+                  text: '已恢复上次草稿；退出会自动保存当前内容',
                 ),
               ],
               const SizedBox(height: 6),
@@ -507,6 +607,49 @@ class _ForumPostEditorPageState extends State<ForumPostEditorPage> {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _EditorNotice extends StatelessWidget {
+  const _EditorNotice({
+    required this.icon,
+    required this.color,
+    required this.background,
+    required this.text,
+  });
+
+  final IconData icon;
+  final Color color;
+  final Color background;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 17, color: color),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              text,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: color,
+                height: 1.4,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

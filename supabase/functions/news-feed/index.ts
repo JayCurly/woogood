@@ -15,7 +15,7 @@ const NEWS_CANDIDATES_PER_SOURCE = 3;
 const cors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type",
+    "authorization, x-client-info, apikey, content-type, x-cron-token",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
@@ -607,13 +607,19 @@ Deno.serve(async (req) => {
 
   const url = Deno.env.get("SUPABASE_URL")!;
   const anon = Deno.env.get("SUPABASE_ANON_KEY")!;
-  const userClient = createClient(url, anon, {
-    global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } },
-  });
-  const { data: userData } = await userClient.auth.getUser();
-  if (!userData?.user) return reply({ error: "需要先登录。" }, 401);
-  if (userData.user.id !== OWNER_UID) {
-    return reply({ error: "只有发布者可以抓取新闻。" }, 403);
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+  const authHeader = req.headers.get("Authorization") ?? "";
+  // 供服务端外刊发布函数内部调用；普通客户端仍要求发布者登录。
+  const isServiceCall = authHeader === `Bearer ${serviceKey}`;
+  if (!isServiceCall) {
+    const userClient = createClient(url, anon, {
+      global: { headers: { Authorization: authHeader } },
+    });
+    const { data: userData } = await userClient.auth.getUser();
+    if (!userData?.user) return reply({ error: "需要先登录。" }, 401);
+    if (userData.user.id !== OWNER_UID) {
+      return reply({ error: "只有发布者可以抓取新闻。" }, 403);
+    }
   }
 
   const rawBody = await req.json().catch(() => ({}));

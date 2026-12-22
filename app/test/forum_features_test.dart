@@ -43,6 +43,49 @@ void main() {
     expect(await ForumDraftStore.load(uid: 'user-a', postId: 'post-1'), isNull);
   });
 
+  test('AI 修改稿与普通编辑草稿分开保存和清除', () async {
+    await ForumDraftStore.save(
+      uid: 'user-a',
+      postId: 'post-1',
+      draft: const ForumDraft(title: 'My draft', body: 'Original edit body'),
+    );
+    await ForumDraftStore.saveRevision(
+      uid: 'user-a',
+      postId: 'post-1',
+      draft: const ForumDraft(title: 'AI title', body: 'AI revision body'),
+    );
+    expect(
+      (await ForumDraftStore.load(uid: 'user-a', postId: 'post-1'))?.title,
+      'My draft',
+    );
+    expect(
+      (await ForumDraftStore.loadRevision(uid: 'user-a', postId: 'post-1'))
+          ?.body,
+      'AI revision body',
+    );
+    await ForumDraftStore.clearRevision(uid: 'user-a', postId: 'post-1');
+    expect(
+      await ForumDraftStore.loadRevision(uid: 'user-a', postId: 'post-1'),
+      isNull,
+    );
+    expect(
+      (await ForumDraftStore.load(uid: 'user-a', postId: 'post-1'))?.title,
+      'My draft',
+    );
+  });
+
+  test('话题候选可以解析类别与中英文', () {
+    final candidate = ForumTopicCandidate.fromMap({
+      'en': ' What small habit makes you happy? ',
+      'zh': ' 哪个小习惯让你开心？ ',
+      'category': '生活习惯',
+    });
+    expect(candidate.topic, 'What small habit makes you happy?');
+    expect(candidate.topicZh, '哪个小习惯让你开心？');
+    expect(candidate.category, '生活习惯');
+    expect(candidate.isEmpty, isFalse);
+  });
+
   test('消息通知和评论回复字段可以解析', () {
     final notification = ForumNotification.fromMap({
       'id': 'n1',

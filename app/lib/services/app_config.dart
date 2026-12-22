@@ -14,6 +14,11 @@ class AppConfig {
     this.interactionBonus = 5,
     this.interactionDailyLimit = 3,
     this.forumTopicAuto = true,
+    this.externalAutoEnabled = true,
+    this.externalAutoTime = '06:30',
+    this.externalAutoLastDay = '',
+    this.externalAutoLastStatus = '',
+    this.externalAutoLastRunAt,
   });
 
   final int newsCount;
@@ -38,6 +43,15 @@ class AppConfig {
   /// 是否每天自动生成并发布回声话题。
   final bool forumTopicAuto;
 
+  /// 是否每天按设定时间自动抓取并发布当天外刊。
+  final bool externalAutoEnabled;
+
+  /// 外刊自动抓取时间（北京时间 HH:mm）。
+  final String externalAutoTime;
+  final String externalAutoLastDay;
+  final String externalAutoLastStatus;
+  final DateTime? externalAutoLastRunAt;
+
   static const defaults = AppConfig();
 
   int get maxCredits => batteryCap;
@@ -54,6 +68,8 @@ class AppConfig {
     int? interactionBonus,
     int? interactionDailyLimit,
     bool? forumTopicAuto,
+    bool? externalAutoEnabled,
+    String? externalAutoTime,
   }) {
     return AppConfig(
       newsCount: newsCount ?? this.newsCount,
@@ -68,6 +84,11 @@ class AppConfig {
       interactionDailyLimit:
           interactionDailyLimit ?? this.interactionDailyLimit,
       forumTopicAuto: forumTopicAuto ?? this.forumTopicAuto,
+      externalAutoEnabled: externalAutoEnabled ?? this.externalAutoEnabled,
+      externalAutoTime: externalAutoTime ?? this.externalAutoTime,
+      externalAutoLastDay: externalAutoLastDay,
+      externalAutoLastStatus: externalAutoLastStatus,
+      externalAutoLastRunAt: externalAutoLastRunAt,
     );
   }
 
@@ -91,6 +112,22 @@ class AppConfig {
       forumTopicAuto: row['forum_topic_auto'] is bool
           ? row['forum_topic_auto'] as bool
           : true,
+      externalAutoEnabled: row['external_auto_enabled'] is bool
+          ? row['external_auto_enabled'] as bool
+          : true,
+      externalAutoTime:
+          (row['external_auto_time'] ?? '').toString().trim().isNotEmpty
+          ? (row['external_auto_time'] ?? '').toString().trim()
+          : '06:30',
+      externalAutoLastDay: (row['external_auto_last_day'] ?? '')
+          .toString()
+          .trim(),
+      externalAutoLastStatus: (row['external_auto_last_status'] ?? '')
+          .toString()
+          .trim(),
+      externalAutoLastRunAt: DateTime.tryParse(
+        (row['external_auto_last_run_at'] ?? '').toString(),
+      )?.toLocal(),
     );
   }
 
@@ -106,6 +143,8 @@ class AppConfig {
     'interaction_bonus': interactionBonus,
     'interaction_daily_limit': interactionDailyLimit,
     'forum_topic_auto': forumTopicAuto,
+    'external_auto_enabled': externalAutoEnabled,
+    'external_auto_time': externalAutoTime,
   };
 
   static Future<AppConfig> load() async {

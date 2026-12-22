@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:material_ui/material_ui.dart';
 
 import '../../app_controller.dart';
@@ -52,10 +50,9 @@ class _ExternalPostsPageState extends State<ExternalPostsPage> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('发布外刊'),
-        content: Text(
+        content: const Text(
           '「准备明天」会按明天的日期生成并上传，你自己可以先在外刊页看到，其他账号第二天才看到。\n'
-          '每完成一篇会立刻上传，大概需要几分钟，请保持温故在前台。'
-          '${Platform.isAndroid ? '\n\n建议在电脑上发布。' : ''}',
+          '发布由云端生成并上传，每完成一篇会立刻出现；可能需要几分钟，期间可以先做别的。',
         ),
         actions: [
           TextButton(
@@ -75,36 +72,22 @@ class _ExternalPostsPageState extends State<ExternalPostsPage> {
     );
     if (choice == null || !mounted) return;
     final tomorrow = choice == 'tomorrow';
-    String? lastPostId;
     try {
-      await widget.controller.publishExternalPosts(
-        tomorrow: tomorrow,
-        onPost: (draft) => lastPostId = draft.id,
-      );
+      await widget.controller.publishExternalPosts(tomorrow: tomorrow);
       if (!mounted) return;
       final done = widget.controller.externalProgressDone;
-      if (done <= 0) return;
-      ExternalPost? lastPost;
-      for (final item in widget.controller.externalPosts) {
-        if (item.id == lastPostId) {
-          lastPost = item;
-          break;
-        }
-      }
       final messenger = ScaffoldMessenger.of(context);
       messenger.hideCurrentSnackBar();
       messenger.showSnackBar(
         SnackBar(
-          content: Text(tomorrow ? '已准备明天 $done 篇' : '外刊已生成 $done 篇'),
+          content: Text(
+            done <= 0
+                ? (tomorrow ? '明天已经准备好了' : '今天的外刊已经齐了')
+                : (tomorrow ? '已准备明天 $done 篇' : '外刊已生成 $done 篇'),
+          ),
           duration: const Duration(seconds: 4),
           showCloseIcon: true,
           behavior: SnackBarBehavior.floating,
-          action: lastPost == null
-              ? null
-              : SnackBarAction(
-                  label: '查看',
-                  onPressed: () => _open(lastPost!),
-                ),
         ),
       );
     } catch (error) {

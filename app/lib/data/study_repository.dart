@@ -56,6 +56,45 @@ class StudyRepository {
     return events.map((event) => event.wordId).toSet();
   }
 
+  /// 固定每日计划的当日通过进度，返回每个今天有记录的词还需几次「认识」。
+  ///
+  /// 规则：新词首次点「认识」即通过（初始还差 1 次）；
+  /// 点「模糊」把所需次数设为 1；点「不认识」把所需次数重置为 2；
+  /// 只有点「认识 / 简单」才会让所需次数减 1，减到 0 才通过。
+  Future<Map<String, ({int needed, DateTime? lastReviewedAt})>>
+  _fixedPlanProgress() async {
+    final localNow = _clock();
+    final startUtc = DateTime(
+      localNow.year,
+      localNow.month,
+      localNow.day,
+    ).toUtc();
+    final events =
+        await (_database.select(_database.reviewEvents)
+              ..where((table) => table.reviewedAt.isBiggerOrEqualValue(startUtc))
+              ..orderBy([(table) => OrderingTerm.asc(table.reviewedAt)]))
+            .get();
+    final needed = <String, int>{};
+    final lastReviewed = <String, DateTime>{};
+    for (final event in events) {
+      var count = needed[event.wordId] ?? 1;
+      if (event.rating == fsrs.Rating.again.value) {
+        count = 2;
+      } else if (event.rating == fsrs.Rating.hard.value) {
+        count = 1;
+      } else if (count > 0) {
+        // good 与历史遗留的 easy 都算「认识」。
+        count -= 1;
+      }
+      needed[event.wordId] = count;
+      lastReviewed[event.wordId] = event.reviewedAt;
+    }
+    return {
+      for (final id in needed.keys)
+        id: (needed: needed[id]!, lastReviewedAt: lastReviewed[id]),
+    };
+  }
+
   Future<StudySetting> getSettings() async {
     await _database
         .into(_database.studySettings)
@@ -1057,7 +1096,10 @@ class StudyRepository {
   }
 
   /// 固定每日计划：每天第一次计算时排好并保存当天名单，之后只背这份名单；
-  /// 全部完成后当天锁定，不再自动追加短期到期词（手动「再背一组」才继续）。
+  /// 当天名单里的词按各自的「已有记录 + 未通过」循环重排，全部通过后当天锁定。
+  ///
+  /// 当天顺序：还没点过的词先按原名单顺序出现；需要再认识的词按上次出现时间
+  /// 从早到晚排在后面，因此刚点过「不认识 / 模糊」的词会隔开一段再回来。
   Future<List<ReviewCardData>> _fixedPlanQueue(
     StudySetting settings,
     DateTime nowUtc,
@@ -1100,11 +1142,28 @@ class StudyRepository {
       }
     }
     if (planIds.isEmpty) return const [];
-    final reviewed = await _reviewedTodayWordIds();
+    final progress = await _fixedPlanProgress();
     final remainingIds = planIds
-        .where((id) => !reviewed.contains(id))
+        .where((id) => (progress[id]?.needed ?? 1) > 0)
         .toList();
     if (remainingIds.isEmpty) return const [];
+    final planOrder = {
+      for (var index = 0; index < planIds.length; index++) planIds[index]: index,
+    };
+    remainingIds.sort((left, right) {
+      final leftProgress = progress[left];
+      final rightProgress = progress[right];
+      final leftSeen = leftProgress?.lastReviewedAt != null;
+      final rightSeen = rightProgress?.lastReviewedAt != null;
+      if (leftSeen != rightSeen) return leftSeen ? 1 : -1;
+      if (leftSeen && rightSeen) {
+        final byTime = leftProgress!.lastReviewedAt!.compareTo(
+          rightProgress!.lastReviewedAt!,
+        );
+        if (byTime != 0) return byTime;
+      }
+      return (planOrder[left] ?? 0).compareTo(planOrder[right] ?? 0);
+    });
 
     final errorRates = await _recentErrorRates();
     final senses = await _sensesByWord();

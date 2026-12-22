@@ -196,11 +196,172 @@ async function translateForumTopic(admin: any, topic: string): Promise<string> {
   }
 }
 
-async function generateForumTopic(
+const TOPIC_CATEGORIES = [
+  "美食",
+  "旅行",
+  "童年回忆",
+  "影视",
+  "音乐",
+  "游戏",
+  "运动健身",
+  "宠物动物",
+  "校园日常",
+  "人际关系",
+  "科技数码",
+  "网络文化",
+  "购物消费",
+  "城市生活",
+  "天气与季节",
+  "节日习俗",
+  "文化差异",
+  "语言与表达",
+  "书籍阅读",
+  "艺术设计",
+  "摄影",
+  "职业与未来",
+  "脑洞假设",
+  "生活习惯",
+  "交通工具",
+  "家居生活",
+  "健康作息",
+  "娱乐综艺",
+  "手工DIY",
+  "社会观察",
+];
+
+const TOPIC_STOP_WORDS = new Set([
+  "the", "and", "with", "from", "that", "this", "have", "has", "had",
+  "were", "was", "are", "for", "its", "their", "after", "over", "into",
+  "about", "more", "than", "will", "would", "could", "should", "been",
+  "being", "also", "but", "not", "you", "your", "they", "them", "his",
+  "her", "she", "him", "who", "what", "when", "where", "which", "while",
+  "one", "two", "three", "first", "last", "new", "year", "years", "day",
+  "days", "week", "weeks", "month", "months", "today", "yesterday",
+  "tomorrow", "said", "says", "say", "told", "like", "just", "some",
+  "many", "most", "much", "very", "really", "still", "ever", "every",
+  "your", "yours", "youre", "whats", "thats", "theres", "about", "would",
+  "could", "should", "think", "thought", "thing", "things", "something",
+  "anything", "nothing", "someone", "anyone", "everyone", "make", "made",
+  "take", "takes", "taking", "took", "come", "comes", "came", "goes",
+  "going", "went", "gets", "getting", "got", "set", "sets", "plan",
+  "plans", "planned", "planning", "may", "might", "must", "shall", "does",
+  "did", "doing", "done", "near", "here", "there", "then", "now", "all",
+  "any", "few", "several", "less", "least", "big", "large", "small",
+  "high", "low", "long", "short", "good", "bad", "use", "used", "using",
+  "try", "tried", "trying", "keep", "kept", "find", "found", "feel",
+  "feels", "felt", "know", "knows", "knew", "want", "wants", "wanted",
+]);
+
+type TopicCandidate = { en: string; zh: string; category: string };
+type TopicHistoryRow = { day: string; topic: string; category: string };
+
+function topicTokens(text: string): Set<string> {
+  const tokens = new Set<string>();
+  const lower = text.toLowerCase();
+  for (const match of lower.matchAll(/[a-z]{3,}/g)) {
+    const word = match[0];
+    if (!TOPIC_STOP_WORDS.has(word)) tokens.add(word);
+  }
+  return tokens;
+}
+
+function topicsSimilar(a: string, b: string): boolean {
+  const normalizedA = a.toLowerCase().replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
+  const normalizedB = b.toLowerCase().replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
+  if (!normalizedA || !normalizedB) return false;
+  if (normalizedA === normalizedB) return true;
+  const left = topicTokens(a);
+  const right = topicTokens(b);
+  if (left.size === 0 || right.size === 0) return false;
+  let intersection = 0;
+  for (const token of left) {
+    if (right.has(token)) intersection++;
+  }
+  if (intersection === 0) return false;
+  const minLen = Math.min(left.size, right.size);
+  const union = left.size + right.size - intersection;
+  if (
+    intersection >= 2 &&
+    (intersection / minLen >= 0.5 || intersection / union >= 0.32)
+  ) {
+    return true;
+  }
+  if (intersection >= 3 && intersection / minLen >= 0.4) return true;
+  return intersection / union >= 0.45;
+}
+
+async function loadTopicHistory(
+  admin: any,
+  limit = 40,
+): Promise<TopicHistoryRow[]> {
+  const { data } = await admin
+    .from("forum_daily_topics")
+    .select("day, topic, category")
+    .order("day", { ascending: false })
+    .limit(limit);
+  return (Array.isArray(data) ? data : [])
+    .map((row: any) => ({
+      day: String(row?.day ?? ""),
+      topic: cleanTopicText(String(row?.topic ?? "")),
+      category: String(row?.category ?? "").trim(),
+    }))
+    .filter((row: TopicHistoryRow) => row.topic.length > 0);
+}
+
+function parseTopicCandidates(raw: string): TopicCandidate[] {
+  let text = raw.trim();
+  const fenced = /^```(?:json)?\s*([\s\S]*?)```$/i.exec(text);
+  if (fenced) text = fenced[1].trim();
+  const start = text.indexOf("{");
+  const end = text.lastIndexOf("}");
+  const candidates: TopicCandidate[] = [];
+  const push = (item: any) => {
+    if (!item || typeof item !== "object") return;
+    const en = cleanTopicText(
+      String(item.en ?? item.topic ?? item.question ?? ""),
+    );
+    if (!en) return;
+    candidates.push({
+      en,
+      zh: cleanTopicText(
+        String(item.zh ?? item.topicZh ?? item.topic_zh ?? item.translation ?? ""),
+      ),
+      category: cleanTopicText(String(item.category ?? "")),
+    });
+  };
+  if (start >= 0 && end > start) {
+    try {
+      const data = JSON.parse(text.slice(start, end + 1));
+      if (Array.isArray(data?.candidates)) {
+        for (const item of data.candidates) push(item);
+      } else if (Array.isArray(data)) {
+        for (const item of data) push(item);
+      } else {
+        push(data);
+      }
+    } catch (_) {
+      // fall through to line parsing
+    }
+  }
+  if (candidates.length === 0) {
+    const parsed = parseTopicContent(raw);
+    if (parsed.topic) {
+      candidates.push({
+        en: parsed.topic,
+        zh: parsed.topicZh,
+        category: "",
+      });
+    }
+  }
+  return candidates;
+}
+
+async function generateForumTopicCandidates(
   admin: any,
   day: string,
-  previousTopic: string,
-): Promise<TopicResult> {
+  history: TopicHistoryRow[],
+  excludeTopics: string[] = [],
+): Promise<{ candidates?: TopicCandidate[]; error?: string; code?: string; status?: number }> {
   const { data: secret, error: secretError } = await admin
     .from("app_secrets")
     .select("base_url, api_key, model")
@@ -213,73 +374,133 @@ async function generateForumTopic(
       status: 503,
     };
   }
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 45_000);
-  try {
-    const response = await fetch(chatUrl(secret.base_url), {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${secret.api_key}`,
-        "Content-Type": "application/json",
-        "x-opencode-session": crypto.randomUUID(),
-        "User-Agent": "Wengu/1.0",
-      },
-      body: JSON.stringify({
-        model: secret.model,
-        messages: [
-          {
-            role: "system",
-            content:
-              "你是大学英语论坛的轻松话题编辑。请想一个适合大学生用英语随手聊的今日话题：\n" +
-              "- 语气像朋友之间找话题聊天，不要像考试题、作文题、面试题或励志标语；\n" +
-              "- 不要总围绕学习、考试、自律、时间管理；从日常生活、脑洞假设、美食旅行、影视音乐、科技娱乐、文化差异、人际关系、童年回忆、轻松吐槽里随机选一个方向；\n" +
-              "- 只输出 JSON：{\"en\":\"英文问句\",\"zh\":\"中文翻译\"}，不要代码块、编号或解释；\n" +
-              "- en：1 个具体、有画面感、容易回答的英文问句，8–18 个英文单词；回答可以只是一两句；\n" +
-              "- zh：准确、自然、口语化的中文翻译，不要解释。",
-          },
-          {
-            role: "user",
-            content: previousTopic.trim()
-              ? `请为 ${day} 换一个新话题，轻松一点，不要和上一个重复：${previousTopic.trim()}`
-              : `请为 ${day} 想一个轻松、有趣、不学生气的英文话题。`,
-          },
-        ],
-        temperature: 0.9,
-        max_tokens: 800,
-      }),
-      signal: controller.signal,
-    });
-    const text = await response.text();
-    if (!response.ok) {
-      console.error(`今日话题上游返回 ${response.status}: ${text.slice(0, 500)}`);
-      return {
-        error: `今日话题生成失败（${response.status}），稍后再试？`,
-        code: "upstream",
-        status: 502,
-      };
-    }
-    let content = "";
+  const recentRows = history.slice(0, 30);
+  const recentTopics = [
+    ...recentRows.map((row) => row.topic),
+    ...excludeTopics.map((topic) => cleanTopicText(topic)).filter(Boolean),
+  ].filter((topic, index, list) => list.indexOf(topic) === index);
+  const recentCategories = Array.from(
+    new Set(history.slice(0, 7).map((row) => row.category).filter(Boolean)),
+  );
+  const historyText = recentTopics.length > 0
+    ? recentTopics.map((topic) => `- ${topic}`).join("\n")
+    : "（暂无）";
+  const recentCategoryText = recentCategories.length > 0
+    ? recentCategories.join("、")
+    : "（无）";
+  const systemPrompt =
+    "你是大学英语论坛的轻松话题编辑。请想 3 个适合大学生用英语随手聊的今日话题候选。\n" +
+    "要求：\n" +
+    "1. 三个候选必须属于三个不同类别，主题、场景、提问方式都要明显不同；不要与下面「最近话题」重复或换一种说法重复。\n" +
+    "2. 语气像朋友之间找话题聊天，不要像考试题、作文题、面试题或励志标语；不要总围绕学习、考试、自律、时间管理。\n" +
+    "3. 从以下类别里选（category 必须原样填写中文类别名）：" +
+    TOPIC_CATEGORIES.join("、") + "。\n" +
+    "4. 最近 7 天用过的类别尽量不要再选：" + recentCategoryText + "。\n" +
+    "5. en：具体、有画面感、容易回答的英文问句，8–18 个英文单词；zh：准确、自然、口语化的中文翻译。\n" +
+    "6. 只输出 JSON：{\"candidates\":[{\"en\":\"...\",\"zh\":\"...\",\"category\":\"...\"},{\"en\":\"...\",\"zh\":\"...\",\"category\":\"...\"},{\"en\":\"...\",\"zh\":\"...\",\"category\":\"...\"}]}，不要代码块、编号或解释。";
+
+  let lastError: { error: string; code: string; status: number } | null = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 45_000);
     try {
-      const parsed = JSON.parse(text);
-      content = parsed?.choices?.[0]?.message?.content?.toString()?.trim() ?? "";
+      const response = await fetch(chatUrl(secret.base_url), {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${secret.api_key}`,
+          "Content-Type": "application/json",
+          "x-opencode-session": crypto.randomUUID(),
+          "User-Agent": "Wengu/1.0",
+        },
+        body: JSON.stringify({
+          model: secret.model,
+          messages: [
+            { role: "system", content: systemPrompt },
+            {
+              role: "user",
+              content:
+                `最近话题（禁止重复或改写其中的主题和场景）：\n${historyText}\n\n` +
+                (attempt > 0 ? "上一次候选不够好或与历史重复，请换完全不同的方向，再给 3 个候选。" : "") +
+                `请为 ${day} 生成 3 个不同类别的候选。`,
+            },
+          ],
+          temperature: 0.95,
+          max_tokens: 1400,
+        }),
+        signal: controller.signal,
+      });
+      const text = await response.text();
+      if (!response.ok) {
+        console.error(`今日话题上游返回 ${response.status}: ${text.slice(0, 500)}`);
+        lastError = {
+          error: `今日话题生成失败（${response.status}），稍后再试？`,
+          code: "upstream",
+          status: 502,
+        };
+        continue;
+      }
+      let content = "";
+      try {
+        const parsed = JSON.parse(text);
+        content = parsed?.choices?.[0]?.message?.content?.toString()?.trim() ?? "";
+      } catch (_) {
+        content = "";
+      }
+      if (!content) {
+        lastError = { error: "这次没生成出话题，稍后再试？", code: "empty", status: 502 };
+        continue;
+      }
+      const rawCandidates = parseTopicCandidates(content);
+      if (rawCandidates.length === 0) {
+        lastError = { error: "这次没生成出话题，稍后再试？", code: "empty", status: 502 };
+        continue;
+      }
+      const sorted = rawCandidates
+        .map((candidate, index) => ({ candidate, index }))
+        .sort((a, b) => {
+          const aRecent = a.candidate.category && recentCategories.includes(a.candidate.category) ? 1 : 0;
+          const bRecent = b.candidate.category && recentCategories.includes(b.candidate.category) ? 1 : 0;
+          return aRecent !== bRecent ? aRecent - bRecent : a.index - b.index;
+        })
+        .map((item) => item.candidate);
+      const accepted: TopicCandidate[] = [];
+      for (const candidate of sorted) {
+        if (!candidate.en) continue;
+        if (recentTopics.some((topic) => topicsSimilar(candidate.en, topic))) {
+          continue;
+        }
+        if (
+          accepted.some(
+            (chosen) =>
+              chosen.category === candidate.category ||
+              topicsSimilar(chosen.en, candidate.en),
+          )
+        ) {
+          continue;
+        }
+        accepted.push(candidate);
+      }
+      if (accepted.length === 0) {
+        lastError = { error: "这次没生成出足够新的候选，再试一次？", code: "empty", status: 502 };
+        continue;
+      }
+      for (const candidate of accepted) {
+        if (!candidate.zh) {
+          candidate.zh = await translateForumTopic(admin, candidate.en);
+        }
+      }
+      return { candidates: accepted };
     } catch (_) {
-      content = "";
+      lastError = { error: "今日话题生成超时，稍后再试？", code: "timeout", status: 504 };
+    } finally {
+      clearTimeout(timer);
     }
-    if (!content) {
-      return { error: "这次没生成出话题，稍后再试？", code: "empty", status: 502 };
-    }
-    const parsedTopic = parseTopicContent(content);
-    if (!parsedTopic.topic) {
-      return { error: "这次没生成出话题，稍后再试？", code: "empty", status: 502 };
-    }
-    const topicZh = parsedTopic.topicZh ||
-      (await translateForumTopic(admin, parsedTopic.topic));
-    return { topic: parsedTopic.topic, topicZh };
-  } catch (_) {
-    return { error: "今日话题生成超时，稍后再试？", code: "timeout", status: 504 };
-  } finally {
-    clearTimeout(timer);
   }
+  return lastError ?? {
+    error: "这次没生成出话题，稍后再试？",
+    code: "empty",
+    status: 502,
+  };
 }
 
 const COST: Record<string, number> = {
@@ -1044,7 +1265,7 @@ Deno.serve(async (req) => {
                 "1. 严格保留原帖的观点、事实、语气、人称和段落大意，不凭空增加新内容，不改变立场；\n" +
                 "2. 只修正语法、拼写、标点、用词和不自然表达，让英文更自然；如果原帖是中文，改写成自然英文；\n" +
                 "3. 如果帖子带「今日话题」标签，修改稿要更贴合该话题；\n" +
-                "4. 标题不超过 60 字，正文不超过 1000 字，保留自然分段；\n" +
+                "4. 标题不超过 60 字，正文不超过 3000 字，保留自然分段；\n" +
                 "5. 只输出 JSON：{\"title\":\"修改后的标题\",\"body\":\"修改后的正文\"}，不要 markdown 代码块或解释。",
             },
             {
@@ -1107,8 +1328,8 @@ Deno.serve(async (req) => {
       if (revisedTitle.length > 60) {
         revisedTitle = revisedTitle.slice(0, 60).trim();
       }
-      if (revisedBody.length > 1000) {
-        revisedBody = revisedBody.slice(0, 1000).trim();
+      if (revisedBody.length > 3000) {
+        revisedBody = revisedBody.slice(0, 3000).trim();
       }
       if (!revisedTitle || !revisedBody) {
         await refund();
@@ -1152,33 +1373,26 @@ Deno.serve(async (req) => {
     if (cfgRow?.forum_topic_auto === false) {
       return reply({ topic: "", topicZh: "", cached: true, day });
     }
-    const { data: prevRow } = await admin
-      .from("forum_daily_topics")
-      .select("topic")
-      .lt("day", day)
-      .order("day", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    const result = await generateForumTopic(
-      admin,
-      day,
-      String(prevRow?.topic ?? ""),
-    );
-    if (!result.topic) {
+    const history = await loadTopicHistory(admin);
+    const result = await generateForumTopicCandidates(admin, day, history);
+    if (!result.candidates || result.candidates.length === 0) {
       return reply(
         { error: result.error, code: result.code },
         result.status ?? 500,
       );
     }
+    const chosen = result.candidates[0];
     await admin.from("forum_daily_topics").upsert({
       day,
-      topic: result.topic,
-      topic_zh: result.topicZh ?? "",
+      topic: chosen.en,
+      topic_zh: chosen.zh ?? "",
+      category: chosen.category ?? "",
       updated_at: new Date().toISOString(),
     });
     return reply({
-      topic: result.topic,
-      topicZh: result.topicZh ?? "",
+      topic: chosen.en,
+      topicZh: chosen.zh ?? "",
+      category: chosen.category ?? "",
       cached: false,
       day,
     });
@@ -1192,28 +1406,41 @@ Deno.serve(async (req) => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(targetDay)) {
       return reply({ error: "日期格式不正确。", code: "bad_request" }, 400);
     }
-    const { data: currentRow } = await admin
-      .from("forum_daily_topics")
-      .select("topic")
-      .eq("day", targetDay)
-      .maybeSingle();
-    const previous = String(currentRow?.topic ?? "").trim();
-    const result = await generateForumTopic(admin, targetDay, previous);
-    if (!result.topic) {
+    const excludeTopics = Array.isArray(body.excludeTopics)
+      ? body.excludeTopics.map((item: unknown) => String(item ?? ""))
+      : [];
+    const history = await loadTopicHistory(admin);
+    const result = await generateForumTopicCandidates(
+      admin,
+      targetDay,
+      history,
+      excludeTopics,
+    );
+    if (!result.candidates || result.candidates.length === 0) {
       return reply(
         { error: result.error, code: result.code },
         result.status ?? 500,
       );
     }
+    if (body.candidatesOnly === true) {
+      return reply({
+        candidates: result.candidates,
+        day: targetDay,
+      });
+    }
+    // 兼容旧版 App：自动选第一个候选并保存。
+    const chosen = result.candidates[0];
     await admin.from("forum_daily_topics").upsert({
       day: targetDay,
-      topic: result.topic,
-      topic_zh: result.topicZh ?? "",
+      topic: chosen.en,
+      topic_zh: chosen.zh ?? "",
+      category: chosen.category ?? "",
       updated_at: new Date().toISOString(),
     });
     return reply({
-      topic: result.topic,
-      topicZh: result.topicZh ?? "",
+      topic: chosen.en,
+      topicZh: chosen.zh ?? "",
+      category: chosen.category ?? "",
       day: targetDay,
     });
   }

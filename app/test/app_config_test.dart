@@ -32,5 +32,13 @@ void main() {
     final copied = config.copyWith(batteryCap: 0);
     expect(copied.maxCredits, 0);
     expect(copied.dailyBase, 15);
+
+    final external = AppConfig.fromMap({
+      'external_auto_enabled': false,
+      'external_auto_time': '07:15',
+    });
+    expect(external.externalAutoEnabled, isFalse);
+    expect(external.externalAutoTime, '07:15');
+    expect(external.toMap()['external_auto_time'], '07:15');
   });
 }

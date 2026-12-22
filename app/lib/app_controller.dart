@@ -4,7 +4,6 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:math' show max;
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
@@ -28,7 +27,6 @@ import 'services/ai_config.dart';
 import 'services/app_config.dart';
 import 'services/article_translator.dart';
 import 'services/cloud_config.dart';
-import 'services/daily_post_generator.dart';
 import 'services/display_preferences.dart';
 import 'services/exam_level.dart';
 import 'services/favorite_word_preferences.dart';
@@ -36,8 +34,6 @@ import 'services/feedback_models.dart';
 import 'services/forum_models.dart';
 import 'services/free_credits.dart';
 import 'services/nav_preferences.dart';
-import 'services/news_dedupe.dart';
-import 'services/news_source.dart';
 import 'services/notification_service.dart';
 import 'services/pronunciation_service.dart';
 import 'services/push_preferences.dart';
@@ -55,30 +51,6 @@ import 'ui/navigation/nav_section.dart';
 /// 页面共享的应用状态。
 ///
 /// 首版使用 Flutter 自带的 ChangeNotifier，避免为个人项目引入额外的状态框架。
-class _RecentExternalArticle {
-  const _RecentExternalArticle({
-    required this.id,
-    required this.day,
-    required this.title,
-    required this.summary,
-    required this.sourceName,
-    required this.url,
-    required this.sourceTitle,
-    required this.fingerprint,
-    required this.tag,
-  });
-
-  final String id;
-  final String day;
-  final String title;
-  final String summary;
-  final String sourceName;
-  final String url;
-  final String sourceTitle;
-  final String fingerprint;
-  final String tag;
-}
-
 class AppController extends ChangeNotifier {
   AppController({
     required StudyRepository repository,
@@ -358,6 +330,9 @@ class AppController extends ChangeNotifier {
   String forumTopicZhByDay(String day) =>
       _publisherForumTopics[day]?.topicZh.trim() ?? '';
 
+  String forumTopicCategoryByDay(String day) =>
+      _publisherForumTopics[day]?.category.trim() ?? '';
+
   Future<void> loadPublisherForumTopics() async {
     if (!signedIn) return;
     await CloudConfig.initializeClient();
@@ -367,7 +342,7 @@ class AppController extends ChangeNotifier {
     );
     final response = await CloudConfig.client
         .from('forum_daily_topics')
-        .select('day, topic, topic_zh')
+        .select('day, topic, topic_zh, category')
         .gte('day', today)
         .lte('day', tomorrow)
         .order('day', ascending: true);
@@ -382,12 +357,16 @@ class AppController extends ChangeNotifier {
     String day,
     String topic, {
     String topicZh = '',
+    String category = '',
   }) async {
     if (accountEmail != ownerEmail) {
       throw GenerationException('只有发布者可以管理每日话题。');
     }
     final text = topic.trim();
     final textZh = topicZh.trim();
+    final textCategory = category.trim().isEmpty
+        ? (_publisherForumTopics[day]?.category.trim() ?? '')
+        : category.trim();
     if (text.isEmpty) throw GenerationException('话题不能为空。');
     if (text.length > 240) throw GenerationException('话题控制在 240 字以内。');
     await CloudConfig.initializeClient();
@@ -395,6 +374,7 @@ class AppController extends ChangeNotifier {
       'day': day,
       'topic': text,
       'topic_zh': textZh,
+      'category': textCategory,
       'updated_at': DateTime.now().toUtc().toIso8601String(),
     });
     await loadPublisherForumTopics();
@@ -428,36 +408,39 @@ class AppController extends ChangeNotifier {
     }
   }
 
-  Future<String> generateForumTopic(String day) async {
+  Future<List<ForumTopicCandidate>> generateForumTopic(
+    String day, {
+    List<String> excludeTopics = const [],
+  }) async {
     if (accountEmail != ownerEmail) {
       throw GenerationException('只有发布者可以生成每日话题。');
     }
     await CloudConfig.initializeClient();
     final response = await CloudConfig.client.functions.invoke(
       'free-generate',
-      body: {'action': 'forum_topic_generate', 'day': day},
+      body: {
+        'action': 'forum_topic_generate',
+        'day': day,
+        'candidatesOnly': true,
+        if (excludeTopics.isNotEmpty) 'excludeTopics': excludeTopics,
+      },
     );
     final data = response.data;
     if (data is Map) {
       final error = data['error'];
       if (error != null) throw GenerationException(error.toString());
-      final topic = (data['topic'] ?? '').toString().trim();
-      final topicZh = (data['topicZh'] ?? data['topic_zh'] ?? '')
-          .toString()
-          .trim();
-      if (topic.isNotEmpty) {
-        final savedDay = (data['day'] ?? day).toString();
-        await loadPublisherForumTopics();
-        final today = _chinaDayKey();
-        if (savedDay == today) {
-          _forumTopic = topic;
-          _forumTopicZh = topicZh;
-          _forumTopicDay = savedDay;
-          await _saveForumTopicPrefs();
-          notifyListeners();
+      final result = <ForumTopicCandidate>[];
+      final rawCandidates = data['candidates'];
+      if (rawCandidates is List) {
+        for (final raw in rawCandidates) {
+          if (raw is! Map) continue;
+          final candidate = ForumTopicCandidate.fromMap(
+            Map<String, dynamic>.from(raw),
+          );
+          if (!candidate.isEmpty) result.add(candidate);
         }
-        return topic;
       }
+      if (result.isNotEmpty) return result;
     }
     throw GenerationException('这次没生成出话题，稍后再试？');
   }
@@ -742,7 +725,7 @@ class AppController extends ChangeNotifier {
     if (t.isEmpty) throw GenerationException('标题不能为空。');
     if (t.length > 60) throw GenerationException('标题控制在 60 字以内。');
     if (b.isEmpty) throw GenerationException('正文不能为空。');
-    if (b.length > 1000) throw GenerationException('正文控制在 1000 字以内。');
+    if (b.length > 3000) throw GenerationException('正文控制在 3000 字以内。');
     final uid = accountUserId;
     if (uid == null) throw GenerationException('登录状态失效，请重新登录。');
     final nickname = await loadForumNickname();
@@ -882,7 +865,7 @@ class AppController extends ChangeNotifier {
     if (t.isEmpty) throw GenerationException('标题不能为空。');
     if (t.length > 60) throw GenerationException('标题控制在 60 字以内。');
     if (b.isEmpty) throw GenerationException('正文不能为空。');
-    if (b.length > 1000) throw GenerationException('正文控制在 1000 字以内。');
+    if (b.length > 3000) throw GenerationException('正文控制在 3000 字以内。');
     await CloudConfig.initializeClient();
     final result = await CloudConfig.client.rpc(
       'forum_update_post',
@@ -951,7 +934,7 @@ class AppController extends ChangeNotifier {
     if (!signedIn) throw GenerationException('登录后才能评论。');
     final text = body.trim();
     if (text.isEmpty) throw GenerationException('评论不能为空。');
-    if (text.length > 500) throw GenerationException('评论控制在 500 字以内。');
+    if (text.length > 1000) throw GenerationException('评论控制在 1000 字以内。');
     final uid = accountUserId;
     if (uid == null) throw GenerationException('登录状态失效，请重新登录。');
     final nickname = await loadForumNickname();
@@ -3031,162 +3014,74 @@ class AppController extends ChangeNotifier {
   }
 
   /// 渐进发布外刊：兼容旧入口，按当天缺失的新闻 / 栏目自动补全。
-  Future<void> publishExternalPosts({
-    required bool tomorrow,
-    void Function(DailyPostDraft draft)? onPost,
-  }) async {
+  Future<void> publishExternalPosts({required bool tomorrow}) async {
     final day = _day(DateTime.now().add(Duration(days: tomorrow ? 1 : 0)));
-    await publishMissingExternalPosts(day, onPost: onPost);
+    await publishMissingExternalPosts(day);
   }
 
-  /// 发布者补全某天缺少的篇目：自动比较设置数量与实际数量，缺新闻补新闻、缺栏目补栏目。
-  Future<int> publishMissingExternalPosts(
-    String day, {
-    void Function(DailyPostDraft draft)? onPost,
-  }) async {
+  /// 发布者通过服务端补全某天缺少的篇目（手机只需登录，不需要本机 AI Key）。
+  Future<int> publishMissingExternalPosts(String day) async {
     if (_externalGenerating) {
       throw GenerationException('外刊正在生成中，稍等一下？');
-    }
-    final config = _aiConfig ?? await AiConfig.load();
-    if (!config.isConfigured) {
-      throw GenerationException('先在设置里填好 AI 接口，再发布外刊。');
     }
     if (!signedIn) {
       throw GenerationException('发布外刊要先登录（内容要写到云端）');
     }
-    await loadAppConfig();
-    final newsCount = _appConfig.newsCount.clamp(1, 10);
-    final featureCount = _appConfig.featureCount.clamp(0, 5);
-    final dayPosts = _externalPosts.where((post) => post.day == day).toList();
-    final existingNews = dayPosts.where((post) => post.isNews).length;
-    final existingFeatures = dayPosts.where((post) => !post.isNews).length;
-    final missingNews = max(0, newsCount - existingNews);
-    final missingFeatures = max(0, featureCount - existingFeatures);
-    if (missingNews == 0 && missingFeatures == 0) return 0;
-
+    await CloudConfig.initializeClient();
     _externalGenerating = true;
     _externalProgressDone = 0;
-    _externalProgressTotal = missingNews + missingFeatures;
+    _externalProgressTotal = 0;
     notifyListeners();
     var published = 0;
     try {
-      final recent = await _recentExternalArticles();
-      final excludeUrls = {
-        for (final article in recent)
-          if (article.url.isNotEmpty) article.url,
-      };
-      final avoidTitles = {
-        for (final article in recent) ...[
-          if (article.sourceTitle.trim().isNotEmpty)
-            article.sourceTitle.trim(),
-          if (article.title.trim().isNotEmpty) article.title.trim(),
-        ],
-      };
-      final pool = await NewsSource.fetchPool(
-        avoidTitles: avoidTitles,
-        excludeUrls: excludeUrls,
-      );
-      if (pool.headline == null &&
-          pool.domestic.isEmpty &&
-          pool.news.isEmpty &&
-          pool.features.isEmpty) {
-        throw GenerationException('服务端新闻源暂时不可用，稍后再试？');
-      }
-
-      final generator = DailyPostGenerator(config: config);
-      var nextSortOrder = dayPosts.isEmpty
-          ? 0
-          : dayPosts.map((post) => post.sortOrder).reduce(max) + 1;
-      final usedIds = {for (final post in _externalPosts) post.id};
-      int allocateSlot(String kind, int start) {
-        var slot = start;
-        while (usedIds.contains('$day-$kind-$slot')) {
-          slot++;
-        }
-        usedIds.add('$day-$kind-$slot');
-        return slot;
-      }
-
-      final newsQueue = missingNews > 0
-          ? _pickNewsQueue(pool, missingNews, recent, day)
-          : const <NewsCandidate>[];
-      var newsDone = 0;
-      for (final candidate in newsQueue) {
-        if (newsDone >= missingNews) break;
-        final slot = allocateSlot('news', existingNews);
-        try {
-          final draft = await generator.rewriteNews(
-            candidate,
-            id: '$day-news-$slot',
-            day: day,
-            index: nextSortOrder,
-          );
-          if (draft.warnings.isNotEmpty) {
-            debugPrint('新闻未通过事实检查：${draft.warnings.join('；')}');
-            continue;
-          }
-          await _uploadSingle(draft);
-          onPost?.call(draft);
-          newsDone++;
-          published++;
-          nextSortOrder++;
-          _externalProgressDone = published;
-          notifyListeners();
-        } catch (error) {
-          debugPrint('补全新闻失败：$error');
+      var guard = 0;
+      while (guard++ < 8) {
+        final data = await _invokeExternalPublish({
+          'action': 'fill',
+          'day': day,
+        });
+        final error = data['error'];
+        if (error != null) throw GenerationException(error.toString());
+        final added = (data['published'] as num?)?.toInt() ?? 0;
+        final remaining = (data['remaining'] as num?)?.toInt() ?? 0;
+        final total = (data['total'] as num?)?.toInt() ?? 0;
+        if (_externalProgressTotal == 0) _externalProgressTotal = total;
+        published += added;
+        _externalProgressDone = published;
+        notifyListeners();
+        if (remaining <= 0) break;
+        if (added <= 0) {
+          throw GenerationException('这次没有找到不重复的新素材，稍后再试？');
         }
       }
-
-      var featureQueue = missingFeatures > 0
-          ? _pickFeatureQueue(pool, missingFeatures, recent, day)
-          : const <NewsCandidate>[];
-      if (missingFeatures > 0 && featureQueue.isEmpty) {
-        await Future<void>.delayed(const Duration(milliseconds: 900));
-        final retryPool = await NewsSource.fetchPool(
-          avoidTitles: avoidTitles,
-          excludeUrls: excludeUrls,
-        );
-        featureQueue = _pickFeatureQueue(
-          retryPool,
-          missingFeatures,
-          recent,
-          day,
-        );
-      }
-      var featureDone = 0;
-      for (final candidate in featureQueue) {
-        if (featureDone >= missingFeatures) break;
-        final slot = allocateSlot('feature', existingFeatures);
-        try {
-          final draft = await generator.rewriteNews(
-            candidate,
-            id: '$day-feature-$slot',
-            day: day,
-            index: nextSortOrder,
-          );
-          if (draft.warnings.isNotEmpty) {
-            debugPrint('栏目未通过事实检查：${draft.warnings.join('；')}');
-            continue;
-          }
-          await _uploadSingle(draft);
-          onPost?.call(draft);
-          featureDone++;
-          published++;
-          nextSortOrder++;
-          _externalProgressDone = published;
-          notifyListeners();
-        } catch (error) {
-          debugPrint('补全栏目失败：$error');
-        }
-      }
-
-      if (published == 0) {
-        throw GenerationException('这次没有找到不重复的新素材，稍后再试？');
-      }
+      await refreshExternalPosts();
       return published;
     } finally {
       _externalGenerating = false;
       notifyListeners();
+    }
+  }
+
+  Future<Map<String, dynamic>> _invokeExternalPublish(
+    Map<String, dynamic> body,
+  ) async {
+    try {
+      final response = await CloudConfig.client.functions.invoke(
+        'external-publish',
+        body: body,
+      );
+      final data = response.data;
+      if (data is Map) return Map<String, dynamic>.from(data);
+      throw GenerationException('外刊服务返回格式不正确。');
+    } on FunctionException catch (error) {
+      final details = error.details;
+      if (details is Map && details['error'] != null) {
+        throw GenerationException(details['error'].toString());
+      }
+      if (error.status == 0) {
+        throw GenerationException('网络好像断了一下，再试一次？');
+      }
+      throw GenerationException('外刊发布没成功（${error.status}），稍后再试？');
     }
   }
 
@@ -3202,7 +3097,7 @@ class AppController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// 发布者替换一篇外刊：只从不同来源、不同题材且不重复的素材里重新生成，顶替原位置。
+  /// 发布者替换一篇外刊：由服务端从不同来源、不同题材且不重复的素材里重新生成。
   Future<void> regenerateExternalPost(ExternalPost post) async {
     if (_externalGenerating) {
       throw GenerationException('外刊正在生成中，稍等一下？');
@@ -3210,380 +3105,27 @@ class AppController extends ChangeNotifier {
     if (accountEmail != ownerEmail) {
       throw GenerationException('只有发布者可以管理外刊。');
     }
-    final config = _aiConfig ?? await AiConfig.load();
-    if (!config.isConfigured) {
-      throw GenerationException('先在设置里填好 AI 接口，再发布外刊。');
-    }
     if (!signedIn) {
       throw GenerationException('发布外刊要先登录（内容要写到云端）');
     }
-    final generator = DailyPostGenerator(config: config);
+    await CloudConfig.initializeClient();
     _externalGenerating = true;
     _externalProgressDone = 0;
     _externalProgressTotal = 1;
     notifyListeners();
     try {
-      final recent = await _recentExternalArticles();
-      final excludeUrls = {
-        for (final article in recent)
-          if (article.url.isNotEmpty) article.url,
-      };
-      final avoidTitles = {
-        for (final article in recent) ...[
-          if (article.sourceTitle.trim().isNotEmpty)
-            article.sourceTitle.trim(),
-          if (article.title.trim().isNotEmpty) article.title.trim(),
-        ],
-      };
-      final oldSourceName = _sourceNameFromSource(post.source);
-      final otherSourcesToday = {
-        for (final article in recent)
-          if (article.day == post.day &&
-              article.id != post.id &&
-              article.sourceName.isNotEmpty)
-            article.sourceName,
-      };
-      final pool = await NewsSource.fetchPool(
-        avoidTitles: avoidTitles,
-        excludeUrls: excludeUrls,
-      );
-      var candidates = post.isNews
-          ? <NewsCandidate>[
-              if (pool.headline != null) pool.headline!,
-              ...pool.domestic,
-              ...pool.news,
-            ]
-          : [...pool.features]
-              ..sort((a, b) {
-                final left = a.tag == post.tag ? 1 : 0;
-                final right = b.tag == post.tag ? 1 : 0;
-                return left.compareTo(right);
-              });
-      candidates = candidates.where((candidate) {
-        if (candidate.isFeature == post.isNews) return false;
-        if (post.isNews && !candidate.hasEnoughMaterial) return false;
-        final canonical = canonicalNewsUrl(candidate.url);
-        if (canonical.isEmpty || excludeUrls.contains(canonical)) return false;
-        if (avoidTitles.contains(candidate.title)) return false;
-        return true;
-      }).toList();
-      int sourceScore(NewsCandidate candidate) {
-        var score = 0;
-        if (otherSourcesToday.contains(candidate.sourceName)) score += 2;
-        if (candidate.sourceName == oldSourceName) score += 1;
-        return score;
-      }
-
-      final indexed = candidates.asMap().entries.toList()
-        ..sort((left, right) {
-          final diff = sourceScore(left.value) - sourceScore(right.value);
-          return diff != 0 ? diff : left.key.compareTo(right.key);
-        });
-      for (final entry in indexed) {
-        final candidate = entry.value;
-        if (_candidateSimilarToRecent(candidate, recent)) continue;
-        try {
-          final draft = await generator.rewriteNews(
-            candidate,
-            id: post.id,
-            day: post.day,
-            index: post.sortOrder,
-          );
-          if (draft.warnings.isNotEmpty) continue;
-          await _uploadSingle(draft);
-          _externalProgressDone = 1;
-          return;
-        } catch (error) {
-          debugPrint('重新生成失败：$error');
-        }
-      }
-      throw GenerationException('没有找到不重复的新素材（近期同类新闻已用过），稍后再试？');
+      final data = await _invokeExternalPublish({
+        'action': 'regenerate',
+        'id': post.id,
+      });
+      final error = data['error'];
+      if (error != null) throw GenerationException(error.toString());
+      _externalProgressDone = 1;
+      await refreshExternalPosts();
     } finally {
       _externalGenerating = false;
       notifyListeners();
     }
-  }
-
-  Future<void> _uploadSingle(DailyPostDraft draft) async {
-    await CloudConfig.initializeClient();
-    await CloudConfig.client.from('daily_posts').upsert([draft.toRemote()]);
-    await _dailyPosts.upsertRemote([draft.toRemote()]);
-    _externalPosts = await _dailyPosts.recent();
-    notifyListeners();
-  }
-
-  String _sourceNameFromSource(String source) =>
-      source.split(' · ').first.trim();
-
-  String? _sourceUrlFromSource(String source) {
-    for (final part in source.split(' · ').reversed) {
-      final value = part.trim();
-      if (value.startsWith('http')) return canonicalNewsUrl(value);
-    }
-    return null;
-  }
-
-  Future<List<_RecentExternalArticle>> _recentExternalArticles() async {
-    final byId = <String, _RecentExternalArticle>{};
-    void addFromPost(ExternalPost post) {
-      final urlRaw = post.sourceUrl.trim();
-      final url = urlRaw.isNotEmpty
-          ? canonicalNewsUrl(urlRaw)
-          : (_sourceUrlFromSource(post.source) ?? '');
-      byId[post.id] = _RecentExternalArticle(
-        id: post.id,
-        day: post.day,
-        title: post.title,
-        summary: post.summary,
-        sourceName: _sourceNameFromSource(post.source),
-        url: url,
-        sourceTitle: post.sourceTitle.trim(),
-        fingerprint: post.sourceFingerprint.trim(),
-        tag: post.tag,
-      );
-    }
-
-    for (final post in _externalPosts) {
-      addFromPost(post);
-    }
-    if (signedIn) {
-      try {
-        await CloudConfig.initializeClient();
-        final start = _day(DateTime.now().subtract(const Duration(days: 13)));
-        final response = await CloudConfig.client
-            .from('daily_posts')
-            .select(
-              'id, day, title, summary, source, tag, source_url, source_title, source_fingerprint',
-            )
-            .gte('day', start);
-        for (final row in (response as List).cast<Map<String, dynamic>>()) {
-          final id = (row['id'] ?? '').toString();
-          if (id.isEmpty) continue;
-          final source = (row['source'] ?? '').toString();
-          final sourceUrl = (row['source_url'] ?? '').toString().trim();
-          final url = sourceUrl.isNotEmpty
-              ? canonicalNewsUrl(sourceUrl)
-              : (_sourceUrlFromSource(source) ?? '');
-          byId[id] = _RecentExternalArticle(
-            id: id,
-            day: (row['day'] ?? '').toString(),
-            title: (row['title'] ?? '').toString(),
-            summary: (row['summary'] ?? '').toString(),
-            sourceName: _sourceNameFromSource(source),
-            url: url,
-            sourceTitle: (row['source_title'] ?? '').toString().trim(),
-            fingerprint: (row['source_fingerprint'] ?? '').toString().trim(),
-            tag: (row['tag'] ?? '').toString(),
-          );
-        }
-      } catch (_) {
-        // 最近记录读不到时只用本地缓存。
-      }
-    }
-    return byId.values.toList();
-  }
-
-  bool _candidateSimilarToRecent(
-    NewsCandidate candidate,
-    List<_RecentExternalArticle> recent,
-  ) {
-    final candidateUrl = canonicalNewsUrl(candidate.url);
-    final candidateFp = newsFingerprint(candidate.title, candidate.content);
-    for (final article in recent) {
-      if (article.url.isNotEmpty && candidateUrl == article.url) return true;
-      if (article.fingerprint.isNotEmpty) {
-        if (newsMaterialsSimilar(
-          titleA: candidate.title,
-          fingerprintA: candidateFp,
-          titleB: article.sourceTitle.trim().isNotEmpty
-              ? article.sourceTitle
-              : article.title,
-          fingerprintB: article.fingerprint,
-        )) {
-          return true;
-        }
-      } else if (article.sourceTitle.isNotEmpty) {
-        if (newsTitleSimilar(candidate.title, article.sourceTitle)) return true;
-      } else {
-        if (newsTitleSimilar(candidate.title, article.title)) return true;
-        final legacyFp = newsFingerprint(article.title, article.summary);
-        if (newsJaccard(
-              newsFingerprintTokens(candidateFp),
-              newsFingerprintTokens(legacyFp),
-            ) >=
-            0.28) {
-          return true;
-        }
-      }
-    }
-    return false;
-  }
-
-  bool _candidateSimilarToCandidate(NewsCandidate a, NewsCandidate b) {
-    return newsMaterialsSimilar(
-      titleA: a.title,
-      fingerprintA: newsFingerprint(a.title, a.content),
-      titleB: b.title,
-      fingerprintB: newsFingerprint(b.title, b.content),
-    );
-  }
-
-  List<NewsCandidate> _pickNewsQueue(
-    NewsPool pool,
-    int count,
-    List<_RecentExternalArticle> recent,
-    String day,
-  ) {
-    if (count <= 0) return const [];
-    final result = <NewsCandidate>[];
-    final usedUrls = {
-      for (final article in recent)
-        if (article.url.isNotEmpty) article.url,
-    };
-    final settledSources = <String>{
-      for (final article in recent)
-        if (article.day == day && article.sourceName.isNotEmpty)
-          article.sourceName,
-    };
-    final limit = count + 4;
-
-    bool usable(NewsCandidate candidate) {
-      if (!candidate.hasEnoughMaterial) return false;
-      final canonical = canonicalNewsUrl(candidate.url);
-      if (canonical.isEmpty || usedUrls.contains(canonical)) return false;
-      if (_candidateSimilarToRecent(candidate, recent)) return false;
-      for (final chosen in result) {
-        if (_candidateSimilarToCandidate(candidate, chosen)) return false;
-      }
-      return true;
-    }
-
-    void add(NewsCandidate candidate, {required bool countSource}) {
-      result.add(candidate);
-      usedUrls.add(canonicalNewsUrl(candidate.url));
-      if (countSource && candidate.sourceName.isNotEmpty) {
-        settledSources.add(candidate.sourceName);
-      }
-    }
-
-    NewsCandidate? pickFrom(
-      Iterable<NewsCandidate> candidates, {
-      required bool requireUnusedSource,
-    }) {
-      for (final candidate in candidates) {
-        if (result.contains(candidate)) continue;
-        if (!usable(candidate)) continue;
-        if (requireUnusedSource &&
-            settledSources.contains(candidate.sourceName)) {
-          continue;
-        }
-        return candidate;
-      }
-      return null;
-    }
-
-    final headline = pool.headline;
-    if (headline != null &&
-        !settledSources.contains(headline.sourceName)) {
-      final picked = pickFrom([headline], requireUnusedSource: true);
-      if (picked != null) add(picked, countSource: true);
-    }
-
-    for (final candidate in pool.domestic) {
-      if (result.length >= count) break;
-      final picked = pickFrom([candidate], requireUnusedSource: true);
-      if (picked != null) {
-        add(picked, countSource: true);
-        break;
-      }
-    }
-
-    // 其余新闻尽量来自与头条/国内不同的来源；同一天每个来源最多 1 篇，按日期轮换。
-    for (final source in _rotatingNewsSources(day)) {
-      if (result.length >= count) break;
-      if (settledSources.contains(source)) continue;
-      final picked = pickFrom(
-        pool.news.where((candidate) => candidate.sourceName == source),
-        requireUnusedSource: true,
-      );
-      if (picked != null) add(picked, countSource: true);
-    }
-
-    // 候选不够时先放宽来源轮换，再放宽来源唯一；每次都仍要做链接和相似度去重。
-    while (result.length < count) {
-      final picked = pickFrom(pool.news, requireUnusedSource: true);
-      if (picked == null) break;
-      add(picked, countSource: true);
-    }
-    while (result.length < count) {
-      final picked = pickFrom(pool.news, requireUnusedSource: false);
-      if (picked == null) break;
-      add(picked, countSource: true);
-    }
-
-    // 多备几条候选，供事实核查失败时顺延。
-    while (result.length < limit) {
-      final picked =
-          pickFrom(pool.news, requireUnusedSource: true) ??
-          pickFrom(pool.news, requireUnusedSource: false);
-      if (picked == null) break;
-      add(picked, countSource: false);
-    }
-    return result;
-  }
-
-  List<String> _rotatingNewsSources(String day) {
-    const sources = [
-      'The Guardian',
-      'DW',
-      'NPR',
-      'France 24',
-      'ScienceDaily',
-      'Al Jazeera',
-    ];
-    final parsed = DateTime.tryParse(day);
-    final offset = parsed == null
-        ? DateTime.now().day % sources.length
-        : parsed.difference(DateTime(2026, 1, 1)).inDays.abs() %
-              sources.length;
-    return [...sources.skip(offset), ...sources.take(offset)];
-  }
-
-  List<NewsCandidate> _pickFeatureQueue(
-    NewsPool pool,
-    int count,
-    List<_RecentExternalArticle> recent,
-    String day,
-  ) {
-    if (count <= 0) return const [];
-    final result = <NewsCandidate>[];
-    final usedUrls = {
-      for (final article in recent)
-        if (article.url.isNotEmpty) article.url,
-    };
-    final yesterdayTags = {
-      for (final post in _externalPosts)
-        if (post.day != day) post.tag,
-    };
-    final sorted = [...pool.features]
-      ..sort((a, b) {
-        final left = yesterdayTags.contains(a.tag) ? 1 : 0;
-        final right = yesterdayTags.contains(b.tag) ? 1 : 0;
-        return left.compareTo(right);
-      });
-    final limit = count + 4;
-    for (final candidate in sorted) {
-      if (result.length >= limit) break;
-      final canonical = canonicalNewsUrl(candidate.url);
-      if (canonical.isEmpty || usedUrls.contains(canonical)) continue;
-      if (_candidateSimilarToRecent(candidate, recent)) continue;
-      if (result.any((chosen) => _candidateSimilarToCandidate(candidate, chosen))) {
-        continue;
-      }
-      result.add(candidate);
-      usedUrls.add(canonical);
-    }
-    return result;
   }
 
   static String _day(DateTime value) {

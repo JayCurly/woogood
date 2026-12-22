@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app_controller.dart';
 import '../../data/daily_post_repository.dart';
 import '../../services/app_config.dart';
+import '../../services/forum_models.dart';
 import '../theme/app_spacing.dart';
 import 'feedback_page.dart';
 
@@ -33,6 +34,8 @@ class _PublisherAdminPageState extends State<PublisherAdminPage> {
   var _loaded = false;
   var _saving = false;
   var _forumTopicAuto = true;
+  var _externalAutoEnabled = true;
+  var _externalAutoTime = '06:30';
   final Set<String> _topicBusy = <String>{};
 
   @override
@@ -67,6 +70,8 @@ class _PublisherAdminPageState extends State<PublisherAdminPage> {
     _interactionBonus.text = '${config.interactionBonus}';
     _interactionDailyLimit.text = '${config.interactionDailyLimit}';
     _forumTopicAuto = config.forumTopicAuto;
+    _externalAutoEnabled = config.externalAutoEnabled;
+    _externalAutoTime = config.externalAutoTime;
   }
 
   @override
@@ -88,6 +93,41 @@ class _PublisherAdminPageState extends State<PublisherAdminPage> {
     return int.tryParse(controller.text.trim()) ?? fallback;
   }
 
+  Future<void> _pickExternalTime() async {
+    final parts = _externalAutoTime.split(':');
+    final initial = TimeOfDay(
+      hour: int.tryParse(parts.isNotEmpty ? parts[0] : '') ?? 6,
+      minute: int.tryParse(parts.length > 1 ? parts[1] : '') ?? 30,
+    );
+    final picked = await showTimePicker(context: context, initialTime: initial);
+    if (picked == null || !mounted) return;
+    final hh = picked.hour.toString().padLeft(2, '0');
+    final mm = picked.minute.toString().padLeft(2, '0');
+    setState(() => _externalAutoTime = '$hh:$mm');
+  }
+
+  String _autoStatusText() {
+    final config = widget.controller.appConfig;
+    final status = config.externalAutoLastStatus.trim();
+    if (status.isEmpty) return '还没有自动运行记录。';
+    String label = status;
+    if (status.startsWith('complete')) {
+      label = '已完成';
+    } else if (status.startsWith('partial')) {
+      label = '已生成部分，等待下次检查补全';
+    } else if (status.startsWith('waiting')) {
+      label = '等待补全';
+    } else if (status.startsWith('error')) {
+      label = '失败：${status.substring('error:'.length)}';
+    }
+    final at = config.externalAutoLastRunAt;
+    final time = at == null
+        ? ''
+        : ' · ${at.month.toString().padLeft(2, '0')}-${at.day.toString().padLeft(2, '0')} '
+              '${at.hour.toString().padLeft(2, '0')}:${at.minute.toString().padLeft(2, '0')}';
+    return '上次自动运行：${config.externalAutoLastDay}$time · $label';
+  }
+
   Future<void> _save() async {
     if (_saving) return;
     final config = AppConfig(
@@ -102,12 +142,15 @@ class _PublisherAdminPageState extends State<PublisherAdminPage> {
       interactionBonus: _read(_interactionBonus, 5).clamp(0, 100),
       interactionDailyLimit: _read(_interactionDailyLimit, 3).clamp(0, 20),
       forumTopicAuto: _forumTopicAuto,
+      externalAutoEnabled: _externalAutoEnabled,
+      externalAutoTime: _externalAutoTime,
     );
     setState(() => _saving = true);
     try {
       await widget.controller.saveAppConfig(config);
+      final fresh = await widget.controller.loadAppConfig();
       if (!mounted) return;
-      _fill(config);
+      _fill(fresh);
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('已保存，积分参数当天立即生效')),
       );
@@ -307,11 +350,33 @@ class _PublisherAdminPageState extends State<PublisherAdminPage> {
     if (_topicBusy.contains(day)) return;
     setState(() => _topicBusy.add(day));
     try {
-      final topic = await widget.controller.generateForumTopic(day);
+      final candidates = await widget.controller.generateForumTopic(day);
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('已生成：$topic')));
+      if (candidates.isEmpty) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('这次没生成出话题，稍后再试？')));
+        return;
+      }
+      final picked = await showDialog<ForumTopicCandidate>(
+        context: context,
+        builder: (dialogContext) => _TopicCandidatesDialog(
+          controller: widget.controller,
+          day: day,
+          initial: candidates,
+        ),
+      );
+      if (picked == null || !mounted) return;
+      await widget.controller.saveForumTopic(
+        day,
+        picked.topic,
+        topicZh: picked.topicZh,
+        category: picked.category,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('已保存话题：${picked.topic}')),
+      );
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(
@@ -453,6 +518,56 @@ class _PublisherAdminPageState extends State<PublisherAdminPage> {
                             onPressed: () => widget.controller
                                 .loadTodayActiveCount(),
                             icon: const Icon(Icons.refresh, size: 18),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.section),
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(AppSpacing.card),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('外刊自动发布', style: theme.textTheme.titleLarge),
+                          const SizedBox(height: 4),
+                          Text(
+                            '外刊由云端抓取外网新闻并生成，不需要电脑或手机本地 AI Key。'
+                            '到了设定时间且当天篇目未齐时，服务端每几分钟检查并自动补全；'
+                            '当天已齐不会重复发布。',
+                            style: theme.textTheme.bodySmall,
+                          ),
+                          SwitchListTile(
+                            contentPadding: EdgeInsets.zero,
+                            title: const Text('每天自动抓取并发布当天外刊'),
+                            subtitle: const Text('服务端定时任务，使用发布者云端 AI 额度'),
+                            value: _externalAutoEnabled,
+                            onChanged: (value) => setState(
+                              () => _externalAutoEnabled = value,
+                            ),
+                          ),
+                          ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: const Icon(Icons.schedule_outlined),
+                            title: const Text('每日抓取时间（北京时间）'),
+                            subtitle: Text(
+                              _externalAutoTime,
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                color: theme.colorScheme.primary,
+                              ),
+                            ),
+                            trailing: OutlinedButton(
+                              onPressed: _pickExternalTime,
+                              child: const Text('修改时间'),
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            '建议设在早间新闻更新之后（如 06:30）；当天尚未发布时改时间会按新时间执行。\n${_autoStatusText()}',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              height: 1.45,
+                            ),
                           ),
                         ],
                       ),
@@ -700,6 +815,156 @@ class _PublisherAdminPageState extends State<PublisherAdminPage> {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _TopicCandidatesDialog extends StatefulWidget {
+  const _TopicCandidatesDialog({
+    required this.controller,
+    required this.day,
+    required this.initial,
+  });
+
+  final AppController controller;
+  final String day;
+  final List<ForumTopicCandidate> initial;
+
+  @override
+  State<_TopicCandidatesDialog> createState() => _TopicCandidatesDialogState();
+}
+
+class _TopicCandidatesDialogState extends State<_TopicCandidatesDialog> {
+  late List<ForumTopicCandidate> _candidates = widget.initial;
+  var _busy = false;
+  String? _error;
+
+  Future<void> _refresh() async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final next = await widget.controller.generateForumTopic(
+        widget.day,
+        excludeTopics: [
+          for (final candidate in _candidates) candidate.topic,
+        ],
+      );
+      if (!mounted) return;
+      setState(() {
+        _candidates = next;
+        _busy = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = '$error';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return AlertDialog(
+      title: Text('选择 ${widget.day} 的话题'),
+      content: SizedBox(
+        width: 540,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                '每次生成 3 个不同类别的候选，已避开最近话题；选一个保存，不满意可以换一批。',
+                style: theme.textTheme.bodySmall,
+              ),
+              const SizedBox(height: 10),
+              for (final candidate in _candidates)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Card(
+                    margin: EdgeInsets.zero,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(14),
+                      onTap: _busy
+                          ? null
+                          : () => Navigator.of(context).pop(candidate),
+                      child: Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (candidate.category.isNotEmpty)
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: scheme.primary.withValues(alpha: 0.1),
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                child: Text(
+                                  candidate.category,
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    color: scheme.primary,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            const SizedBox(height: 6),
+                            Text(
+                              candidate.topic,
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                height: 1.35,
+                              ),
+                            ),
+                            if (candidate.topicZh.isNotEmpty) ...[
+                              const SizedBox(height: 4),
+                              Text(
+                                candidate.topicZh,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  height: 1.4,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              if (_error != null)
+                Text(
+                  _error!,
+                  style: TextStyle(color: scheme.error, fontSize: 12),
+                ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _busy ? null : () => Navigator.of(context).pop(),
+          child: const Text('取消'),
+        ),
+        OutlinedButton.icon(
+          onPressed: _busy ? null : _refresh,
+          icon: _busy
+              ? const SizedBox(
+                  width: 14,
+                  height: 14,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.refresh, size: 17),
+          label: Text(_busy ? '生成中…' : '换一批'),
+        ),
+      ],
     );
   }
 }

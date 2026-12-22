@@ -90,4 +90,47 @@ void main() {
     await controller.refresh();
     expect(controller.currentCard, isNotNull);
   });
+
+  test('固定计划点不认识需再认识两次，期间再点不认识会重置计数', () async {
+    final now = DateTime(2026, 12, 17, 20);
+    final controller = await _makeController(
+      clock: () => now,
+      words: ['abandon'],
+    );
+    final word = controller.currentCard!.word.word;
+    expect(controller.summary?.plannedWords, 1);
+
+    await controller.review(fsrs.Rating.again, durationMs: 1000);
+    expect(controller.currentCard?.word.word, word); // 还差 2 次认识
+    await controller.review(fsrs.Rating.good, durationMs: 1000);
+    expect(controller.currentCard?.word.word, word); // 还差 1 次认识
+    await controller.review(fsrs.Rating.again, durationMs: 1000);
+    expect(controller.currentCard?.word.word, word); // 重新计 2 次
+    await controller.review(fsrs.Rating.good, durationMs: 1000);
+    expect(controller.currentCard?.word.word, word);
+    await controller.review(fsrs.Rating.good, durationMs: 1000);
+    expect(controller.currentCard, isNull);
+    expect(controller.summary?.isWordPlanFinished, isTrue);
+  });
+
+  test('固定计划点模糊需再认识一次，且未通过的词会隔开其他词再出现', () async {
+    final now = DateTime(2026, 12, 17, 20);
+    final controller = await _makeController(
+      clock: () => now,
+      words: ['abandon', 'brisk', 'candid'],
+    );
+    final first = controller.currentCard!.word.word;
+    await controller.review(fsrs.Rating.hard, durationMs: 1000);
+    // 还有两个没见过的词，先出现它们，不立刻重复第一个词。
+    final second = controller.currentCard!.word.word;
+    expect(second, isNot(first));
+    await controller.review(fsrs.Rating.good, durationMs: 1000);
+    final third = controller.currentCard!.word.word;
+    expect(third, isNot(first));
+    expect(third, isNot(second));
+    await controller.review(fsrs.Rating.good, durationMs: 1000);
+    expect(controller.currentCard?.word.word, first); // 模糊过的词回来，需再认识一次
+    await controller.review(fsrs.Rating.good, durationMs: 1000);
+    expect(controller.currentCard, isNull);
+  });
 }

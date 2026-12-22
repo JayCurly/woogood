@@ -26,13 +26,15 @@ class ForumDraftStore {
         : 'forum_draft_edit_${scope}_$postId';
   }
 
-  static Future<ForumDraft?> load({
-    required String uid,
-    String? postId,
-  }) async {
+  static String _revisionKey(String uid, String postId) {
+    final scope = uid.trim().isEmpty ? 'guest' : uid.trim();
+    return 'forum_revision_${scope}_$postId';
+  }
+
+  static Future<ForumDraft?> _loadKey(String key) async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final raw = prefs.getString(_key(uid, postId));
+      final raw = prefs.getString(key);
       if (raw == null || raw.trim().isEmpty) return null;
       final decoded = jsonDecode(raw);
       if (decoded is! Map) return null;
@@ -46,15 +48,11 @@ class ForumDraftStore {
     }
   }
 
-  static Future<void> save({
-    required String uid,
-    String? postId,
-    required ForumDraft draft,
-  }) async {
+  static Future<void> _saveKey(String key, ForumDraft draft) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(
-        _key(uid, postId),
+        key,
         jsonEncode({
           'title': draft.title,
           'body': draft.body,
@@ -66,10 +64,41 @@ class ForumDraftStore {
     }
   }
 
-  static Future<void> clear({required String uid, String? postId}) async {
+  static Future<void> _clearKey(String key) async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.remove(_key(uid, postId));
+      await prefs.remove(key);
     } catch (_) {}
   }
+
+  static Future<ForumDraft?> load({
+    required String uid,
+    String? postId,
+  }) => _loadKey(_key(uid, postId));
+
+  static Future<void> save({
+    required String uid,
+    String? postId,
+    required ForumDraft draft,
+  }) => _saveKey(_key(uid, postId), draft);
+
+  static Future<void> clear({required String uid, String? postId}) =>
+      _clearKey(_key(uid, postId));
+
+  /// AI 修改稿单独保存，不覆盖用户普通编辑草稿。
+  static Future<ForumDraft?> loadRevision({
+    required String uid,
+    required String postId,
+  }) => _loadKey(_revisionKey(uid, postId));
+
+  static Future<void> saveRevision({
+    required String uid,
+    required String postId,
+    required ForumDraft draft,
+  }) => _saveKey(_revisionKey(uid, postId), draft);
+
+  static Future<void> clearRevision({
+    required String uid,
+    required String postId,
+  }) => _clearKey(_revisionKey(uid, postId));
 }

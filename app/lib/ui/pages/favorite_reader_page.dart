@@ -5,6 +5,8 @@ import '../../app_controller.dart';
 import '../../data/favorites_repository.dart';
 import '../../data/reading_repository.dart';
 import '../theme/app_spacing.dart';
+import '../widgets/lookupable_text.dart';
+import '../widgets/word_lookup_sheet.dart';
 
 /// 收藏内容全文页：文章、论坛帖子、写作素材、整套练习都按各自结构展示。
 class FavoriteReaderPage extends StatefulWidget {
@@ -97,7 +99,10 @@ class _FavoriteReaderPageState extends State<FavoriteReaderPage> {
               child: ListView(
                 padding: const EdgeInsets.all(AppSpacing.page),
                 children: [
-                  FavoriteSnapshotView(item: current),
+                  FavoriteSnapshotView(
+                    item: current,
+                    controller: controller,
+                  ),
                   if (current.note.isNotEmpty) ...[
                     const SizedBox(height: 16),
                     Card(
@@ -173,9 +178,14 @@ String favoritePlainText(FavoriteItem item) {
 
 /// 收藏快照的展示主体，用于收藏详情小窗和全文页。
 class FavoriteSnapshotView extends StatelessWidget {
-  const FavoriteSnapshotView({super.key, required this.item});
+  const FavoriteSnapshotView({
+    super.key,
+    required this.item,
+    this.controller,
+  });
 
   final FavoriteItem item;
+  final AppController? controller;
 
   @override
   Widget build(BuildContext context) {
@@ -187,7 +197,7 @@ class FavoriteSnapshotView extends StatelessWidget {
       return _WritingFavoriteView(item: item);
     }
     if (source == 'forum') {
-      return _ForumFavoriteView(item: item);
+      return _ForumFavoriteView(item: item, controller: controller);
     }
     if (source == 'external' || source == 'reading') {
       return _ArticleFavoriteView(item: item);
@@ -354,9 +364,10 @@ class _ArticleFavoriteViewState extends State<_ArticleFavoriteView> {
 }
 
 class _ForumFavoriteView extends StatefulWidget {
-  const _ForumFavoriteView({required this.item});
+  const _ForumFavoriteView({required this.item, this.controller});
 
   final FavoriteItem item;
+  final AppController? controller;
 
   @override
   State<_ForumFavoriteView> createState() => _ForumFavoriteViewState();
@@ -365,6 +376,17 @@ class _ForumFavoriteView extends StatefulWidget {
 class _ForumFavoriteViewState extends State<_ForumFavoriteView> {
   var _translationExpanded = true;
   var _feedbackExpanded = true;
+
+  Future<void> _lookupWord(String word) async {
+    final controller = widget.controller;
+    if (controller == null) return;
+    await showWordLookupSheet(
+      context: context,
+      controller: controller,
+      word: word,
+      sourceTitle: widget.item.title,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -403,9 +425,10 @@ class _ForumFavoriteViewState extends State<_ForumFavoriteView> {
           ),
         ],
         const SizedBox(height: 16),
-        SelectableText(
-          data.body,
+        LookupableText(
+          text: data.body,
           style: theme.textTheme.bodyLarge?.copyWith(height: 1.75),
+          onLookup: widget.controller == null ? null : _lookupWord,
         ),
         if (data.postTranslation.isNotEmpty) ...[
           const SizedBox(height: 12),
@@ -452,7 +475,10 @@ class _ForumFavoriteViewState extends State<_ForumFavoriteView> {
           ),
           const SizedBox(height: 8),
           for (final comment in data.comments)
-            _FavoriteCommentCard(comment: comment),
+            _FavoriteCommentCard(
+              comment: comment,
+              onLookup: widget.controller == null ? null : _lookupWord,
+            ),
         ],
       ],
     );
@@ -602,9 +628,10 @@ class _ForumSnapshotData {
 }
 
 class _FavoriteCommentCard extends StatelessWidget {
-  const _FavoriteCommentCard({required this.comment});
+  const _FavoriteCommentCard({required this.comment, this.onLookup});
 
   final _ForumSnapshotComment comment;
+  final Future<void> Function(String word)? onLookup;
 
   @override
   Widget build(BuildContext context) {
@@ -653,9 +680,10 @@ class _FavoriteCommentCard extends StatelessWidget {
             ),
             const SizedBox(height: 2),
           ],
-          SelectableText(
-            comment.body,
+          LookupableText(
+            text: comment.body,
             style: theme.textTheme.bodyMedium?.copyWith(height: 1.5),
+            onLookup: onLookup,
           ),
           if (comment.translation.isNotEmpty) ...[
             const SizedBox(height: 6),

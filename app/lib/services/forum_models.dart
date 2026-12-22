@@ -107,17 +107,44 @@ class ForumDailyTopic {
     required this.day,
     required this.topic,
     this.topicZh = '',
+    this.category = '',
   });
 
   final String day;
   final String topic;
   final String topicZh;
+  final String category;
 
   factory ForumDailyTopic.fromMap(Map<String, dynamic> row) {
     return ForumDailyTopic(
       day: (row['day'] ?? '').toString(),
       topic: (row['topic'] ?? '').toString(),
       topicZh: (row['topic_zh'] ?? '').toString(),
+      category: (row['category'] ?? '').toString().trim(),
+    );
+  }
+}
+
+class ForumTopicCandidate {
+  const ForumTopicCandidate({
+    required this.topic,
+    required this.topicZh,
+    this.category = '',
+  });
+
+  final String topic;
+  final String topicZh;
+  final String category;
+
+  bool get isEmpty => topic.trim().isEmpty;
+
+  factory ForumTopicCandidate.fromMap(Map<String, dynamic> row) {
+    return ForumTopicCandidate(
+      topic: (row['en'] ?? row['topic'] ?? '').toString().trim(),
+      topicZh: (row['zh'] ?? row['topicZh'] ?? row['topic_zh'] ?? '')
+          .toString()
+          .trim(),
+      category: (row['category'] ?? '').toString().trim(),
     );
   }
 }

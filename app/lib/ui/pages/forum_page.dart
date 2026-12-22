@@ -8,6 +8,8 @@ import '../../services/forum_comment_sort.dart';
 import '../../services/forum_draft_store.dart';
 import '../../services/forum_models.dart';
 import '../theme/app_spacing.dart';
+import '../widgets/lookupable_text.dart';
+import '../widgets/word_lookup_sheet.dart';
 import 'favorite_reader_page.dart';
 import 'forum_editor_page.dart';
 import 'forum_notifications_page.dart';
@@ -1060,6 +1062,15 @@ class _ForumPostDetailPageState extends State<ForumPostDetailPage> {
   List<ForumComment> get _sortedComments =>
       sortForumComments(_comments, _commentOrder);
 
+  Future<void> _lookupWord(String word) async {
+    await showWordLookupSheet(
+      context: context,
+      controller: widget.controller,
+      word: word,
+      sourceTitle: _post.title,
+    );
+  }
+
   bool get _isOwner =>
       widget.controller.signedIn &&
       widget.controller.accountEmail == AppController.ownerEmail;
@@ -1283,15 +1294,18 @@ class _ForumPostDetailPageState extends State<ForumPostDetailPage> {
     }
     if (_requestingRevision || _requestingFeedback) return;
     final uid = widget.controller.accountUserId ?? '';
-    final draft = await ForumDraftStore.load(uid: uid, postId: _post.id);
+    final existingRevision = await ForumDraftStore.loadRevision(
+      uid: uid,
+      postId: _post.id,
+    );
     if (!mounted) return;
-    if (draft != null && !draft.isEmpty) {
+    if (existingRevision != null && !existingRevision.isEmpty) {
       final confirmed = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('已有未提交草稿'),
+          title: const Text('已有未保存的 AI 修改稿'),
           content: const Text(
-            '按建议生成修改稿并进入编辑页后，会替换这份草稿；原帖在你点保存前不会改变。',
+            '重新生成会替换上一份 AI 修改稿；原帖和普通编辑草稿不会受影响。',
           ),
           actions: [
             TextButton(
@@ -1687,9 +1701,10 @@ class _ForumPostDetailPageState extends State<ForumPostDetailPage> {
                     ),
                   ],
                   const SizedBox(height: 16),
-                  SelectableText(
-                    _post.body,
+                  LookupableText(
+                    text: _post.body,
                     style: theme.textTheme.bodyLarge?.copyWith(height: 1.7),
+                    onLookup: _lookupWord,
                   ),
                   if (_translatingPost) ...[
                     const SizedBox(height: 10),
@@ -1933,6 +1948,7 @@ class _ForumPostDetailPageState extends State<ForumPostDetailPage> {
                         onReply: () => _startReply(comment),
                         onTranslate: () => _translateComment(comment),
                         onDelete: () => _deleteComment(comment),
+                        onLookup: _lookupWord,
                       ),
                   const SizedBox(height: 8),
                   if (!controller.signedIn)
@@ -1988,7 +2004,7 @@ class _ForumPostDetailPageState extends State<ForumPostDetailPage> {
                             focusNode: _commentFocus,
                             minLines: 1,
                             maxLines: 4,
-                            maxLength: 500,
+                            maxLength: 1000,
                             decoration: InputDecoration(
                               hintText: _replyTarget == null
                                   ? '写评论…'
@@ -2026,6 +2042,7 @@ class _CommentCard extends StatelessWidget {
     required this.onReply,
     required this.onTranslate,
     required this.onDelete,
+    required this.onLookup,
   });
 
   final ForumComment comment;
@@ -2036,6 +2053,7 @@ class _CommentCard extends StatelessWidget {
   final VoidCallback onReply;
   final VoidCallback onTranslate;
   final VoidCallback onDelete;
+  final Future<void> Function(String word) onLookup;
 
   @override
   Widget build(BuildContext context) {
@@ -2066,9 +2084,10 @@ class _CommentCard extends StatelessWidget {
             ),
           ],
           const SizedBox(height: 4),
-          SelectableText(
-            comment.body,
+          LookupableText(
+            text: comment.body,
             style: theme.textTheme.bodyMedium?.copyWith(height: 1.5),
+            onLookup: onLookup,
           ),
           if (comment.translation.isNotEmpty) ...[
             const SizedBox(height: 6),
