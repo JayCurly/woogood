@@ -123,7 +123,12 @@
 - 迁移 22（`supabase-migration-22-forum-notifications-replies.sql`）：`forum_comments` 增加 `reply_to_id`（`on delete set null`）与 `reply_to_nickname`；新增 `forum_notifications`（收件人只读/标记已读，触发器写入点赞帖子、评论帖子、回复评论、点赞评论通知；取消点赞/删帖删评论级联清理；`forum_cleanup` 清理 90 天前消息；注销账号清理相关消息）。
 - `free-generate` v20：`forum_review` 长帖建议提示词限制挑 3–6 处、输出上限 3000 tokens、等待上限 120 秒（格式不变）。
 - `free-generate` v21：新增 `forum_revise` 动作，按已有 `forum_feedback` 生成 JSON 修改稿 `{title, body}`（不直接改帖子；非发布者 2 积分，失败退回）；客户端在编辑页确认保存后才通过 `forum_update_post()` 更新原帖并清空旧译文/旧建议。
-- 云迁移 9–22：`supabase-migration-9-daily-content.sql`、`-10-credits.sql`、`-11-soft-delete.sql`、`-12-article-level.sql`、`-13-admin-config.sql`、`-14-feedback.sql`、`-15-vocab.sql`、`-16-forum.sql`、`-17-forum-v2.sql`、`-18-nickname-unique.sql`、`-19-forum-topic.sql`、`-20-forum-topics-rewards.sql`、`-21-external-dedupe-topic-translations.sql`、`-22-forum-notifications-replies.sql`。
+- `free-generate` v22：话题生成改为 30 个类别池 + 最近 30 天历史排除 + 相似度过滤 + 一次 3 个候选（`forum_topic_generate` 返回候选供发布者选择；`forum_daily_topic` 自动选第一个）；`forum_revise` 正文上限同步为 3000。
+- `forum-topic-auto` v4：与 `free-generate` 相同的话题类别/历史去重/候选逻辑，自动选第一个写入并保存 `category`。
+- 迁移 23（`supabase-migration-23-forum-limits-topic-categories-external-auto.sql`）：`forum_update_post()` 正文上限改为 3000；`forum_daily_topics` 增加 `category`；`app_config` 增加 `external_auto_enabled`（默认 true）、`external_auto_time`（默认 `06:30`，北京时间）、`external_auto_last_day/status/run_at`；`app_secrets` 增加 `external_cron_token`；创建每 5 分钟检查一次的 `external-posts-auto` pg_cron 任务调用 `external-publish`。
+- `news-feed` v9：除发布者登录外，允许服务端 `external-publish` 使用 service_role 内部调用；保持原有多源抓取和排除参数。
+- `external-publish` v1：服务端外刊生成函数（verify_jwt=false，使用发布者 JWT 或 `x-cron-token` 鉴权）。支持 `fill`（服务端补全今天/昨天/明天缺少篇目，使用云端 `app_secrets` AI 配置和 `news-feed` 抓取，写 `daily_posts`）、`regenerate`（替换指定篇目）、`cron`（到设定北京时间且当天未齐时自动补全，每次时间预算约 105 秒，可跨多次检查续完）。客户端手动发布/重新生成不再依赖本机 AI Key。
+- 云迁移 9–23：`supabase-migration-9-daily-content.sql`、`-10-credits.sql`、`-11-soft-delete.sql`、`-12-article-level.sql`、`-13-admin-config.sql`、`-14-feedback.sql`、`-15-vocab.sql`、`-16-forum.sql`、`-17-forum-v2.sql`、`-18-nickname-unique.sql`、`-19-forum-topic.sql`、`-20-forum-topics-rewards.sql`、`-21-external-dedupe-topic-translations.sql`、`-22-forum-notifications-replies.sql`、`-23-forum-limits-topic-categories-external-auto.sql`。
 - `app_config` 在迁移 14 增加 `feedback_bonus`（默认 5，0 表示关闭反馈奖励）。
 
 ## 同步规则

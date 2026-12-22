@@ -5,15 +5,15 @@
 
 ## 当前版本
 
-- 源码版本：`1.5.2+49`（正式版：包含 1.5.2 全部测试版功能，另微调「故」主题胶囊颜色）
+- 源码版本：`1.5.3-beta.1+50`（测试版：回声查词、AI 修改稿原帖切换、固定计划通过规则、正文 3000 字、话题 3 候选去重、外刊服务端自动发布与抓取时间设置）
 - 当前最新（Latest）：<https://github.com/JayCurly/woogood/releases/tag/v1.5.2>
   （正式版，arm64 25.77 MB / armeabi-v7a 23.85 MB，versionCode 2049 / 1049）
-- 当前测试版：<https://github.com/JayCurly/woogood/releases/tag/v1.5.2-beta.3>
-  （Pre-release，arm64 25.77 MB / armeabi-v7a 23.85 MB，versionCode 2048 / 1048）
-- 上一正式版：`v1.5.1`；上一测试版：`1.5.2-beta.3+48`
-- Windows：已构建 `app/build/windows/x64/runner/Release/Wengu.exe`（1.5.2）
-- Edge Function：`free-generate` v21、`news-feed` v8、`forum-topic-auto` v3
-- 云端迁移：13 `admin-config`、14 `feedback`、15 `vocab`、16 `forum`、17 `forum-v2`、18 `nickname-unique`、19 `forum-topic`、20 `forum-topics-rewards`、21 `external-dedupe-topic-translations`、22 `forum-notifications-replies` 已执行；本地 schemaVersion 19
+- 当前测试版：<https://github.com/JayCurly/woogood/releases/tag/v1.5.3-beta.1>
+  （Pre-release，arm64 25.71 MB / armeabi-v7a 23.78 MB，versionCode 2050 / 1050）
+- 上一正式版：`v1.5.2`；上一测试版：`1.5.2-beta.3+48`
+- Windows：已构建 `app/build/windows/x64/runner/Release/Wengu.exe`（1.5.3-beta.1）
+- Edge Function：`free-generate` v22、`forum-topic-auto` v4、`news-feed` v9、`external-publish` v1
+- 云端迁移：13–22 已执行，新增 23 `forum-limits-topic-categories-external-auto` 已执行；本地 schemaVersion 19
 - 签名：发布密钥 `CN=Wengu, OU=Personal, O=Wengu, L=Beijing, ST=Beijing, C=CN`
 - GitHub 仓库：<https://github.com/JayCurly/woogood>（已推送，`main` 跟踪 `origin/main`）
 
@@ -64,6 +64,7 @@
 25. [ ] 真机验证 1.5.2-beta.2：温主题 B4 新形象（向下弯眼线 + 腮红 + w 微笑）在开屏与复习完成页显示；开屏脸下方品牌字标 `温故 · WooGood` 与动画；评论区「最早在前 / 最新在前」切换并记住（默认最早在前）；AI 写作建议下方「按建议生成修改稿」（2 积分、失败退回、已有草稿提示替换、编辑页确认保存、取消不改原帖）。
 26. [ ] 真机验证 1.5.2-beta.3：收藏帖子「今日话题」在标题下方、AI 译文和 AI 写作建议可点击折叠/展开且默认展开、复制文本顺序同步；开屏中部「主题脸 + 主题强调色胶囊 + 每日名言」、底部品牌签名 `温故 · WooGood` 布局与出现动画，四套主题颜色与深色背景可读性。
 27. [ ] 真机验证 1.5.2 正式版：确认「故」主题胶囊与底部署名中间点改用更亮的砖红（`#A63F35`，与嘴部 `#B4453A` 同色系），温仍为琥珀色；检查应用内更新从 `v1.5.1` / `1.5.2-beta.3` 升到 `1.5.2` 正常。
+28. [ ] 真机验证 1.5.3-beta.1：回声帖子/评论和收藏帖子可选中单个英文单词查词（含发音/收藏/AI 查词）；AI 修改稿与普通草稿分开，编辑页可切换「原帖 / AI 修改稿」；固定计划点不认识需再点 2 次认识、模糊需再点 1 次认识、期间点不认识重置；帖子 3000 字、评论 1000 字；话题生成 3 个不同类别候选并可换一批；外刊由云端发布（手机无需本地 Key），发布者管理可设置每日自动抓取时间并看到运行状态。
 
 ## 已知问题与限制
 
@@ -80,6 +81,18 @@
 - **多设备同步冲突（暂缓）**：同步是「先推后拉、后写覆盖」，且只在启动/切回前台/每 10 分钟同步；多设备交叉复习同一批词可能互相覆盖进度，手机 61 / 电脑 52 的情况已复现，用户决定先不管；以后改为拉取优先、按 `updated_at` 合并并进入练习页同步。
 
 ## 最近会话记录
+
+### 2026-12-22（1.5.3-beta.1：回声查词、AI 修改稿切换、固定计划通过规则、字数上限、话题去重候选、服务端外刊自动发布）
+
+- 回声查词：新增 `LookupableText`（选中单个英文单词弹「查词 / 复制」浮条）和共用 `word_lookup_sheet.dart`（音标、释义、发音、收藏/加入复习、AI 补词）；接入帖子正文、评论正文、收藏快照的帖子与评论；收藏快照通过 `FavoriteSnapshotView(controller:)` 传入控制器。
+- AI 修改稿与普通草稿分离：`ForumDraftStore` 增加 `loadRevision/saveRevision/clearRevision`（独立 key `forum_revision_<uid>_<postId>`）；编辑页新增「原帖 / AI 修改稿」分段切换，切换时分别保存两份草稿，进入编辑页默认原帖并可切到未保存的 AI 修改稿，保存/清空草稿时两份一起清除；详情页生成前若已有 AI 修改稿提示替换，不再覆盖普通草稿。
+- 固定每日计划通过规则：`StudyRepository._fixedPlanProgress` 用当天评价记录模拟「还需认识次数」（初始 1；认识 -1；模糊设为 1；不认识重置为 2；减到 0 才通过）；`_fixedPlanQueue` 保留原名单与「背词顺序」首次排序，未通过词按「没见过优先、见过的按上次时间从早到晚」重排，至少隔开其他词再出现；FSRS 长期排期与目标记忆保持率仍两模式通用。新增 2 个 fixed_plan 测试覆盖不认识两次/重置、模糊一次/间隔重排。
+- 字数上限：帖子正文 3000、评论 1000、标题保持 60；更新客户端编辑器/校验、`free-generate` 修改稿提示词与截断、迁移 23 的 `forum_update_post()`。
+- 每日话题：`free-generate` v22 与 `forum-topic-auto` v4 改为 30 个类别池 + 最近 30 天历史禁用 + 最近 7 天类别避开 + 服务端相似度过滤 + 每次 3 个不同类别候选；发布者管理手动生成弹窗展示候选可点选或「换一批」，自动生成选第一个并保存 `category`；旧版 App 调 `forum_topic_generate` 不带 `candidatesOnly` 时保持自动选一个保存的兼容行为。
+- 外刊服务端发布：新增 Edge Function `external-publish`（verify_jwt=false，发布者 JWT 或 `x-cron-token` 鉴权），移植服务端抓取/改写/事实自查/去重/关键字段；支持手动 `fill`（今天/昨天/明天）、`regenerate`、`cron`；`news-feed` v9 允许 service_role 内部调用；迁移 23 增加 `app_config.external_auto_enabled/external_auto_time/last_*`、`app_secrets.external_cron_token`，创建每 5 分钟检查的 `external-posts-auto` pg_cron 任务；客户端 `publishMissingExternalPosts`/`regenerateExternalPost` 改调服务端循环补全，不再要求手机本地 AI Key；发布者管理增加自动发布开关、每日抓取时间选择（默认 06:30 北京时间）与上次运行状态；外刊发布弹窗去掉“建议在电脑上发布”。
+- 验证：`flutter analyze` 通过；`flutter test -j 1` 67 项全过（新增固定计划 2 项、草稿分离/话题候选 2 项、配置解析断言）；APK split arm64 26,955,739 bytes（25.71 MB，versionCode 2050）/ armeabi-v7a 24,930,845 bytes（23.78 MB，versionCode 1050）；Windows release 构建完成。
+- 云端部署与实测：迁移 23 已执行；`free-generate` v22、`forum-topic-auto` v4、`news-feed` v9、`external-publish` v1 已部署。实测 `forum_topic_generate`（2026-12-30，candidatesOnly）约 6.3 秒返回 3 个不同类别候选（宠物动物 / 天气与季节 / 人际关系）；`forum_update_post` 空帖探测返回 `not_allowed`；`external-publish` 未登录 401、无 token cron 401；替换 `news_count=6` 后 owner 调 `fill` 约 32 秒生成 1 篇新文章并成功写入（DW 来源），随后删除测试文章并恢复配置；带正确 `x-cron-token` 调 `cron` 返回 `skipped: already_complete`，确认定时任务与鉴权链路正常；测试数据和配置均已恢复。
+- 发布 Pre-release `v1.5.3-beta.1`（Latest 仍为 `v1.5.2`）。
 
 ### 2026-12-17（v1.5.2 正式版：beta.3 晋升稳定版 + 故主题胶囊颜色微调）
 
