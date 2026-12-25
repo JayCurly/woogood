@@ -1312,8 +1312,7 @@ class _ForumPostDetailPageState extends State<ForumPostDetailPage> {
           kind: FavoriteKind.sentence,
           refId: 'forum-suggestion:${_post.id}:${fingerprint.toRadixString(16)}',
           title: line,
-          subtitle: '回声 · AI 写作建议',
-          content: line,
+          content: '',
           extra: {'source': 'forum_suggestion', 'postId': _post.id},
         ),
       );

@@ -94,7 +94,7 @@
   - 新增 AI 初始稿基准（`ForumDraftStore` 的 `loadRevisionBase/saveRevisionBase/clearRevisionBase`），原帖基准为线上最后一次保存内容；编辑页顶部按当前标签显示「恢复原帖 / 恢复 AI 初始稿」，确认后只重置当前标签并保留另一标签。
   - 重新生成 AI 修改稿会覆盖 AI 当前稿和初始基准；保存/清空草稿会清理普通草稿、AI 当前稿、AI 初始基准和图片草稿。
 - 编辑页随手查词：AppBar 新增「查词」按钮，打开底部查词面板，可搜索离线 ECDICT 英文/中文、朗读、插入正文光标处、收藏、加入复习；`showWordLookupSheet` 也补充直接「加入复习」按钮。
-- 学习闭环：详情页 AI 写作建议提取「3. 更好的写法」候选 sentence，显示为 ActionChip 可一键收藏到「收藏 → 句子」。
+- 学习闭环：详情页 AI 写作建议提取「3. 更好的写法」候选句子，显示为 ActionChip 可一键收藏到「收藏 → 句子」，只保存句子本身、不额外显示来源。
 - AI 用量可见：`free-generate` v23 新增 `publisher_usage`（仅发布者），返回今日消耗/发放/计费账号数、全局每日上限与剩余额度、近 7 天按天统计；发布者管理新增「AI 用量与免费积分」卡片与刷新按钮。
 - 单词页与查词输入框：去掉 `WordHubPage` 外层横向拖动切栏目，仅通过顶部分段按钮切换；`DictionaryLookupPage` 及编辑页查词面板输入框改为 `isDense:false` + 合适的垂直内边距，修复手机端输入文字显示不全。
 - 自动检查：新增 `.github/workflows/ci.yml`，push/PR 自动运行 `flutter pub get`、`flutter analyze`、`flutter test -j 1`。
