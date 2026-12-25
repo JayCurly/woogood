@@ -1,19 +1,19 @@
 # 项目状态
 
-> 最后更新：2026-12-17
+> 最后更新：2026-12-25
 > 新会话开始先读这一页，结束把进展写回这里。
 
 ## 当前版本
 
-- 源码版本：`1.5.3-beta.1+50`（测试版：回声查词、AI 修改稿原帖切换、固定计划通过规则、正文 3000 字、话题 3 候选去重、外刊服务端自动发布与抓取时间设置）
+- 源码版本：`1.5.3-beta.2+51`（测试版：帖子照片最多 3 张、编辑页切换与恢复初始稿、编辑页查词、AI 用量统计、单词页取消横滑、查词输入框修复）
 - 当前最新（Latest）：<https://github.com/JayCurly/woogood/releases/tag/v1.5.2>
   （正式版，arm64 25.77 MB / armeabi-v7a 23.85 MB，versionCode 2049 / 1049）
-- 当前测试版：<https://github.com/JayCurly/woogood/releases/tag/v1.5.3-beta.1>
-  （Pre-release，arm64 25.71 MB / armeabi-v7a 23.78 MB，versionCode 2050 / 1050）
-- 上一正式版：`v1.5.2`；上一测试版：`1.5.2-beta.3+48`
-- Windows：已构建 `app/build/windows/x64/runner/Release/Wengu.exe`（1.5.3-beta.1）
-- Edge Function：`free-generate` v22、`forum-topic-auto` v4、`news-feed` v9、`external-publish` v1
-- 云端迁移：13–22 已执行，新增 23 `forum-limits-topic-categories-external-auto` 已执行；本地 schemaVersion 19
+- 当前测试版：<https://github.com/JayCurly/woogood/releases/tag/v1.5.3-beta.2>
+  （Pre-release，arm64 27.04 MB / armeabi-v7a 25.48 MB，versionCode 2051 / 1051）
+- 上一正式版：`v1.5.2`；上一测试版：`1.5.3-beta.1+50`
+- Windows：已构建 `app/build/windows/x64/runner/Release/Wengu.exe`（1.5.3-beta.2）
+- Edge Function：`free-generate` v23、`forum-topic-auto` v4、`news-feed` v9、`external-publish` v1、`forum-images-cleanup` v1
+- 云端迁移：13–23 已执行，新增 24 `forum-images` 已执行；本地 schemaVersion 19
 - 签名：发布密钥 `CN=Wengu, OU=Personal, O=Wengu, L=Beijing, ST=Beijing, C=CN`
 - GitHub 仓库：<https://github.com/JayCurly/woogood>（已推送，`main` 跟踪 `origin/main`）
 
@@ -65,6 +65,7 @@
 26. [ ] 真机验证 1.5.2-beta.3：收藏帖子「今日话题」在标题下方、AI 译文和 AI 写作建议可点击折叠/展开且默认展开、复制文本顺序同步；开屏中部「主题脸 + 主题强调色胶囊 + 每日名言」、底部品牌签名 `温故 · WooGood` 布局与出现动画，四套主题颜色与深色背景可读性。
 27. [ ] 真机验证 1.5.2 正式版：确认「故」主题胶囊与底部署名中间点改用更亮的砖红（`#A63F35`，与嘴部 `#B4453A` 同色系），温仍为琥珀色；检查应用内更新从 `v1.5.1` / `1.5.2-beta.3` 升到 `1.5.2` 正常。
 28. [ ] 真机验证 1.5.3-beta.1：回声帖子/评论和收藏帖子可选中单个英文单词查词（含发音/收藏/AI 查词）；AI 修改稿与普通草稿分开，编辑页可切换「原帖 / AI 修改稿」；固定计划点不认识需再点 2 次认识、模糊需再点 1 次认识、期间点不认识重置；帖子 3000 字、评论 1000 字；话题生成 3 个不同类别候选并可换一批；外刊由云端发布（手机无需本地 Key），发布者管理可设置每日自动抓取时间并看到运行状态。
+29. [ ] 真机验证 1.5.3-beta.2：回声发帖最多 3 张照片（选图压缩/上传/预览/删除/编辑切换不丢/收藏显示/删帖或旧帖清理后自动隐藏失效图）；编辑页「原帖 / AI 修改稿」切换不丢改动且两边都能恢复初始；编辑页查词按钮可搜索、插入正文、收藏/加入复习；单词页不能横滑切换且查词输入框文字完整；AI 写作建议提取「更好的写法」一键收藏；发布者管理显示 AI 用量与近 7 天统计；GitHub Actions 自动检查运行正常。
 
 ## 已知问题与限制
 
@@ -81,6 +82,25 @@
 - **多设备同步冲突（暂缓）**：同步是「先推后拉、后写覆盖」，且只在启动/切回前台/每 10 分钟同步；多设备交叉复习同一批词可能互相覆盖进度，手机 61 / 电脑 52 的情况已复现，用户决定先不管；以后改为拉取优先、按 `updated_at` 合并并进入练习页同步。
 
 ## 最近会话记录
+
+### 2026-12-25（1.5.3-beta.2：帖子照片、编辑页切换/恢复初始、编辑页查词、AI 用量、单词页交互修复）
+
+- 帖子照片（每帖最多 3 张）：
+  - 迁移 24 给 `forum_posts` 增加 `images jsonb` 与最多 3 张约束；`forum_update_post` 增加第 4 个默认 `p_images` 参数（旧 3 参数传 null 保留原图片，超 3 张报 `invalid_images`）；新建 Supabase Storage 公开桶 `forum-images`（5MB、JPEG/PNG/WebP）及用户目录 RLS（发布者可删任意图片）；每日 03:00 pg_cron 调 `forum-images-cleanup` 清理未被帖子引用的孤儿图片。
+  - 客户端新增 `ForumImage` 模型、`ForumImageService`（Android 用 image_picker、Windows 用 file_picker，长边 1600px / JPEG 82%，必要时 68% 压到 900KB 内；上传到 `<uid>/<uuid>.jpg`）和 `ForumImageGrid`（三宫格/单图缩略 + 全屏缩放查看，加载失败自动隐藏不显示裂图）。
+  - 编辑页支持 3 张照片预览和删除，图片列表独立保存本地草稿；删帖、编辑移除旧图后清理 Storage 文件；`ForumImageService.removePaths` 失败/未删的由孤儿清理任务兜底。自己帖子自动进收藏时快照保存图片路径/宽高，评论区不带图。
+- 编辑页修复与恢复初始：
+  - 修复切换标签时 controller 监听器在旧 `_tab` 下覆盖快照、`await` 保存导致竞态的问题；现在 `_switchTab` 同步捕获当前标签内容/光标、异步保存后立即切换目标快照，并保留每个标签的光标位置；切换/退出不再丢改动。
+  - 新增 AI 初始稿基准（`ForumDraftStore` 的 `loadRevisionBase/saveRevisionBase/clearRevisionBase`），原帖基准为线上最后一次保存内容；编辑页顶部按当前标签显示「恢复原帖 / 恢复 AI 初始稿」，确认后只重置当前标签并保留另一标签。
+  - 重新生成 AI 修改稿会覆盖 AI 当前稿和初始基准；保存/清空草稿会清理普通草稿、AI 当前稿、AI 初始基准和图片草稿。
+- 编辑页随手查词：AppBar 新增「查词」按钮，打开底部查词面板，可搜索离线 ECDICT 英文/中文、朗读、插入正文光标处、收藏、加入复习；`showWordLookupSheet` 也补充直接「加入复习」按钮。
+- 学习闭环：详情页 AI 写作建议提取「3. 更好的写法」候选 sentence，显示为 ActionChip 可一键收藏到「收藏 → 句子」。
+- AI 用量可见：`free-generate` v23 新增 `publisher_usage`（仅发布者），返回今日消耗/发放/计费账号数、全局每日上限与剩余额度、近 7 天按天统计；发布者管理新增「AI 用量与免费积分」卡片与刷新按钮。
+- 单词页与查词输入框：去掉 `WordHubPage` 外层横向拖动切栏目，仅通过顶部分段按钮切换；`DictionaryLookupPage` 及编辑页查词面板输入框改为 `isDense:false` + 合适的垂直内边距，修复手机端输入文字显示不全。
+- 自动检查：新增 `.github/workflows/ci.yml`，push/PR 自动运行 `flutter pub get`、`flutter analyze`、`flutter test -j 1`。
+- 验证：`flutter analyze` 通过；`flutter test -j 1` 69 项全过（新增 AI 初始基准/图片草稿、AI 写作建议提取与图片字段解析测试）；APK split arm64 28,349,876 bytes（27.04 MB，versionCode 2051）/ armeabi-v7a 26,718,198 bytes（25.48 MB，versionCode 1051）；Windows release 构建完成。新增依赖 `image_picker`、`image`，APK 仍低于 30 MB。
+- 云端部署与实测：迁移 24 已执行；`free-generate` v23、`forum-images-cleanup` v1 已部署，`forum-images-cleanup` 每日 03:00 的 pg_cron 任务（`0 19 * * *` UTC）已确认启用，`forum-images` 公开桶与三条 Storage 策略已确认。实测 `publisher_usage` 返回今日消耗 8 / 发放 148 / 计费账号 4 / 全局上限 300 / 剩余 292；上传测试图到 `forum-images/<uid>/...jpg` 成功且公开读取 200；带 `images` 插入测试帖成功；`forum_update_post` 传 4 参数清空图片成功，传 4 张图片返回 `invalid_images`；旧 3 参数调用成功且保留原图片；上传未引用测试图后清理函数返回 `scanned:1, referenced:0, removed:0`（1 小时内不删）；测试帖与测试图均已删除；空桶返回 `scanned:0, removed:0`。
+- 发布 Pre-release `v1.5.3-beta.2`（Latest 仍为 `v1.5.2`）。
 
 ### 2026-12-22（1.5.3-beta.1：回声查词、AI 修改稿切换、固定计划通过规则、字数上限、话题去重候选、服务端外刊自动发布）
 

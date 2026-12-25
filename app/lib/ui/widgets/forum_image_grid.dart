@@ -5,21 +5,34 @@ import 'package:material_ui/material_ui.dart';
 import '../../services/forum_models.dart';
 
 /// 帖子照片三宫格/单图缩略展示，点击可全屏查看并缩放。
-class ForumImageGrid extends StatelessWidget {
+/// 加载失败的图片（例如原帖清理后失效的收藏快照）会自动隐藏，不显示裂图。
+class ForumImageGrid extends StatefulWidget {
   const ForumImageGrid({super.key, required this.images, this.maxWidth = 460});
 
   final List<ForumImage> images;
   final double maxWidth;
 
   @override
+  State<ForumImageGrid> createState() => _ForumImageGridState();
+}
+
+class _ForumImageGridState extends State<ForumImageGrid> {
+  final _failedPaths = <String>{};
+
+  void _markFailed(String path) {
+    if (!mounted || _failedPaths.contains(path)) return;
+    setState(() => _failedPaths.add(path));
+  }
+
+  @override
   Widget build(BuildContext context) {
     final valid = [
-      for (final image in images)
-        if (!image.isEmpty) image,
+      for (final image in widget.images)
+        if (!image.isEmpty && !_failedPaths.contains(image.path)) image,
     ];
     if (valid.isEmpty) return const SizedBox.shrink();
     return ConstrainedBox(
-      constraints: BoxConstraints(maxWidth: maxWidth),
+      constraints: BoxConstraints(maxWidth: widget.maxWidth),
       child: LayoutBuilder(
         builder: (context, constraints) {
           final count = valid.length;
@@ -35,9 +48,11 @@ class ForumImageGrid extends StatelessWidget {
             children: [
               for (var index = 0; index < count; index++)
                 _Thumb(
+                  key: ValueKey(valid[index].path),
                   image: valid[index],
                   width: tileWidth,
                   height: tileHeight,
+                  onFailed: () => _markFailed(valid[index].path),
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(
                       builder: (_) => _ForumImageViewerPage(
@@ -57,15 +72,18 @@ class ForumImageGrid extends StatelessWidget {
 
 class _Thumb extends StatelessWidget {
   const _Thumb({
+    super.key,
     required this.image,
     required this.width,
     required this.height,
+    required this.onFailed,
     required this.onTap,
   });
 
   final ForumImage image;
   final double width;
   final double height;
+  final VoidCallback onFailed;
   final VoidCallback onTap;
 
   @override
@@ -85,13 +103,10 @@ class _Thumb extends StatelessWidget {
             height: height,
             fit: BoxFit.cover,
             cacheWidth: (width * 2).round(),
-            errorBuilder: (_, _, _) => Center(
-              child: Icon(
-                Icons.broken_image_outlined,
-                size: 22,
-                color: scheme.onSurfaceVariant.withValues(alpha: 0.6),
-              ),
-            ),
+            errorBuilder: (_, _, _) {
+              WidgetsBinding.instance.addPostFrameCallback((_) => onFailed());
+              return const SizedBox.shrink();
+            },
           ),
         ),
       ),

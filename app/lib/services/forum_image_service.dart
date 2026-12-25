@@ -139,7 +139,7 @@ class ForumImageService {
       await CloudConfig.initializeClient();
       await CloudConfig.client.storage.from(bucket).remove(list);
     } catch (error) {
-      debugPrint('删除外刊/论坛照片失败：$error');
+      debugPrint('删除论坛照片失败：$error');
     }
   }
 }

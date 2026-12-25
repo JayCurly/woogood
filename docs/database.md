@@ -128,7 +128,10 @@
 - 迁移 23（`supabase-migration-23-forum-limits-topic-categories-external-auto.sql`）：`forum_update_post()` 正文上限改为 3000；`forum_daily_topics` 增加 `category`；`app_config` 增加 `external_auto_enabled`（默认 true）、`external_auto_time`（默认 `06:30`，北京时间）、`external_auto_last_day/status/run_at`；`app_secrets` 增加 `external_cron_token`；创建每 5 分钟检查一次的 `external-posts-auto` pg_cron 任务调用 `external-publish`。
 - `news-feed` v9：除发布者登录外，允许服务端 `external-publish` 使用 service_role 内部调用；保持原有多源抓取和排除参数。
 - `external-publish` v1：服务端外刊生成函数（verify_jwt=false，使用发布者 JWT 或 `x-cron-token` 鉴权）。支持 `fill`（服务端补全今天/昨天/明天缺少篇目，使用云端 `app_secrets` AI 配置和 `news-feed` 抓取，写 `daily_posts`）、`regenerate`（替换指定篇目）、`cron`（到设定北京时间且当天未齐时自动补全，每次时间预算约 105 秒，可跨多次检查续完）。客户端手动发布/重新生成不再依赖本机 AI Key。
-- 云迁移 9–23：`supabase-migration-9-daily-content.sql`、`-10-credits.sql`、`-11-soft-delete.sql`、`-12-article-level.sql`、`-13-admin-config.sql`、`-14-feedback.sql`、`-15-vocab.sql`、`-16-forum.sql`、`-17-forum-v2.sql`、`-18-nickname-unique.sql`、`-19-forum-topic.sql`、`-20-forum-topics-rewards.sql`、`-21-external-dedupe-topic-translations.sql`、`-22-forum-notifications-replies.sql`、`-23-forum-limits-topic-categories-external-auto.sql`。
+- `free-generate` v23：新增仅发布者可见的 `publisher_usage`，读取 `free_credits` 统计今日消耗/发放/计费账号数、全局每日上限和剩余额度及近 7 天用量。
+- 迁移 24（`supabase-migration-24-forum-images.sql`）：`forum_posts` 增加 `images jsonb`（最多 3 张，约束 `forum_posts_images_limit`）；`forum_update_post(uuid,text,text,jsonb default null)` 同步保存图片列表；创建 Storage 公开桶 `forum-images`（5 MB，JPEG/PNG/WebP）及用户目录 RLS（发布者可删任意图片）；每天北京时间 03:00 的 pg_cron 任务调用 `forum-images-cleanup` 清理未引用孤儿图片。
+- `forum-images-cleanup` v1：verify_jwt=false，发布者 JWT 或 `x-cron-token` 鉴权；递归列出 `forum-images`，对比 `forum_posts.images` 引用路径，删除超过 1 小时的孤儿图片。
+- 云迁移 9–24：`supabase-migration-9-daily-content.sql`、`-10-credits.sql`、`-11-soft-delete.sql`、`-12-article-level.sql`、`-13-admin-config.sql`、`-14-feedback.sql`、`-15-vocab.sql`、`-16-forum.sql`、`-17-forum-v2.sql`、`-18-nickname-unique.sql`、`-19-forum-topic.sql`、`-20-forum-topics-rewards.sql`、`-21-external-dedupe-topic-translations.sql`、`-22-forum-notifications-replies.sql`、`-23-forum-limits-topic-categories-external-auto.sql`、`-24-forum-images.sql`。
 - `app_config` 在迁移 14 增加 `feedback_bonus`（默认 5，0 表示关闭反馈奖励）。
 
 ## 同步规则

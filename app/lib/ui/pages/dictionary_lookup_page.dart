@@ -37,6 +37,7 @@ class _DictionaryLookupPageState extends State<DictionaryLookupPage> {
   void _onChanged(String value) {
     setState(() {});
     _debounce?.cancel();
+    _requestId += 1;
     _debounce = Timer(
       const Duration(milliseconds: 250),
       () => _search(value),
@@ -178,9 +179,9 @@ class _DictionaryLookupPageState extends State<DictionaryLookupPage> {
                       : IconButton(
                           tooltip: '清空',
                           onPressed: () {
+                            _debounce?.cancel();
                             _query.clear();
                             _search('');
-                            setState(() {});
                           },
                           icon: const Icon(Icons.clear),
                         ),

@@ -1302,11 +1302,15 @@ class _ForumPostDetailPageState extends State<ForumPostDetailPage> {
   }
 
   Future<void> _favoriteWritingSuggestion(String line) async {
+    final fingerprint = line.codeUnits.fold<int>(
+      17,
+      (hash, unit) => (hash * 31 + unit) & 0x7fffffff,
+    );
     try {
       final added = await widget.controller.toggleFavorite(
         FavoriteDraft(
           kind: FavoriteKind.sentence,
-          refId: 'forum-suggestion:${_post.id}:${line.hashCode}',
+          refId: 'forum-suggestion:${_post.id}:${fingerprint.toRadixString(16)}',
           title: line,
           subtitle: '回声 · AI 写作建议',
           content: line,

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app_controller.dart';
+import '../../core/word_text.dart';
 import '../../data/dictionary_repository.dart';
 
 /// 弹出离线词典查词面板；用户点收藏后自动调用 controller.collectWord。
@@ -270,8 +271,9 @@ class _DictionaryHelperSheetState extends State<_DictionaryHelperSheet> {
   List<DictionaryEntry> _results = const [];
   var _loading = false;
   var _searched = false;
+  var _requestId = 0;
   String? _error;
-  final Set<String> _favorited = <String>{};
+  final Set<String> _inReview = <String>{};
 
   @override
   void dispose() {
@@ -283,15 +285,18 @@ class _DictionaryHelperSheetState extends State<_DictionaryHelperSheet> {
   void _onChanged(String value) {
     setState(() {});
     _debounce?.cancel();
+    _requestId += 1;
     _debounce = Timer(const Duration(milliseconds: 250), () => _search(value));
   }
 
   Future<void> _search(String raw) async {
     final query = raw.trim();
+    final request = ++_requestId;
     if (query.isEmpty) {
       if (!mounted) return;
       setState(() {
         _results = const [];
+        _inReview.clear();
         _loading = false;
         _searched = false;
         _error = null;
@@ -304,14 +309,23 @@ class _DictionaryHelperSheetState extends State<_DictionaryHelperSheet> {
     });
     try {
       final results = await widget.controller.searchDictionary(query);
-      if (!mounted) return;
+      final inReview = <String>{};
+      for (final entry in results) {
+        if (await widget.controller.isWordInLibrary(entry.word)) {
+          inReview.add(normalizeWord(entry.word));
+        }
+      }
+      if (!mounted || request != _requestId) return;
       setState(() {
         _results = results;
+        _inReview
+          ..clear()
+          ..addAll(inReview);
         _loading = false;
         _searched = true;
       });
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || request != _requestId) return;
       setState(() {
         _loading = false;
         _searched = true;
@@ -324,13 +338,7 @@ class _DictionaryHelperSheetState extends State<_DictionaryHelperSheet> {
     try {
       final added = await widget.controller.toggleDictionaryWordFavorite(entry);
       if (!mounted) return;
-      setState(() {
-        if (added) {
-          _favorited.add(entry.word);
-        } else {
-          _favorited.remove(entry.word);
-        }
-      });
+      setState(() {});
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(added ? '已收藏到单词收藏夹' : '已取消收藏'),
@@ -355,6 +363,7 @@ class _DictionaryHelperSheetState extends State<_DictionaryHelperSheet> {
         );
         return;
       }
+      setState(() => _inReview.add(normalizeWord(entry.word)));
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('已加入复习队列：${word.word}')),
       );
@@ -413,9 +422,9 @@ class _DictionaryHelperSheetState extends State<_DictionaryHelperSheet> {
                           : IconButton(
                               tooltip: '清空',
                               onPressed: () {
+                                _debounce?.cancel();
                                 _query.clear();
                                 _search('');
-                                setState(() {});
                               },
                               icon: const Icon(Icons.clear),
                             ),
@@ -454,7 +463,12 @@ class _DictionaryHelperSheetState extends State<_DictionaryHelperSheet> {
                     separatorBuilder: (_, _) => const SizedBox(height: 8),
                     itemBuilder: (context, index) {
                       final entry = _results[index];
-                      final favorited = _favorited.contains(entry.word);
+                      final favorited = widget.controller.isWordFavorited(
+                        entry.word,
+                      );
+                      final inReview = _inReview.contains(
+                        normalizeWord(entry.word),
+                      );
                       return Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
@@ -530,8 +544,10 @@ class _DictionaryHelperSheetState extends State<_DictionaryHelperSheet> {
                                   child: Text(favorited ? '已收藏' : '收藏'),
                                 ),
                                 TextButton(
-                                  onPressed: () => _addToReview(entry),
-                                  child: const Text('加入复习'),
+                                  onPressed: inReview
+                                      ? null
+                                      : () => _addToReview(entry),
+                                  child: Text(inReview ? '已在词库' : '加入复习'),
                                 ),
                               ],
                             ),

@@ -1083,8 +1083,8 @@ class _EditorPhotoTile extends StatelessWidget {
                 cacheWidth: 240,
                 errorBuilder: (_, _, _) => Center(
                   child: Icon(
-                    Icons.broken_image_outlined,
-                    color: scheme.onSurfaceVariant.withValues(alpha: 0.6),
+                    Icons.image_outlined,
+                    color: scheme.onSurfaceVariant.withValues(alpha: 0.5),
                   ),
                 ),
               ),
