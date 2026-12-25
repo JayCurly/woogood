@@ -162,11 +162,16 @@ class _DictionaryLookupPageState extends State<DictionaryLookupPage> {
               child: TextField(
                 controller: _query,
                 textInputAction: TextInputAction.search,
+                textAlignVertical: TextAlignVertical.center,
                 onChanged: _onChanged,
                 onSubmitted: _search,
                 decoration: InputDecoration(
                   hintText: '查词：输入英文单词、前缀或中文意思',
-                  isDense: true,
+                  isDense: false,
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 14,
+                  ),
                   prefixIcon: const Icon(Icons.search, size: 20),
                   suffixIcon: _query.text.isEmpty
                       ? null

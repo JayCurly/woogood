@@ -1154,6 +1154,54 @@ Deno.serve(async (req) => {
     }
   }
 
+  if (action === "publisher_usage") {
+    if (!isPublisher) {
+      return reply({ error: "只有发布者可以查看 AI 用量。" }, 403);
+    }
+    const startDate = new Date(`${day}T00:00:00Z`);
+    startDate.setUTCDate(startDate.getUTCDate() - 6);
+    const startDay = startDate.toISOString().slice(0, 10);
+    const { data: rows, error: usageError } = await admin
+      .from("free_credits")
+      .select("day, user_id, granted, used")
+      .gte("day", startDay)
+      .lte("day", day);
+    if (usageError) {
+      return reply({ error: usageError.message, code: "internal" }, 500);
+    }
+    const byDay = new Map<string, { used: number; granted: number; users: number }>();
+    let usedToday = 0;
+    let grantedToday = 0;
+    let activeToday = 0;
+    for (const row of Array.isArray(rows) ? rows : []) {
+      const rowDay = String(row?.day ?? "");
+      const used = Math.max(0, Number(row?.used) || 0);
+      const granted = Math.max(0, Number(row?.granted) || 0);
+      const entry = byDay.get(rowDay) ?? { used: 0, granted: 0, users: 0 };
+      entry.used += used;
+      entry.granted += granted;
+      entry.users += 1;
+      byDay.set(rowDay, entry);
+      if (rowDay === day) {
+        usedToday += used;
+        grantedToday += granted;
+        activeToday += 1;
+      }
+    }
+    const days = Array.from(byDay.entries())
+      .sort((a, b) => a[0].localeCompare(b[0]))
+      .map(([date, value]) => ({ day: date, ...value }));
+    return reply({
+      day,
+      usedToday,
+      grantedToday,
+      activeToday,
+      globalCap: creditConfig.globalCap,
+      remainingCap: Math.max(creditConfig.globalCap - usedToday, 0),
+      days,
+    });
+  }
+
   if (action === "forum_revise") {
     const postId = String(body.postId ?? "").trim();
     if (!postId) {

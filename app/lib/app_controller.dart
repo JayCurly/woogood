@@ -31,6 +31,7 @@ import 'services/display_preferences.dart';
 import 'services/exam_level.dart';
 import 'services/favorite_word_preferences.dart';
 import 'services/feedback_models.dart';
+import 'services/forum_image_service.dart';
 import 'services/forum_models.dart';
 import 'services/free_credits.dart';
 import 'services/nav_preferences.dart';
@@ -263,6 +264,28 @@ class AppController extends ChangeNotifier {
 
   /// 获取今日论坛话题：登录用户请求服务端按发布者 AI 额度生成/读取缓存；
   /// 游客或生成失败时读取 app_config 里的公共缓存（不调用 AI）。
+  Map<String, dynamic> _publisherAiUsage = const {};
+  Map<String, dynamic> get publisherAiUsage => _publisherAiUsage;
+
+  Future<void> loadPublisherAiUsage() async {
+    if (accountEmail != ownerEmail) return;
+    try {
+      await CloudConfig.initializeClient();
+      final response = await CloudConfig.client.functions.invoke(
+        'free-generate',
+        body: {'action': 'publisher_usage'},
+      );
+      final data = response.data;
+      if (data is Map) {
+        if (data['error'] != null) return;
+        _publisherAiUsage = Map<String, dynamic>.from(data);
+        notifyListeners();
+      }
+    } catch (error) {
+      debugPrint('读取 AI 用量失败：$error');
+    }
+  }
+
   Future<void> loadForumDailyTopic({bool force = false}) async {
     if (!CloudConfig.isConfigured) return;
     final today = _chinaDayKey();
@@ -718,6 +741,7 @@ class AppController extends ChangeNotifier {
     required String body,
     String topic = '',
     String topicZh = '',
+    List<ForumImage> images = const [],
   }) async {
     if (!signedIn) throw GenerationException('登录后才能发帖。');
     final t = title.trim();
@@ -726,6 +750,13 @@ class AppController extends ChangeNotifier {
     if (t.length > 60) throw GenerationException('标题控制在 60 字以内。');
     if (b.isEmpty) throw GenerationException('正文不能为空。');
     if (b.length > 3000) throw GenerationException('正文控制在 3000 字以内。');
+    final cleanImages = [
+      for (final image in images)
+        if (!image.isEmpty) image,
+    ];
+    if (cleanImages.length > ForumImageService.maxImages) {
+      throw GenerationException('每帖最多上传 3 张照片。');
+    }
     final uid = accountUserId;
     if (uid == null) throw GenerationException('登录状态失效，请重新登录。');
     final nickname = await loadForumNickname();
@@ -744,6 +775,7 @@ class AppController extends ChangeNotifier {
           'title': t,
           'body': b,
           'month': month,
+          'images': [for (final image in cleanImages) image.toMap()],
           if (topicText.isNotEmpty) ...{
             'topic_day': _chinaDayKey(),
             'topic_text': topicText,
@@ -786,6 +818,7 @@ class AppController extends ChangeNotifier {
         if (post.topicTranslation.trim().isNotEmpty)
           'topicTranslation': post.topicTranslation.trim(),
         if (trimmedFeedback.isNotEmpty) 'feedback': trimmedFeedback,
+        'images': [for (final image in post.images) image.toMap()],
         'comments': [
           for (final comment in comments)
             {
@@ -854,6 +887,7 @@ class AppController extends ChangeNotifier {
     required ForumPost post,
     required String title,
     required String body,
+    List<ForumImage> images = const [],
   }) async {
     if (!signedIn) throw GenerationException('登录后才能编辑帖子。');
     final uid = accountUserId;
@@ -866,10 +900,22 @@ class AppController extends ChangeNotifier {
     if (t.length > 60) throw GenerationException('标题控制在 60 字以内。');
     if (b.isEmpty) throw GenerationException('正文不能为空。');
     if (b.length > 3000) throw GenerationException('正文控制在 3000 字以内。');
+    final cleanImages = [
+      for (final image in images)
+        if (!image.isEmpty) image,
+    ];
+    if (cleanImages.length > ForumImageService.maxImages) {
+      throw GenerationException('每帖最多上传 3 张照片。');
+    }
     await CloudConfig.initializeClient();
     final result = await CloudConfig.client.rpc(
       'forum_update_post',
-      params: {'p_post_id': post.id, 'p_title': t, 'p_body': b},
+      params: {
+        'p_post_id': post.id,
+        'p_title': t,
+        'p_body': b,
+        'p_images': [for (final image in cleanImages) image.toMap()],
+      },
     );
     final updatedAt =
         DateTime.tryParse((result ?? '').toString())?.toLocal() ??
@@ -878,6 +924,7 @@ class AppController extends ChangeNotifier {
       title: t,
       body: b,
       translation: '',
+      images: cleanImages,
       updatedAt: updatedAt,
     );
     // 收藏快照由详情页拿到当前评论后一起更新，避免丢失评论快照。
@@ -885,10 +932,33 @@ class AppController extends ChangeNotifier {
     return updated;
   }
 
-  Future<void> deleteForumPost(String id) async {
+  Future<void> deleteForumPost(
+    String id, {
+    List<ForumImage> images = const [],
+  }) async {
     await CloudConfig.initializeClient();
     await CloudConfig.client.from('forum_posts').delete().eq('id', id);
+    await ForumImageService.removePaths([for (final image in images) image.path]);
   }
+
+  Future<List<ForumImage>> pickAndUploadForumImages({
+    required int remaining,
+  }) async {
+    if (!signedIn) throw GenerationException('登录后才能上传照片。');
+    final uid = accountUserId;
+    if (uid == null) throw GenerationException('登录状态失效，请重新登录。');
+    try {
+      return await ForumImageService.pickAndUpload(
+        uid: uid,
+        remaining: remaining,
+      );
+    } catch (error) {
+      throw GenerationException('$error');
+    }
+  }
+
+  Future<void> deleteForumImagePaths(Iterable<String> paths) =>
+      ForumImageService.removePaths(paths);
 
   Future<List<ForumComment>> loadForumComments(String postId) async {
     await CloudConfig.initializeClient();

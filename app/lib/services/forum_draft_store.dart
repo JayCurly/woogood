@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'forum_models.dart';
+
 /// 发帖/编辑帖子的本地草稿。
 class ForumDraft {
   const ForumDraft({
@@ -29,6 +31,18 @@ class ForumDraftStore {
   static String _revisionKey(String uid, String postId) {
     final scope = uid.trim().isEmpty ? 'guest' : uid.trim();
     return 'forum_revision_${scope}_$postId';
+  }
+
+  static String _revisionBaseKey(String uid, String postId) {
+    final scope = uid.trim().isEmpty ? 'guest' : uid.trim();
+    return 'forum_revision_base_${scope}_$postId';
+  }
+
+  static String _imagesKey(String uid, String? postId) {
+    final scope = uid.trim().isEmpty ? 'guest' : uid.trim();
+    return postId == null || postId.isEmpty
+        ? 'forum_images_new_$scope'
+        : 'forum_images_edit_${scope}_$postId';
   }
 
   static Future<ForumDraft?> _loadKey(String key) async {
@@ -101,4 +115,68 @@ class ForumDraftStore {
     required String uid,
     required String postId,
   }) => _clearKey(_revisionKey(uid, postId));
+
+  /// AI 初始稿基准（刚生成时的原始修改稿），不受 AI 标签内手动编辑影响。
+  static Future<ForumDraft?> loadRevisionBase({
+    required String uid,
+    required String postId,
+  }) => _loadKey(_revisionBaseKey(uid, postId));
+
+  static Future<void> saveRevisionBase({
+    required String uid,
+    required String postId,
+    required ForumDraft draft,
+  }) => _saveKey(_revisionBaseKey(uid, postId), draft);
+
+  static Future<void> clearRevisionBase({
+    required String uid,
+    required String postId,
+  }) => _clearKey(_revisionBaseKey(uid, postId));
+
+  /// 编辑中的图片列表草稿；null 表示没有图片草稿（使用原帖图片）。
+  static Future<List<ForumImage>?> loadImages({
+    required String uid,
+    String? postId,
+  }) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_imagesKey(uid, postId));
+      if (raw == null || raw.trim().isEmpty) return null;
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map || decoded['images'] is! List) return null;
+      final images = <ForumImage>[];
+      for (final item in decoded['images'] as List) {
+        if (item is! Map) continue;
+        final image = ForumImage.fromMap(Map<String, dynamic>.from(item));
+        if (!image.isEmpty) images.add(image);
+      }
+      return images;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<void> saveImages({
+    required String uid,
+    String? postId,
+    required List<ForumImage> images,
+  }) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        _imagesKey(uid, postId),
+        jsonEncode({
+          'images': [
+            for (final image in images)
+              if (!image.isEmpty) image.toMap(),
+          ],
+        }),
+      );
+    } catch (_) {}
+  }
+
+  static Future<void> clearImages({
+    required String uid,
+    String? postId,
+  }) => _clearKey(_imagesKey(uid, postId));
 }

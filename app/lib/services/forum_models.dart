@@ -1,3 +1,75 @@
+import 'cloud_config.dart';
+
+/// 从 AI 写作建议里提取「3. 更好的写法」部分的候选句子，供一键收藏。
+List<String> extractBetterWritingLines(String feedback) {
+  final lines = feedback.split(RegExp(r'\r?\n'));
+  var inside = false;
+  final result = <String>[];
+  for (final raw in lines) {
+    final line = raw.trim();
+    if (line.isEmpty) continue;
+    final isPart3 = RegExp(r'^(?:3[.、．]|三[、.．])\s*更好的写法').hasMatch(line);
+    final isPart4 = RegExp(r'^(?:4[.、．]|四[、.．])\s*总评').hasMatch(line);
+    if (isPart3) {
+      inside = true;
+      continue;
+    }
+    if (inside && isPart4) break;
+    if (!inside) continue;
+    var cleaned = line
+        .replaceFirst(RegExp(r'^[-*•·\d]+[.、．)）:：\s]*'), '')
+        .replaceFirst(RegExp(r'^(?:改写|版本|示例|更好的写法)\s*\d*\s*[:：]\s*'), '')
+        .trim();
+    if (cleaned.length < 6) continue;
+    if (cleaned.startsWith('```')) continue;
+    result.add(cleaned);
+    if (result.length >= 4) break;
+  }
+  return result;
+}
+
+/// 论坛帖子图片：保存 Storage 路径和宽高，展示时拼公开地址。
+class ForumImage {
+  const ForumImage({
+    required this.path,
+    this.width = 0,
+    this.height = 0,
+  });
+
+  final String path;
+  final int width;
+  final int height;
+
+  bool get isEmpty => path.trim().isEmpty;
+
+  String get url {
+    final base = (CloudConfig.url ?? CloudConfig.defaultUrl).replaceAll(
+      RegExp(r'/+$'),
+      '',
+    );
+    final encoded = path
+        .split('/')
+        .where((part) => part.isNotEmpty)
+        .map(Uri.encodeComponent)
+        .join('/');
+    return '$base/storage/v1/object/public/forum-images/$encoded';
+  }
+
+  factory ForumImage.fromMap(Map<String, dynamic> row) {
+    return ForumImage(
+      path: (row['path'] ?? '').toString().trim(),
+      width: (row['width'] as num?)?.toInt() ?? 0,
+      height: (row['height'] as num?)?.toInt() ?? 0,
+    );
+  }
+
+  Map<String, dynamic> toMap() => {
+    'path': path,
+    'width': width,
+    'height': height,
+  };
+}
+
 class ForumPost {
   const ForumPost({
     required this.id,
@@ -14,6 +86,7 @@ class ForumPost {
     this.topic = '',
     this.topicTranslation = '',
     this.translation = '',
+    this.images = const [],
     this.likeCount = 0,
     this.commentCount = 0,
     this.likedByMe = false,
@@ -32,6 +105,7 @@ class ForumPost {
   final String topic;
   final String topicTranslation;
   final String translation;
+  final List<ForumImage> images;
   final DateTime createdAt;
   final int likeCount;
   final int commentCount;
@@ -40,6 +114,15 @@ class ForumPost {
   bool get edited => updatedAt != null;
 
   factory ForumPost.fromMap(Map<String, dynamic> row) {
+    final images = <ForumImage>[];
+    final rawImages = row['images'];
+    if (rawImages is List) {
+      for (final raw in rawImages) {
+        if (raw is! Map) continue;
+        final image = ForumImage.fromMap(Map<String, dynamic>.from(raw));
+        if (!image.isEmpty) images.add(image);
+      }
+    }
     return ForumPost(
       id: (row['id'] ?? '').toString(),
       userId: (row['user_id'] ?? '').toString(),
@@ -58,6 +141,7 @@ class ForumPost {
       topic: (row['topic_text'] ?? '').toString(),
       topicTranslation: (row['topic_translation'] ?? '').toString(),
       translation: (row['translation'] ?? '').toString(),
+      images: images,
       createdAt:
           DateTime.tryParse((row['created_at'] ?? '').toString())?.toLocal() ??
           DateTime.now(),
@@ -75,6 +159,7 @@ class ForumPost {
     String? topicDay,
     String? topic,
     String? topicTranslation,
+    List<ForumImage>? images,
     int? likeCount,
     int? commentCount,
     bool? likedByMe,
@@ -94,6 +179,7 @@ class ForumPost {
       topic: topic ?? this.topic,
       topicTranslation: topicTranslation ?? this.topicTranslation,
       translation: translation ?? this.translation,
+      images: images ?? this.images,
       createdAt: createdAt,
       likeCount: likeCount ?? this.likeCount,
       commentCount: commentCount ?? this.commentCount,

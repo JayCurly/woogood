@@ -4,7 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../app_controller.dart';
 import '../../data/favorites_repository.dart';
 import '../../data/reading_repository.dart';
+import '../../services/forum_models.dart';
 import '../theme/app_spacing.dart';
+import '../widgets/forum_image_grid.dart';
 import '../widgets/lookupable_text.dart';
 import '../widgets/word_lookup_sheet.dart';
 
@@ -430,6 +432,10 @@ class _ForumFavoriteViewState extends State<_ForumFavoriteView> {
           style: theme.textTheme.bodyLarge?.copyWith(height: 1.75),
           onLookup: widget.controller == null ? null : _lookupWord,
         ),
+        if (data.images.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          ForumImageGrid(images: data.images),
+        ],
         if (data.postTranslation.isNotEmpty) ...[
           const SizedBox(height: 12),
           _CollapsibleFavoriteCard(
@@ -568,6 +574,7 @@ class _ForumSnapshotData {
     required this.comments,
     this.topic = '',
     this.topicTranslation = '',
+    this.images = const [],
   });
 
   final String body;
@@ -576,6 +583,7 @@ class _ForumSnapshotData {
   final List<_ForumSnapshotComment> comments;
   final String topic;
   final String topicTranslation;
+  final List<ForumImage> images;
 
   factory _ForumSnapshotData.fromItem(FavoriteItem item) {
     final extra = item.extra;
@@ -597,6 +605,15 @@ class _ForumSnapshotData {
     }
     final comments = <_ForumSnapshotComment>[];
     final rawComments = extra['comments'];
+    final images = <ForumImage>[];
+    final rawImages = extra['images'];
+    if (rawImages is List) {
+      for (final raw in rawImages) {
+        if (raw is! Map) continue;
+        final image = ForumImage.fromMap(Map<String, dynamic>.from(raw));
+        if (!image.isEmpty) images.add(image);
+      }
+    }
     if (rawComments is List) {
       for (final raw in rawComments) {
         if (raw is! Map) continue;
@@ -623,6 +640,7 @@ class _ForumSnapshotData {
       comments: comments,
       topic: (extra['topic'] ?? '').toString().trim(),
       topicTranslation: (extra['topicTranslation'] ?? '').toString().trim(),
+      images: images,
     );
   }
 }
@@ -717,6 +735,9 @@ String _forumPlainText(FavoriteItem item) {
     buffer.write('\n\n');
   }
   buffer.write(data.body);
+  if (data.images.isNotEmpty) {
+    buffer.write('\n\n[图片 ${data.images.length} 张]');
+  }
   if (data.postTranslation.isNotEmpty) {
     buffer.write('\n\nAI 译文：\n${data.postTranslation}');
   }

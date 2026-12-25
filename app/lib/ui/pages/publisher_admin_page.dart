@@ -52,6 +52,7 @@ class _PublisherAdminPageState extends State<PublisherAdminPage> {
       await widget.controller.refreshExternalPosts();
       await widget.controller.loadTodayActiveCount();
       await widget.controller.loadPublisherForumTopics();
+      await widget.controller.loadPublisherAiUsage();
     } catch (_) {
       // 离线时继续用本机配置和缓存。
     }
@@ -530,6 +531,99 @@ class _PublisherAdminPageState extends State<PublisherAdminPage> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
+                          Text('AI 用量与免费积分', style: theme.textTheme.titleLarge),
+                          const SizedBox(height: 4),
+                          Text(
+                            '按免费积分统计今日与近 7 天消耗；发布者自己不计入积分额度，'
+                            '外部 AI 用量以云端服务商账单为准。',
+                            style: theme.textTheme.bodySmall,
+                          ),
+                          const SizedBox(height: 10),
+                          if (widget.controller.publisherAiUsage.isEmpty)
+                            Text(
+                              '暂无用量数据（点下方刷新或稍后再试）。',
+                              style: theme.textTheme.bodySmall,
+                            )
+                          else
+                            Builder(
+                              builder: (context) {
+                                final usage = widget.controller.publisherAiUsage;
+                                int number(String key) =>
+                                    (usage[key] as num?)?.toInt() ?? 0;
+                                final used = number('usedToday');
+                                final cap = number('globalCap');
+                                final remaining = number('remainingCap');
+                                final active = number('activeToday');
+                                final rawDays = usage['days'];
+                                final dayLines = <String>[];
+                                if (rawDays is List) {
+                                  for (final raw in rawDays) {
+                                    if (raw is! Map) continue;
+                                    final day = (raw['day'] ?? '').toString();
+                                    final dayUsed =
+                                        (raw['used'] as num?)?.toInt() ?? 0;
+                                    final dayUsers =
+                                        (raw['users'] as num?)?.toInt() ?? 0;
+                                    if (day.isNotEmpty) {
+                                      dayLines.add('$day：$dayUsed 分 / $dayUsers 人');
+                                    }
+                                  }
+                                }
+                                return Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Wrap(
+                                      spacing: 18,
+                                      runSpacing: 8,
+                                      children: [
+                                        _UsageMetric(
+                                          label: '今日已消耗',
+                                          value: '$used 分',
+                                        ),
+                                        _UsageMetric(
+                                          label: '全局每日上限',
+                                          value: '$cap 分',
+                                        ),
+                                        _UsageMetric(
+                                          label: '今日剩余额度',
+                                          value: '$remaining 分',
+                                        ),
+                                        _UsageMetric(
+                                          label: '今日计费账号',
+                                          value: '$active 人',
+                                        ),
+                                      ],
+                                    ),
+                                    if (dayLines.isNotEmpty) ...[
+                                      const SizedBox(height: 10),
+                                      Text(
+                                        '近 7 天：${dayLines.join('　')}',
+                                        style: theme.textTheme.bodySmall
+                                            ?.copyWith(height: 1.5),
+                                      ),
+                                    ],
+                                    const SizedBox(height: 10),
+                                    OutlinedButton.icon(
+                                      onPressed: () =>
+                                          widget.controller.loadPublisherAiUsage(),
+                                      icon: const Icon(Icons.refresh, size: 16),
+                                      label: const Text('刷新用量'),
+                                    ),
+                                  ],
+                                );
+                              },
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.section),
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(AppSpacing.card),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
                           Text('外刊自动发布', style: theme.textTheme.titleLarge),
                           const SizedBox(height: 4),
                           Text(
@@ -815,6 +909,33 @@ class _PublisherAdminPageState extends State<PublisherAdminPage> {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _UsageMetric extends StatelessWidget {
+  const _UsageMetric({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(label, style: theme.textTheme.bodySmall),
+        const SizedBox(height: 2),
+        Text(
+          value,
+          style: theme.textTheme.titleSmall?.copyWith(
+            color: theme.colorScheme.primary,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ],
     );
   }
 }

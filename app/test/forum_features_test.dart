@@ -74,6 +74,81 @@ void main() {
     );
   });
 
+  test('AI 初始稿基准与图片草稿分开保存', () async {
+    await ForumDraftStore.saveRevisionBase(
+      uid: 'user-a',
+      postId: 'post-1',
+      draft: const ForumDraft(title: 'AI base', body: 'AI original'),
+    );
+    await ForumDraftStore.saveRevision(
+      uid: 'user-a',
+      postId: 'post-1',
+      draft: const ForumDraft(title: 'AI edited', body: 'AI edited body'),
+    );
+    expect(
+      (await ForumDraftStore.loadRevisionBase(uid: 'user-a', postId: 'post-1'))
+          ?.title,
+      'AI base',
+    );
+    expect(
+      (await ForumDraftStore.loadRevision(uid: 'user-a', postId: 'post-1'))
+          ?.title,
+      'AI edited',
+    );
+    final images = [
+      const ForumImage(path: 'uid/a.jpg', width: 800, height: 600),
+      const ForumImage(path: 'uid/b.jpg', width: 600, height: 800),
+    ];
+    await ForumDraftStore.saveImages(
+      uid: 'user-a',
+      postId: 'post-1',
+      images: images,
+    );
+    final restored = await ForumDraftStore.loadImages(
+      uid: 'user-a',
+      postId: 'post-1',
+    );
+    expect(restored?.map((image) => image.path).toList(), [
+      'uid/a.jpg',
+      'uid/b.jpg',
+    ]);
+    await ForumDraftStore.clearImages(uid: 'user-a', postId: 'post-1');
+    expect(
+      await ForumDraftStore.loadImages(uid: 'user-a', postId: 'post-1'),
+      isNull,
+    );
+  });
+
+  test('从 AI 写作建议提取更好的写法，并解析图片字段', () {
+    final lines = extractBetterWritingLines(
+      '1. 语法/拼写错误：无\n'
+      '2. 用词与表达：注意搭配\n'
+      '3. 更好的写法：\n'
+      '- I really enjoy reading news every morning.\n'
+      '- Slowing down helps us notice what matters.\n'
+      '4. 总评：继续加油。',
+    );
+    expect(lines, [
+      'I really enjoy reading news every morning.',
+      'Slowing down helps us notice what matters.',
+    ]);
+    final post = ForumPost.fromMap({
+      'id': 'p1',
+      'user_id': 'u1',
+      'nickname': 'Sunny4827',
+      'title': 'Title',
+      'body': 'Body',
+      'month': '2026-12',
+      'featured': false,
+      'created_at': '2026-12-22T10:00:00Z',
+      'images': [
+        {'path': 'u1/a.jpg', 'width': 1200, 'height': 800},
+      ],
+    });
+    expect(post.images.single.path, 'u1/a.jpg');
+    expect(post.images.single.width, 1200);
+  });
+
   test('话题候选可以解析类别与中英文', () {
     final candidate = ForumTopicCandidate.fromMap({
       'en': ' What small habit makes you happy? ',

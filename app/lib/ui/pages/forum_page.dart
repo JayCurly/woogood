@@ -8,6 +8,7 @@ import '../../services/forum_comment_sort.dart';
 import '../../services/forum_draft_store.dart';
 import '../../services/forum_models.dart';
 import '../theme/app_spacing.dart';
+import '../widgets/forum_image_grid.dart';
 import '../widgets/lookupable_text.dart';
 import '../widgets/word_lookup_sheet.dart';
 import 'favorite_reader_page.dart';
@@ -200,7 +201,7 @@ class _ForumPageState extends State<ForumPage> {
     );
     if (confirmed != true || !mounted) return;
     try {
-      await widget.controller.deleteForumPost(post.id);
+      await widget.controller.deleteForumPost(post.id, images: post.images);
       if (!mounted) return;
       setState(() {
         _posts = _posts.where((item) => item.id != post.id).toList();
@@ -919,6 +920,19 @@ class _ForumPostCard extends StatelessWidget {
                     '${post.commentCount}',
                     style: theme.textTheme.bodySmall,
                   ),
+                  if (post.images.isNotEmpty) ...[
+                    const SizedBox(width: 14),
+                    Icon(
+                      Icons.photo_outlined,
+                      size: 16,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      '${post.images.length}',
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ],
                   const Spacer(),
                   Icon(
                     favorited ? Icons.bookmark : Icons.bookmark_border,
@@ -1287,6 +1301,34 @@ class _ForumPostDetailPageState extends State<ForumPostDetailPage> {
     );
   }
 
+  Future<void> _favoriteWritingSuggestion(String line) async {
+    try {
+      final added = await widget.controller.toggleFavorite(
+        FavoriteDraft(
+          kind: FavoriteKind.sentence,
+          refId: 'forum-suggestion:${_post.id}:${line.hashCode}',
+          title: line,
+          subtitle: '回声 · AI 写作建议',
+          content: line,
+          extra: {'source': 'forum_suggestion', 'postId': _post.id},
+        ),
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            added ? '已收藏到「收藏 → 句子」' : '已取消收藏',
+          ),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('收藏失败：$error')));
+    }
+  }
+
   Future<void> _generateRevision() async {
     if (!widget.controller.signedIn) {
       _loginHint(context, '生成 AI 修改稿');
@@ -1563,7 +1605,7 @@ class _ForumPostDetailPageState extends State<ForumPostDetailPage> {
     );
     if (confirmed != true || !mounted) return;
     try {
-      await widget.controller.deleteForumPost(_post.id);
+      await widget.controller.deleteForumPost(_post.id, images: _post.images);
       if (!mounted) return;
       Navigator.of(context).pop();
     } catch (error) {
@@ -1706,6 +1748,10 @@ class _ForumPostDetailPageState extends State<ForumPostDetailPage> {
                     style: theme.textTheme.bodyLarge?.copyWith(height: 1.7),
                     onLookup: _lookupWord,
                   ),
+                  if (_post.images.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    ForumImageGrid(images: _post.images),
+                  ],
                   if (_translatingPost) ...[
                     const SizedBox(height: 10),
                     const LinearProgressIndicator(minHeight: 2),
@@ -1857,6 +1903,51 @@ class _ForumPostDetailPageState extends State<ForumPostDetailPage> {
                                       style: theme.textTheme.bodyMedium
                                           ?.copyWith(height: 1.55),
                                     ),
+                                    if (extractBetterWritingLines(
+                                      _myFeedback!,
+                                    ).isNotEmpty) ...[
+                                      const SizedBox(height: 8),
+                                      Text(
+                                        '收藏更好的写法',
+                                        style: theme.textTheme.bodySmall
+                                            ?.copyWith(
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Wrap(
+                                        spacing: 6,
+                                        runSpacing: 6,
+                                        children: [
+                                          for (final line
+                                              in extractBetterWritingLines(
+                                                _myFeedback!,
+                                              ))
+                                            ActionChip(
+                                              label: ConstrainedBox(
+                                                constraints:
+                                                    const BoxConstraints(
+                                                      maxWidth: 260,
+                                                    ),
+                                                child: Text(
+                                                  line,
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: const TextStyle(
+                                                    fontSize: 12.5,
+                                                  ),
+                                                ),
+                                              ),
+                                              tooltip: line,
+                                              onPressed: () =>
+                                                  _favoriteWritingSuggestion(
+                                                    line,
+                                                  ),
+                                            ),
+                                        ],
+                                      ),
+                                    ],
                                     const SizedBox(height: 10),
                                     FilledButton.tonalIcon(
                                       onPressed:

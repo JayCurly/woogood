@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../app_controller.dart';
@@ -42,6 +44,28 @@ Future<void> showWordLookupSheet({
         add = true;
         Navigator.of(sheetContext).pop();
       },
+      onAddToReview: (entry) async {
+        try {
+          final word = await controller.addDictionaryWordToReview(entry);
+          if (word == null) return false;
+          if (sheetContext.mounted) {
+            Navigator.of(sheetContext).pop();
+          }
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('已加入复习队列：${word.word}')),
+            );
+          }
+          return true;
+        } catch (error) {
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('没能加入复习队列：$error')),
+            );
+          }
+          return false;
+        }
+      },
     ),
   );
   if (!context.mounted || !add) return;
@@ -62,6 +86,7 @@ class _WordLookupSheet extends StatefulWidget {
     required this.onAdd,
     required this.onSpeak,
     required this.onFreeLookup,
+    required this.onAddToReview,
   });
 
   final String word;
@@ -69,6 +94,7 @@ class _WordLookupSheet extends StatefulWidget {
   final Future<void> Function() onAdd;
   final Future<void> Function() onSpeak;
   final Future<DictionaryEntry?> Function() onFreeLookup;
+  final Future<bool> Function(DictionaryEntry entry) onAddToReview;
 
   @override
   State<_WordLookupSheet> createState() => _WordLookupSheetState();
@@ -180,14 +206,340 @@ class _WordLookupSheetState extends State<_WordLookupSheet> {
             ],
           ],
           const SizedBox(height: 16),
-          Row(
+          Wrap(
+            spacing: 10,
+            runSpacing: 8,
             children: [
               FilledButton.icon(
                 onPressed: widget.onAdd,
                 icon: const Icon(Icons.add, size: 18),
                 label: const Text('收藏单词'),
               ),
+              if (entry != null)
+                OutlinedButton.icon(
+                  onPressed: () => widget.onAddToReview(entry),
+                  icon: const Icon(Icons.school_outlined, size: 18),
+                  label: const Text('加入复习'),
+                ),
             ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 编辑页随手查词：底部面板里搜索离线词典，可朗读、插入正文、收藏或加入复习。
+Future<void> showDictionaryHelperSheet({
+  required BuildContext context,
+  required AppController controller,
+  ValueChanged<String>? onInsertWord,
+}) {
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (sheetContext) => Padding(
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.viewInsetsOf(sheetContext).bottom,
+      ),
+      child: _DictionaryHelperSheet(
+        controller: controller,
+        onInsertWord: onInsertWord,
+      ),
+    ),
+  );
+}
+
+class _DictionaryHelperSheet extends StatefulWidget {
+  const _DictionaryHelperSheet({
+    required this.controller,
+    this.onInsertWord,
+  });
+
+  final AppController controller;
+  final ValueChanged<String>? onInsertWord;
+
+  @override
+  State<_DictionaryHelperSheet> createState() => _DictionaryHelperSheetState();
+}
+
+class _DictionaryHelperSheetState extends State<_DictionaryHelperSheet> {
+  final _query = TextEditingController();
+  Timer? _debounce;
+  List<DictionaryEntry> _results = const [];
+  var _loading = false;
+  var _searched = false;
+  String? _error;
+  final Set<String> _favorited = <String>{};
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _query.dispose();
+    super.dispose();
+  }
+
+  void _onChanged(String value) {
+    setState(() {});
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 250), () => _search(value));
+  }
+
+  Future<void> _search(String raw) async {
+    final query = raw.trim();
+    if (query.isEmpty) {
+      if (!mounted) return;
+      setState(() {
+        _results = const [];
+        _loading = false;
+        _searched = false;
+        _error = null;
+      });
+      return;
+    }
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final results = await widget.controller.searchDictionary(query);
+      if (!mounted) return;
+      setState(() {
+        _results = results;
+        _loading = false;
+        _searched = true;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _searched = true;
+        _error = '$error';
+      });
+    }
+  }
+
+  Future<void> _toggleFavorite(DictionaryEntry entry) async {
+    try {
+      final added = await widget.controller.toggleDictionaryWordFavorite(entry);
+      if (!mounted) return;
+      setState(() {
+        if (added) {
+          _favorited.add(entry.word);
+        } else {
+          _favorited.remove(entry.word);
+        }
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(added ? '已收藏到单词收藏夹' : '已取消收藏'),
+          duration: const Duration(seconds: 1),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('收藏失败：$error')));
+    }
+  }
+
+  Future<void> _addToReview(DictionaryEntry entry) async {
+    try {
+      final word = await widget.controller.addDictionaryWordToReview(entry);
+      if (!mounted) return;
+      if (word == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('这个单词没能加入复习队列')),
+        );
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('已加入复习队列：${word.word}')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('没能加入复习队列：$error')));
+    }
+  }
+
+  Future<void> _speak(DictionaryEntry entry) async {
+    final ok = await widget.controller.pronunciation.speak(
+      word: entry.word,
+      url: '',
+      accent: 'us',
+    );
+    if (!ok && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('没有播放出声音：请检查网络或系统 TTS 语音包')),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final height = MediaQuery.sizeOf(context).height * 0.68;
+    return SizedBox(
+      height: height,
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _query,
+                    autofocus: true,
+                    textInputAction: TextInputAction.search,
+                    textAlignVertical: TextAlignVertical.center,
+                    onChanged: _onChanged,
+                    onSubmitted: _search,
+                    decoration: InputDecoration(
+                      hintText: '查英文单词、前缀或中文意思',
+                      isDense: false,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 14,
+                      ),
+                      prefixIcon: const Icon(Icons.search, size: 20),
+                      suffixIcon: _query.text.isEmpty
+                          ? null
+                          : IconButton(
+                              tooltip: '清空',
+                              onPressed: () {
+                                _query.clear();
+                                _search('');
+                                setState(() {});
+                              },
+                              icon: const Icon(Icons.clear),
+                            ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (_loading) const LinearProgressIndicator(minHeight: 2),
+          Expanded(
+            child: _query.text.trim().isEmpty
+                ? Center(
+                    child: Text(
+                      '输入英文或中文意思查词，不用离开编辑页。',
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  )
+                : _error != null
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: Text('查词失败：$_error'),
+                    ),
+                  )
+                : _searched && _results.isEmpty
+                ? Center(
+                    child: Text(
+                      '离线词典里没有找到，检查一下拼写或中文意思。',
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  )
+                : ListView.separated(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                    itemCount: _results.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 8),
+                    itemBuilder: (context, index) {
+                      final entry = _results[index];
+                      final favorited = _favorited.contains(entry.word);
+                      return Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: scheme.surfaceContainerHighest.withValues(
+                            alpha: 0.32,
+                          ),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        entry.word,
+                                        style: theme.textTheme.titleMedium
+                                            ?.copyWith(
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                      ),
+                                      if (entry.phonetic.isNotEmpty)
+                                        Text(
+                                          entry.phonetic,
+                                          style: theme.textTheme.bodySmall,
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                                IconButton(
+                                  tooltip: '朗读',
+                                  visualDensity: VisualDensity.compact,
+                                  onPressed: () => _speak(entry),
+                                  icon: const Icon(
+                                    Icons.volume_up_outlined,
+                                    size: 20,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            if (entry.translation.trim().isNotEmpty)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 2),
+                                child: Text(
+                                  entry.translation.trim(),
+                                  maxLines: 3,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 14,
+                                    height: 1.5,
+                                  ),
+                                ),
+                              ),
+                            const SizedBox(height: 4),
+                            Wrap(
+                              spacing: 2,
+                              children: [
+                                if (widget.onInsertWord != null)
+                                  TextButton(
+                                    onPressed: () {
+                                      widget.onInsertWord!(entry.word);
+                                      Navigator.of(context).pop();
+                                    },
+                                    child: const Text('插入正文'),
+                                  ),
+                                TextButton(
+                                  onPressed: () => _toggleFavorite(entry),
+                                  child: Text(favorited ? '已收藏' : '收藏'),
+                                ),
+                                TextButton(
+                                  onPressed: () => _addToReview(entry),
+                                  child: const Text('加入复习'),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
           ),
         ],
       ),
